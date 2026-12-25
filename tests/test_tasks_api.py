@@ -1,0 +1,222 @@
+"""API tests for Smruthi Tasks, Projects, Labels, and Subtasks."""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+@pytest.fixture()
+def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    db_file = tmp_path / "test_smruthi_tasks.db"
+    monkeypatch.setenv("SMRUTHI_DB_PATH", str(db_file))
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def test_projects_and_labels_crud_and_conflicts(client: TestClient) -> None:
+    proj = client.post("/api/task-projects", json={"name": "Smruthi App", "color": "#4f46e5"})
+    assert proj.status_code == 201
+    proj_id = proj.json()["id"]
+
+    dup = client.post("/api/task-projects", json={"name": "smruthi app"})
+    assert dup.status_code == 409
+
+    updated = client.put(f"/api/task-projects/{proj_id}", json={"is_favorite": True, "sort_order": 5})
+    assert updated.status_code == 200
+    assert updated.json()["is_favorite"] is True
+    assert updated.json()["sort_order"] == 5
+
+    lbl = client.post("/api/task-labels", json={"name": "idea", "color": "#c084fc"})
+    assert lbl.status_code == 201
+    lbl_id = lbl.json()["id"]
+
+    dup_lbl = client.post("/api/task-labels", json={"name": "IDEA"})
+    assert dup_lbl.status_code == 409
+
+    assert client.delete(f"/api/task-labels/{lbl_id}").status_code == 204
+    assert client.delete(f"/api/task-projects/{proj_id}").status_code == 204
+
+
+def test_task_lifecycle_views_subtasks_and_summary(client: TestClient) -> None:
+    today = date.today()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    today_iso = today.isoformat()
+    tomorrow = (today + timedelta(days=1)).isoformat()
+
+    proj_id = client.post("/api/task-projects", json={"name": "Phase 3"}).json()["id"]
+    lbl_id = client.post("/api/task-labels", json={"name": "backend"}).json()["id"]
+
+    t_today = client.post(
+        "/api/tasks",
+        json={
+            "title": "Build tasks API",
+            "description": "Projects + subtasks",
+            "due_date": today_iso,
+            "priority": 1,
+            "project_id": proj_id,
+            "label_ids": [lbl_id],
+            "subtasks": ["Write schema", "Write router"],
+        },
+    )
+    assert t_today.status_code == 201
+    task_data = t_today.json()
+    task_id = task_data["id"]
+    assert len(task_data["subtasks"]) == 2
+    assert task_data["label_ids"] == [lbl_id]
+
+    t_overdue = client.post(
+        "/api/tasks",
+        json={"title": "Overdue errand", "due_date": yesterday, "priority": 2},
+    ).json()
+    t_upcoming = client.post(
+        "/api/tasks",
+        json={"title": "Next step", "due_date": tomorrow, "project_id": proj_id},
+    ).json()
+    t_someday = client.post(
+        "/api/tasks",
+        json={"title": "Someday idea"},
+    ).json()
+
+    summary = client.get("/api/tasks/summary").json()
+    assert summary == {
+        "inbox": 2,  # overdue + someday have no project_id
+        "today": 2,  # overdue + today
+        "upcoming": 1,
+        "someday": 1,
+        "overdue": 1,
+        "completed": 0,
+    }
+
+    assert [t["id"] for t in client.get("/api/tasks", params={"view": "someday"}).json()] == [t_someday["id"]]
+    assert [t["id"] for t in client.get("/api/tasks", params={"view": "upcoming"}).json()] == [t_upcoming["id"]]
+    assert [t["id"] for t in client.get("/api/tasks", params={"view": "overdue"}).json()] == [t_overdue["id"]]
+    assert len(client.get("/api/tasks", params={"project_id": proj_id}).json()) == 2
+    assert [t["id"] for t in client.get("/api/tasks", params={"label_id": lbl_id}).json()] == [task_id]
+
+    # Subtask CRUD
+    sub3 = client.post(f"/api/tasks/{task_id}/subtasks", json={"title": "Add tests"}).json()
+    sub3_done = client.put(
+        f"/api/tasks/{task_id}/subtasks/{sub3['id']}",
+        json={"is_completed": True},
+    ).json()
+    assert sub3_done["is_completed"] is True
+    assert client.delete(f"/api/tasks/{task_id}/subtasks/{sub3['id']}").status_code == 204
+
+    # Move task to someday and clear project
+    moved = client.post(
+        f"/api/tasks/{task_id}/move",
+        json={"clear_due_date": True, "clear_project": True, "position": 0},
+    ).json()
+    assert moved["due_date"] is None
+    assert moved["project_id"] is None
+
+    # Complete task
+    toggled = client.post(f"/api/tasks/{task_id}/toggle").json()
+    assert toggled["recurring_advanced"] is False
+    assert toggled["task"]["is_completed"] is True
+    assert client.get("/api/tasks/summary").json()["completed"] == 1
+
+
+def test_recurring_task_advances_and_resets_subtasks(client: TestClient) -> None:
+    created = client.post(
+        "/api/tasks",
+        json={
+            "title": "Weekly review",
+            "due_date": "2026-01-31",
+            "recurrence": "monthly",
+            "subtasks": ["Check inbox", "Review goals"],
+        },
+    ).json()
+    task_id = created["id"]
+    first_sub_id = created["subtasks"][0]["id"]
+    client.put(f"/api/tasks/{task_id}/subtasks/{first_sub_id}", json={"is_completed": True})
+
+    advanced = client.post(f"/api/tasks/{task_id}/toggle").json()
+    assert advanced["recurring_advanced"] is True
+    assert advanced["previous_due_date"] == "2026-01-31"
+    assert advanced["task"]["due_date"] == "2026-02-28"
+    assert advanced["task"]["is_completed"] is False
+    assert all(not s["is_completed"] for s in advanced["task"]["subtasks"])
+
+    forced = client.post(f"/api/tasks/{task_id}/toggle", json={"force_complete": True}).json()
+    assert forced["recurring_advanced"] is False
+    assert forced["task"]["is_completed"] is True
+
+
+def test_journal_entry_link_and_delete_set_null(client: TestClient) -> None:
+    entry = client.post(
+        "/api/journal/entries",
+        json={
+            "journal_id": "daily",
+            "title": "Idea: offline voice notes",
+            "body": "Queue recordings on Android when desktop is asleep.",
+            "entry_date": "2026-12-25",
+            "tags": ["idea"],
+        },
+    ).json()
+
+    linked = client.post(
+        "/api/tasks",
+        json={
+            "title": "Prototype offline voice queue",
+            "source_entry_id": entry["id"],
+            "subtasks": ["Define local queue", "Retry upload worker"],
+        },
+    )
+    assert linked.status_code == 201
+    task_id = linked.json()["id"]
+
+    by_entry = client.get("/api/tasks", params={"source_entry_id": entry["id"]}).json()
+    assert [t["id"] for t in by_entry] == [task_id]
+
+    # Deleting the journal entry keeps the task intact with source_entry_id = None
+    assert client.delete(f"/api/journal/entries/{entry['id']}").status_code == 204
+    fetched = client.get(f"/api/tasks/{task_id}").json()
+    assert fetched["source_entry_id"] is None
+
+    # Creating a task referencing a missing journal entry returns 404
+    bad_ref = client.post(
+        "/api/tasks",
+        json={"title": "Orphan link", "source_entry_id": "missing-entry"},
+    )
+    assert bad_ref.status_code == 404
+
+
+def test_task_reminder_time_crud_and_validation(client: TestClient) -> None:
+    created = client.post(
+        "/api/tasks",
+        json={
+            "title": "Submit passport renewal",
+            "due_date": "2026-12-27",
+            "reminder_time": "09:30",
+        },
+    )
+    assert created.status_code == 201
+    task = created.json()
+    assert task["reminder_time"] == "09:30"
+
+    updated = client.put(
+        f"/api/tasks/{task['id']}",
+        json={"reminder_time": "18:15"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["reminder_time"] == "18:15"
+
+    cleared = client.put(
+        f"/api/tasks/{task['id']}",
+        json={"clear_reminder_time": True},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["reminder_time"] is None
+
+    invalid = client.post(
+        "/api/tasks",
+        json={"title": "Bad reminder", "reminder_time": "25:00"},
+    )
+    assert invalid.status_code == 422

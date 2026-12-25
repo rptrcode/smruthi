@@ -1,0 +1,51 @@
+"""Thin FastAPI router for UI-configurable user app settings."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+
+from app.modules.settings.dependencies import get_settings_service
+from app.modules.settings.models import AppSettings
+from app.modules.settings.schemas import AppSettingsOut, AppSettingsUpdate
+from app.modules.settings.service import SettingsService
+
+router = APIRouter(prefix="/api/settings", tags=["settings"])
+
+
+def _serialize(settings: AppSettings) -> AppSettingsOut:
+    return AppSettingsOut(
+        default_tab=settings.default_tab,  # type: ignore[arg-type]
+        theme=settings.theme,  # type: ignore[arg-type]
+        default_region=settings.default_region,
+        default_journal_book=settings.default_journal_book,
+        default_task_view=settings.default_task_view,  # type: ignore[arg-type]
+        default_task_priority=settings.default_task_priority,
+        show_completed_tasks=settings.show_completed_tasks,
+        task_reminders_enabled=settings.task_reminders_enabled,
+        default_task_reminder_time=settings.default_task_reminder_time,
+        habit_reminder_enabled=settings.habit_reminder_enabled,
+        habit_reminder_time=settings.habit_reminder_time,
+        updated_at=settings.updated_at,
+    )
+
+
+@router.get("", response_model=AppSettingsOut)
+def get_settings(
+    service: SettingsService = Depends(get_settings_service),
+) -> AppSettingsOut:
+    return _serialize(service.get_settings())
+
+
+@router.put("", response_model=AppSettingsOut)
+def update_settings(
+    payload: AppSettingsUpdate,
+    service: SettingsService = Depends(get_settings_service),
+) -> AppSettingsOut:
+    return _serialize(service.update_settings(payload))
+
+
+@router.post("/reset", response_model=AppSettingsOut)
+def reset_settings(
+    service: SettingsService = Depends(get_settings_service),
+) -> AppSettingsOut:
+    return _serialize(service.reset_settings())

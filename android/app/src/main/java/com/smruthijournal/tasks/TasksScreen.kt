@@ -1,0 +1,731 @@
+package com.smruthijournal.tasks
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.smruthijournal.media.EntityPhotosSection
+import com.smruthijournal.media.MediaUiState
+import com.smruthijournal.media.UploadedAttachment
+import com.smruthijournal.ui.components.SmruthiCard
+import com.smruthijournal.ui.components.SmruthiFab
+import com.smruthijournal.ui.theme.LocalSmruthiColors
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TasksScreen(
+    state: TasksUiState,
+    defaultPriority: Int = 4,
+    onSelectView: (TaskViewFilter) -> Unit,
+    onSelectProject: (String?) -> Unit,
+    onOpenTask: (String?) -> Unit,
+    onShowComposer: (Boolean) -> Unit,
+    onShowProjectDialog: (Boolean) -> Unit,
+    onCreateProject: (String) -> Unit,
+    onCreateTask: (
+        title: String,
+        description: String,
+        dueDate: String?,
+        reminderTime: String?,
+        priority: Int,
+        projectId: String?,
+        recurrence: TaskRecurrence,
+        subtasks: List<String>,
+    ) -> Unit,
+    onUpdateTaskReminder: (String, String?) -> Unit = { _, _ -> },
+    onAddToCalendar: (TaskItem) -> Unit = {},
+    onToggleTask: (String) -> Unit,
+    onDeleteTask: (String) -> Unit,
+    onAddSubtask: (String, String) -> Unit,
+    onToggleSubtask: (String, String, Boolean) -> Unit,
+    onDeleteSubtask: (String, String) -> Unit,
+    onOpenSourceNote: (String) -> Unit,
+    mediaState: MediaUiState = MediaUiState(),
+    onLoadTaskAttachments: (String) -> Unit = {},
+    onUploadTaskPhoto: (taskId: String, filename: String, contentType: String, bytes: ByteArray) -> Unit = { _, _, _, _ -> },
+    onDeleteAttachment: (UploadedAttachment) -> Unit = {},
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Tasks",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = "${state.visibleTasks.size} in ${state.selectedView.label}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                OutlinedButton(
+                    onClick = { onShowProjectDialog(true) },
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text("+ Project", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+
+            // View tabs: Today / Upcoming / Someday / Done
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TaskViewFilter.entries.forEach { view ->
+                    FilterChip(
+                        selected = state.selectedView == view,
+                        onClick = { onSelectView(view) },
+                        label = { Text(view.label) },
+                    )
+                }
+            }
+
+            // Project filter chips (only shown if projects exist)
+            if (state.projects.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = state.selectedProjectId == null,
+                        onClick = { onSelectProject(null) },
+                        label = { Text("All Projects") },
+                    )
+                    state.projects.forEach { project ->
+                        FilterChip(
+                            selected = state.selectedProjectId == project.id,
+                            onClick = {
+                                onSelectProject(if (state.selectedProjectId == project.id) null else project.id)
+                            },
+                            label = { Text(project.name) },
+                        )
+                    }
+                }
+            }
+
+            // Task list
+            if (state.visibleTasks.isEmpty()) {
+                SmruthiCard {
+                    Text(
+                        text = "Nothing in ${state.selectedView.label}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Tap + to add an implementation task, break it into subtasks, or create one directly from a Journal note.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(bottom = 84.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(state.visibleTasks, key = { it.id }) { task ->
+                        TaskRowCard(
+                            task = task,
+                            project = state.projectById(task.projectId),
+                            todayIso = state.todayIso,
+                            onToggle = { onToggleTask(task.id) },
+                            onClick = { onOpenTask(task.id) },
+                        )
+                    }
+                }
+            }
+        }
+
+        SmruthiFab(
+            onClick = { onShowComposer(true) },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 20.dp, bottom = 20.dp),
+        )
+    }
+
+    // Add Project Dialog
+    if (state.showProjectDialog) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { onShowProjectDialog(false) },
+            title = { Text("New Project") },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Project name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { onCreateProject(name) },
+                    enabled = name.isNotBlank(),
+                ) { Text("Create") }
+            },
+            dismissButton = {
+                TextButton(onClick = { onShowProjectDialog(false) }) { Text("Cancel") }
+            },
+        )
+    }
+
+    // Task Detail Sheet
+    state.activeTask?.let { task ->
+        ModalBottomSheet(
+            onDismissRequest = { onOpenTask(null) },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            TaskDetailSheetContent(
+                task = task,
+                project = state.projectById(task.projectId),
+                onToggleTask = { onToggleTask(task.id) },
+                onAddSubtask = { title -> onAddSubtask(task.id, title) },
+                onToggleSubtask = { subId, checked -> onToggleSubtask(task.id, subId, checked) },
+                onDeleteSubtask = { subId -> onDeleteSubtask(task.id, subId) },
+                onOpenSourceNote = task.sourceEntryId?.let { entryId ->
+                    {
+                        onOpenTask(null)
+                        onOpenSourceNote(entryId)
+                    }
+                },
+                onUpdateReminderTime = { time -> onUpdateTaskReminder(task.id, time) },
+                onAddToCalendar = { onAddToCalendar(task) },
+                attachments = mediaState.attachmentsFor("task", task.id),
+                previews = mediaState.previewsByAttachmentId,
+                onLoadAttachments = { onLoadTaskAttachments(task.id) },
+                onUploadPhoto = { filename, contentType, bytes ->
+                    onUploadTaskPhoto(task.id, filename, contentType, bytes)
+                },
+                onDeleteAttachment = onDeleteAttachment,
+                onDeleteTask = { onDeleteTask(task.id) },
+            )
+        }
+    }
+
+    // New Task Sheet
+    if (state.showComposer) {
+        ModalBottomSheet(
+            onDismissRequest = { onShowComposer(false) },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            NewTaskSheetContent(
+                projects = state.projects,
+                initialProjectId = state.selectedProjectId,
+                initialPriority = defaultPriority,
+                onSave = onCreateTask,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TaskRowCard(
+    task: TaskItem,
+    project: TaskProject?,
+    todayIso: String,
+    onToggle: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val ringColor = priorityColor(task.priority)
+    val isOverdue = !task.isCompleted && task.dueDate != null && task.dueDate < todayIso
+    SmruthiCard(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(if (task.isCompleted) ringColor else Color.Transparent)
+                    .border(BorderStroke(2.dp, ringColor), CircleShape)
+                    .clickable(onClick = onToggle),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (task.isCompleted) {
+                    Text("✓", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (task.isCompleted) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    task.dueDate?.let { due ->
+                        val dueLabel = if (due == todayIso) "Today" else due
+                        val timeSuffix = task.reminderTime?.let { " · $it" } ?: ""
+                        Text(
+                            text = dueLabel + timeSuffix,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isOverdue) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    project?.let { proj ->
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                        ) {
+                            Text(
+                                text = proj.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    if (task.subtasks.isNotEmpty()) {
+                        Text(
+                            text = "${task.completedSubtaskCount}/${task.subtasks.size} subtasks",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (task.sourceEntryId != null) {
+                        Text(
+                            text = "From note",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskDetailSheetContent(
+    task: TaskItem,
+    project: TaskProject?,
+    onToggleTask: () -> Unit,
+    onAddSubtask: (String) -> Unit,
+    onToggleSubtask: (String, Boolean) -> Unit,
+    onDeleteSubtask: (String) -> Unit,
+    onOpenSourceNote: (() -> Unit)?,
+    onUpdateReminderTime: (String?) -> Unit,
+    onAddToCalendar: () -> Unit,
+    attachments: List<UploadedAttachment>,
+    previews: Map<String, androidx.compose.ui.graphics.ImageBitmap>,
+    onLoadAttachments: () -> Unit,
+    onUploadPhoto: (filename: String, contentType: String, bytes: ByteArray) -> Unit,
+    onDeleteAttachment: (UploadedAttachment) -> Unit,
+    onDeleteTask: () -> Unit,
+) {
+    val colors = LocalSmruthiColors.current
+    var newSubtask by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "P${task.priority}" + (project?.let { " · ${it.name}" } ?: "") +
+                    (task.dueDate?.let { " · $it" } ?: " · Someday"),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            TextButton(onClick = onToggleTask) {
+                Text(if (task.isCompleted) "Reopen" else "Complete")
+            }
+        }
+
+        Text(
+            text = task.title,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+
+        if (task.description.isNotBlank()) {
+            Text(
+                text = task.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(
+                onClick = onAddToCalendar,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text("Add to Calendar")
+            }
+            onOpenSourceNote?.let { openNote ->
+                OutlinedButton(
+                    onClick = openNote,
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text("Source Note")
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Reminder time" + (task.reminderTime?.let { " ($it)" } ?: " (Default)"),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf<String?>(null, "09:00", "13:00", "18:00", "20:00").forEach { slot ->
+                    FilterChip(
+                        selected = task.reminderTime == slot,
+                        onClick = { onUpdateReminderTime(slot) },
+                        label = { Text(slot ?: "Default") },
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(color = colors.subtleBorder)
+
+        Text(
+            text = "Subtasks (${task.completedSubtaskCount}/${task.subtasks.size})",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+
+        task.subtasks.forEach { sub ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onToggleSubtask(sub.id, !sub.isCompleted) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = sub.isCompleted,
+                        onCheckedChange = { onToggleSubtask(sub.id, it) },
+                    )
+                    Text(
+                        text = sub.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textDecoration = if (sub.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                        color = if (sub.isCompleted) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                }
+                TextButton(onClick = { onDeleteSubtask(sub.id) }) {
+                    Text("×", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = newSubtask,
+                onValueChange = { newSubtask = it },
+                label = { Text("Add subtask") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                onClick = {
+                    onAddSubtask(newSubtask)
+                    newSubtask = ""
+                },
+                enabled = newSubtask.isNotBlank(),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text("Add")
+            }
+        }
+
+        HorizontalDivider(color = colors.subtleBorder)
+
+        EntityPhotosSection(
+            entityType = "task",
+            entityId = task.id,
+            attachments = attachments,
+            previews = previews,
+            onLoadAttachments = onLoadAttachments,
+            onUploadPhoto = onUploadPhoto,
+            onDeleteAttachment = onDeleteAttachment,
+        )
+
+        HorizontalDivider(color = colors.subtleBorder)
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDeleteTask) {
+                Text("Delete Task", color = Color(0xFFDC2626))
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewTaskSheetContent(
+    projects: List<TaskProject>,
+    initialProjectId: String?,
+    initialPriority: Int,
+    onSave: (
+        title: String,
+        description: String,
+        dueDate: String?,
+        reminderTime: String?,
+        priority: Int,
+        projectId: String?,
+        recurrence: TaskRecurrence,
+        subtasks: List<String>,
+    ) -> Unit,
+) {
+    var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var dueDate by remember { mutableStateOf<String?>(currentIsoDate()) }
+    var reminderTime by remember { mutableStateOf<String?>(null) }
+    var priority by remember { mutableIntStateOf(initialPriority.coerceIn(1, 4)) }
+    var projectId by remember { mutableStateOf(initialProjectId) }
+    var recurrence by remember { mutableStateOf(TaskRecurrence.NONE) }
+    var subtasksRaw by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = "New Task",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = { Text("Task title") },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = { Text("Notes / description (optional)") },
+            minLines = 2,
+            maxLines = 3,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // Quick due date picks
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val today = currentIsoDate(0)
+            val tomorrow = currentIsoDate(1)
+            FilterChip(
+                selected = dueDate == today,
+                onClick = { dueDate = today },
+                label = { Text("Today") },
+            )
+            FilterChip(
+                selected = dueDate == tomorrow,
+                onClick = { dueDate = tomorrow },
+                label = { Text("Tomorrow") },
+            )
+            FilterChip(
+                selected = dueDate == null,
+                onClick = { dueDate = null },
+                label = { Text("Someday") },
+            )
+        }
+        // Optional reminder time picks
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf<String?>(null, "09:00", "13:00", "18:00", "20:00").forEach { slot ->
+                FilterChip(
+                    selected = reminderTime == slot,
+                    onClick = { reminderTime = slot },
+                    label = { Text(slot ?: "Default time") },
+                )
+            }
+        }
+        // Priority row
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (1..4).forEach { p ->
+                FilterChip(
+                    selected = priority == p,
+                    onClick = { priority = p },
+                    label = { Text("P$p") },
+                )
+            }
+        }
+        // Recurrence row
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TaskRecurrence.entries.forEach { rec ->
+                FilterChip(
+                    selected = recurrence == rec,
+                    onClick = { recurrence = rec },
+                    label = { Text(rec.label) },
+                )
+            }
+        }
+        // Optional project picker
+        if (projects.isNotEmpty()) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = projectId == null,
+                    onClick = { projectId = null },
+                    label = { Text("No project") },
+                )
+                projects.forEach { proj ->
+                    FilterChip(
+                        selected = projectId == proj.id,
+                        onClick = { projectId = proj.id },
+                        label = { Text(proj.name) },
+                    )
+                }
+            }
+        }
+        OutlinedTextField(
+            value = subtasksRaw,
+            onValueChange = { subtasksRaw = it },
+            label = { Text("Subtasks (one per line, optional)") },
+            minLines = 2,
+            maxLines = 4,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(4.dp))
+        Button(
+            onClick = {
+                val subs = subtasksRaw.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                onSave(title, description, dueDate, reminderTime, priority, projectId, recurrence, subs)
+            },
+            enabled = title.isNotBlank(),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text("Save Task", style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+private fun priorityColor(priority: Int): Color = when (priority) {
+    1 -> Color(0xFFDC2626)
+    2 -> Color(0xFFD97706)
+    3 -> Color(0xFF2563EB)
+    else -> Color(0xFF64748B)
+}

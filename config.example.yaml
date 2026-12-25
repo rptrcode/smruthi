@@ -1,0 +1,36 @@
+# ಸ್ಮೃತಿ (Smruthi) Server Configuration Template
+# Copy to `config.yaml` (gitignored) to customize local host/deployment settings.
+# Environment variables (SMRUTHI_HOST, SMRUTHI_PORT, SMRUTHI_DB_PATH,
+# SMRUTHI_MEDIA_DIR, SMRUTHI_SEED_STARTER_DATA) always override values here.
+
+server:
+  host: "127.0.0.1"
+  port: 9170
+  cors_origins:
+    - "http://127.0.0.1:9170"
+    - "http://localhost:9170"
+    - "http://127.0.0.1:5173"
+    - "https://smruthi.siritech.cc"
+
+storage:
+  db_path: "data/smruthi_core.db"
+  media_dir: "data/media"
+  max_upload_mb: 25
+
+transcription:
+  # Supported: "stub" (fast local placeholder), "faster-whisper" (local desktop model)
+  backend: "stub"
+  model: "base"
+  language: null
+
+auth:
+  # Set to true when exposed over OCI HTTPS (also automatically enforced once an owner is provisioned)
+  enabled: false
+  session_hours: 8
+
+backup:
+  dir: "data/backups"
+  age_recipient: null
+
+dev:
+  seed_starter_data: true

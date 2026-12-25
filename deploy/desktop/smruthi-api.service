@@ -1,0 +1,16 @@
+[Unit]
+Description=Smruthi Journal loopback API (127.0.0.1:9170)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/code/smruthi-journal
+Environment=SMRUTHI_AUTH_ENABLED=true
+ExecStart=%h/code/smruthi-journal/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 9170
+Restart=always
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

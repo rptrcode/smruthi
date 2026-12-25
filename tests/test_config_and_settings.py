@@ -1,0 +1,127 @@
+"""Tests for server-side YAML config loading and UI-configurable /api/settings."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.config import load_config
+from app.main import app
+
+
+def test_yaml_config_loading_and_env_overrides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg_file = tmp_path / "config.yaml"
+    cfg_file.write_text(
+        """
+server:
+  host: "0.0.0.0"
+  port: 9999
+  cors_origins:
+    - "https://smruthi.example.com"
+storage:
+  db_path: "custom/smruthi.db"
+  media_dir: "custom/media"
+dev:
+  seed_starter_data: false
+""".strip(),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setenv("SMRUTHI_CONFIG_PATH", str(cfg_file))
+    monkeypatch.delenv("SMRUTHI_HOST", raising=False)
+    monkeypatch.delenv("SMRUTHI_PORT", raising=False)
+    monkeypatch.delenv("SMRUTHI_DB_PATH", raising=False)
+    monkeypatch.delenv("SMRUTHI_SEED_STARTER_DATA", raising=False)
+
+    cfg = load_config()
+    assert cfg.server.host == "0.0.0.0"
+    assert cfg.server.port == 9999
+    assert cfg.server.cors_origins == ("https://smruthi.example.com",)
+    assert cfg.storage.db_path == (tmp_path / "custom" / "smruthi.db").resolve()
+    assert cfg.storage.media_dir == (tmp_path / "custom" / "media").resolve()
+    assert cfg.dev.seed_starter_data is False
+
+    # Env vars must override YAML
+    monkeypatch.setenv("SMRUTHI_PORT", "9175")
+    monkeypatch.setenv("SMRUTHI_SEED_STARTER_DATA", "true")
+    overridden = load_config()
+    assert overridden.server.port == 9175
+    assert overridden.dev.seed_starter_data is True
+
+
+def test_seed_starter_data_false_skips_demo_entries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_file = tmp_path / "clean.db"
+    monkeypatch.setenv("SMRUTHI_DB_PATH", str(db_file))
+    monkeypatch.setenv("SMRUTHI_SEED_STARTER_DATA", "false")
+    with TestClient(app) as client:
+        entries = client.get("/api/journal/entries").json()
+        assert entries == []
+
+
+def test_app_settings_get_update_reset_and_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_file = tmp_path / "settings.db"
+    monkeypatch.setenv("SMRUTHI_DB_PATH", str(db_file))
+    with TestClient(app) as client:
+        defaults = client.get("/api/settings")
+        assert defaults.status_code == 200
+        assert defaults.json() == {
+            "default_tab": "journal",
+            "theme": "system",
+            "default_region": "Karnataka",
+            "default_journal_book": "daily",
+            "default_task_view": "today",
+            "default_task_priority": 4,
+            "show_completed_tasks": False,
+            "task_reminders_enabled": True,
+            "default_task_reminder_time": "09:00",
+            "habit_reminder_enabled": True,
+            "habit_reminder_time": "20:00",
+            "updated_at": None,
+        }
+
+        updated = client.put(
+            "/api/settings",
+            json={
+                "default_tab": "tasks",
+                "theme": "dark",
+                "default_task_priority": 2,
+                "show_completed_tasks": True,
+                "task_reminders_enabled": False,
+                "default_task_reminder_time": "08:30",
+                "habit_reminder_enabled": True,
+                "habit_reminder_time": "21:15",
+            },
+        )
+        assert updated.status_code == 200
+        data = updated.json()
+        assert data["default_tab"] == "tasks"
+        assert data["theme"] == "dark"
+        assert data["default_task_priority"] == 2
+        assert data["show_completed_tasks"] is True
+        assert data["task_reminders_enabled"] is False
+        assert data["default_task_reminder_time"] == "08:30"
+        assert data["habit_reminder_time"] == "21:15"
+        assert data["default_region"] == "Karnataka"
+        assert data["updated_at"] is not None
+
+        bad = client.put("/api/settings", json={"default_tab": "unknown"})
+        assert bad.status_code == 422
+
+        bad_time = client.put("/api/settings", json={"habit_reminder_time": "25:99"})
+        assert bad_time.status_code == 422
+
+        reset = client.post("/api/settings/reset")
+        assert reset.status_code == 200
+        assert reset.json()["default_tab"] == "journal"
+        assert reset.json()["theme"] == "system"
+        assert reset.json()["task_reminders_enabled"] is True
+        assert reset.json()["habit_reminder_time"] == "20:00"
+        assert reset.json()["updated_at"] is None

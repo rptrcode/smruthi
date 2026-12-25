@@ -1,0 +1,14 @@
+[Unit]
+Description=Smruthi Journal reverse SSH tunnel to OCI (19170 -> 127.0.0.1:9170)
+Wants=smruthi-api.service network-online.target
+After=smruthi-api.service network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh -F %h/.config/smruthi/ssh_config -NT smruthi-tunnel-oci
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

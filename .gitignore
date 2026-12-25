@@ -1,0 +1,18 @@
+# Gradle & Android
+android/.gradle/
+android/.gradle-user-home/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/*.hprof
+*.iml
+.idea/
+
+# Python / Backend (future)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+config.yaml
