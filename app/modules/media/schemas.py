@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-EntityTypeLiteral = Literal["journal_entry", "task", "record"]
+EntityTypeLiteral = Literal["journal_entry", "task", "record", "book"]
 AttachmentMediaType = Literal["PHOTO", "AUDIO", "VIDEO", "PDF"]
 VoiceStatusLiteral = Literal["pending", "processing", "ready", "failed"]
 

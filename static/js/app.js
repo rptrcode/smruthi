@@ -1,4 +1,5 @@
 import { apiGet, apiPost, setOnUnauthorized, setToken, showToast } from "./core/apiClient.js";
+import { createBooksController } from "./modules/books/booksController.js";
 import { createHabitsController } from "./modules/habits/habitsController.js";
 import { createJournalController } from "./modules/journal/journalController.js";
 import { createRecordsController } from "./modules/records/recordsController.js";
@@ -74,6 +75,14 @@ const recordsController = createRecordsController({
     await tasksController.createFromRecord(record, mainEl, sidebarExtraEl);
   },
 });
+const booksController = createBooksController({
+  openModal,
+  closeModal,
+  onCreateReadingTask: async (book) => {
+    await switchTab("tasks", false);
+    await tasksController.createFromBook(book, mainEl, sidebarExtraEl);
+  },
+});
 const voiceController = createVoiceController();
 const settingsController = createSettingsController({
   onSettingsUpdated: (updated) => {
@@ -85,6 +94,7 @@ const settingsController = createSettingsController({
 const controllers = {
   journal: journalController,
   records: recordsController,
+  books: booksController,
   tasks: tasksController,
   habits: habitsController,
   voice: voiceController,

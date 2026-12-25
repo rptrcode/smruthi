@@ -16,6 +16,10 @@ import com.smruthijournal.auth.AuthApi
 import com.smruthijournal.auth.AuthViewModel
 import com.smruthijournal.auth.KeystoreSessionStore
 import com.smruthijournal.auth.OwnerAuthScreen
+import com.smruthijournal.books.BooksApi
+import com.smruthijournal.books.BooksViewModel
+import com.smruthijournal.books.InMemoryBooksRepository
+import com.smruthijournal.books.RemoteBooksRepository
 import com.smruthijournal.core.network.ApiClient
 import com.smruthijournal.habits.HabitsApi
 import com.smruthijournal.habits.HabitsViewModel
@@ -101,6 +105,16 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private val booksViewModel by viewModels<BooksViewModel> {
+        viewModelFactory {
+            initializer {
+                val repo = sharedApiClient?.let { RemoteBooksRepository(BooksApi(it)) }
+                    ?: InMemoryBooksRepository()
+                BooksViewModel(repo)
+            }
+        }
+    }
+
     private val settingsViewModel by viewModels<SettingsViewModel> {
         viewModelFactory {
             initializer {
@@ -124,6 +138,7 @@ class MainActivity : FragmentActivity() {
     private fun refreshAllFeatureData() {
         journalViewModel.refreshFromBackend()
         recordsViewModel.refresh()
+        booksViewModel.refresh()
         tasksViewModel.refresh()
         habitsViewModel.refresh()
         settingsViewModel.refresh()
@@ -176,6 +191,7 @@ class MainActivity : FragmentActivity() {
                     SmruthiAppShell(
                         journalViewModel = journalViewModel,
                         recordsViewModel = recordsViewModel,
+                        booksViewModel = booksViewModel,
                         tasksViewModel = tasksViewModel,
                         habitsViewModel = habitsViewModel,
                         settingsViewModel = settingsViewModel,

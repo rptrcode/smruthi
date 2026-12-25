@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smruthijournal.R
+import com.smruthijournal.books.BooksScreen
+import com.smruthijournal.books.BooksViewModel
 import com.smruthijournal.habits.HabitsScreen
 import com.smruthijournal.habits.HabitsViewModel
 import com.smruthijournal.journal.JournalScreen
@@ -79,6 +81,7 @@ import com.smruthijournal.ui.theme.LocalSmruthiColors
 internal enum class SmruthiDestination(val label: String, val icon: Int, val inBottomBar: Boolean = true) {
     Journal("Journal", R.drawable.ic_book),
     Records("Records", R.drawable.ic_layers),
+    Books("Books", R.drawable.ic_library),
     Tasks("Tasks", R.drawable.ic_tasks),
     Habits("Habits", R.drawable.ic_habits),
     Settings("Settings", R.drawable.ic_settings, inBottomBar = false),
@@ -89,6 +92,7 @@ internal enum class SmruthiDestination(val label: String, val icon: Int, val inB
 internal fun SmruthiAppShell(
     journalViewModel: JournalViewModel,
     recordsViewModel: RecordsViewModel,
+    booksViewModel: BooksViewModel,
     tasksViewModel: TasksViewModel,
     habitsViewModel: HabitsViewModel,
     settingsViewModel: SettingsViewModel,
@@ -99,6 +103,7 @@ internal fun SmruthiAppShell(
     var selected by rememberSaveable { mutableStateOf(SmruthiDestination.Journal) }
     val journalState by journalViewModel.state.collectAsStateWithLifecycle()
     val recordsState by recordsViewModel.state.collectAsStateWithLifecycle()
+    val booksState by booksViewModel.state.collectAsStateWithLifecycle()
     val tasksState by tasksViewModel.state.collectAsStateWithLifecycle()
     val habitsState by habitsViewModel.state.collectAsStateWithLifecycle()
     val settingsState by settingsViewModel.state.collectAsStateWithLifecycle()
@@ -214,6 +219,47 @@ internal fun SmruthiAppShell(
                     onDeleteAttachment = mediaViewModel::deleteAttachment,
                     onOpenSettings = { selected = SmruthiDestination.Settings },
                 )
+                SmruthiDestination.Books -> BooksScreen(
+                    state = booksState,
+                    onSelectStatus = booksViewModel::selectStatus,
+                    onToggleLentOnly = booksViewModel::toggleLentOnly,
+                    onToggleSearch = booksViewModel::toggleSearch,
+                    onSearchQuery = booksViewModel::updateSearchQuery,
+                    onOpenBook = booksViewModel::openBook,
+                    onShowComposer = booksViewModel::setComposerVisible,
+                    onCreateBook = booksViewModel::createBook,
+                    onUpdateBook = booksViewModel::updateBook,
+                    onUpdateProgress = booksViewModel::updateProgress,
+                    onMarkFinished = booksViewModel::markFinished,
+                    onDeleteBook = booksViewModel::deleteBook,
+                    onAddNote = booksViewModel::addNote,
+                    onDeleteNote = booksViewModel::deleteNote,
+                    onCreateReadingTask = { book ->
+                        tasksViewModel.createTask(
+                            title = "Read: ${book.title}",
+                            description = book.author.takeIf { it.isNotBlank() }?.let { "Author: $it" } ?: "",
+                            dueDate = currentIsoDate(),
+                            priority = settingsState.defaultTaskPriority,
+                            projectId = null,
+                        )
+                        selected = SmruthiDestination.Tasks
+                    },
+                    mediaState = mediaState,
+                    onLoadBookAttachments = { bookId ->
+                        mediaViewModel.loadAttachments("book", bookId)
+                    },
+                    onUploadBookPhoto = { bookId, filename, contentType, bytes ->
+                        mediaViewModel.uploadPhoto(
+                            entityType = "book",
+                            entityId = bookId,
+                            filename = filename,
+                            contentType = contentType,
+                            bytes = bytes,
+                        )
+                    },
+                    onDeleteAttachment = mediaViewModel::deleteAttachment,
+                    onOpenSettings = { selected = SmruthiDestination.Settings },
+                )
                 SmruthiDestination.Tasks -> TasksScreen(
                     state = tasksState,
                     defaultPriority = settingsState.defaultTaskPriority,
@@ -279,6 +325,7 @@ internal fun SmruthiAppShell(
                     onSyncNow = {
                         journalViewModel.refreshFromBackend()
                         recordsViewModel.refresh()
+                        booksViewModel.refresh()
                         tasksViewModel.refresh()
                         habitsViewModel.refresh()
                         settingsViewModel.refresh()

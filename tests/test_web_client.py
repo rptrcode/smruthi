@@ -28,6 +28,8 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
         "/static/js/modules/journal/journalController.js",
         "/static/js/modules/records/recordsApi.js",
         "/static/js/modules/records/recordsController.js",
+        "/static/js/modules/books/booksApi.js",
+        "/static/js/modules/books/booksController.js",
         "/static/js/modules/tasks/tasksApi.js",
         "/static/js/modules/tasks/tasksController.js",
         "/static/js/modules/habits/habitsApi.js",

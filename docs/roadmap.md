@@ -82,12 +82,16 @@ Build the desktop client as a responsive web app under `static/js/modules/<featu
 
 ### 5.5 Unified Records (Personal Memory Vault)
 
-Provide one clean structured-records module (`app/modules/records/`, `static/js/modules/records/`, Android `records/`) with typed templates for **Items & Inventory**, **Documents & IDs**, **Vehicle & Home Maintenance**, **Health & Medical**, **People/Birthdays/Gifts**, **Places & Experiences**, and **Books & Reading**—while keeping purchase spend in **Nidhi**.
+Provide one clean structured-records module (`app/modules/records/`, `static/js/modules/records/`, Android `records/`) with typed templates for **Items & Inventory**, **Documents & IDs**, **Vehicle & Home Maintenance**, **Health & Medical**, **People/Birthdays/Gifts**, and **Places & Experiences**—while keeping purchase spend in **Nidhi**.
 
 - **Backend:** Single `records` SQLite table with shared indexed columns (`record_type`, `title`, `subtitle`, `status`, `location_or_storage`, `primary_date`, `expiry_or_next_date`, `rating`, `notes`, `tags_json`, `attributes_json`), reusing `/api/media` (`entity_type="record"`) for photos/scans and `/api/tasks` for renewal/service reminders.
-- **Android presentation:** `Journal | Records | Tasks | Habits` in the bottom pill bar (with Settings on the top-right `S` avatar), horizontal type filter chips, an automatic **Expiring / Due Soon** strip (within 30 days), template-based quick-add sheet, photo gallery, edit mode, and one-tap **Create Reminder Task** + **Add to Calendar**.
-- **Desktop web presentation:** **Records** sidebar item with collection filters (`All Records`, `Expiring Soon`, and the 7 types with counts), type-aware status filter chips, Grid/Table toggle, photo/scan uploads, and detail/edit modal.
+- **Android presentation:** `Journal | Records | Books | Tasks | Habits` in the bottom pill bar (with Settings on the top-right `S` avatar), horizontal type filter chips, an automatic **Expiring / Due Soon** strip (within 30 days), template-based quick-add sheet, photo gallery, edit mode, and one-tap **Create Reminder Task** + **Add to Calendar**.
+- **Desktop web presentation:** **Records** sidebar item with collection filters (`All Records`, `Expiring Soon`, and the 6 types with counts), type-aware status filter chips, Grid/Table toggle, photo/scan uploads, and detail/edit modal.
 - **Exit check:** Create an Item record with a photo and warranty expiry date on Android, confirm it appears under Expiring Soon on desktop web, edit its storage location, and create a synced reminder task from it.
+
+### 5.6 Book & Reading Tracker (`app/modules/books/`)
+
+Dedicated reading tracker across FastAPI (`app/modules/books/`), Desktop Web (`static/js/modules/books/`), and Android (`books/`) for personal library shelves (`reading`, `to_read`, `finished`, `wishlist`, `paused`, `dnf`), page-progress tracking, lending tracker, quotes/highlights (`book_notes`), reading stats (`/api/books/summary`), and cover/page photos via `/api/media` (`entity_type="book"`).
 
 ### 6 OCI samples and Colab processing
 

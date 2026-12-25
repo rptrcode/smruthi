@@ -484,5 +484,15 @@ export function createTasksController({
       showToast("Reminder task created");
       await render(container, sidebarExtra);
     },
+    createFromBook: async (book, container, sidebarExtra) => {
+      await tasksApi.createTask({
+        title: `Read: ${book.title}`,
+        description: book.author ? `Author: ${book.author}` : "",
+        due_date: isoDate(0),
+        priority: getDefaultPriority ? getDefaultPriority() : 4,
+      });
+      showToast("Reading task created");
+      await render(container, sidebarExtra);
+    },
   };
 }

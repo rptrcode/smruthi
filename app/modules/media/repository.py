@@ -14,7 +14,7 @@ from app.modules.media.models import StoredAttachment, VoiceNote
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS media_attachments (
     id TEXT PRIMARY KEY,
-    entity_type TEXT NOT NULL CHECK (entity_type IN ('journal_entry', 'task', 'record')),
+    entity_type TEXT NOT NULL CHECK (entity_type IN ('journal_entry', 'task', 'record', 'book')),
     entity_id TEXT NOT NULL,
     media_type TEXT NOT NULL CHECK (media_type IN ('PHOTO', 'AUDIO', 'VIDEO', 'PDF')),
     original_filename TEXT NOT NULL,
@@ -121,6 +121,7 @@ class SqliteMediaRepository:
             "journal_entry": "journal_entries",
             "task": "tasks",
             "record": "records",
+            "book": "books",
         }
         table = table_map[entity_type]
         with connect(self._path) as conn:

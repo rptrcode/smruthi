@@ -65,8 +65,8 @@ class MediaService:
             if existing is not None:
                 return existing
 
-        if entity_type not in {"journal_entry", "task", "record"}:
-            raise ConflictError("entity_type must be 'journal_entry', 'task', or 'record'.")
+        if entity_type not in {"journal_entry", "task", "record", "book"}:
+            raise ConflictError("entity_type must be 'journal_entry', 'task', 'record', or 'book'.")
         if not self._repository.entity_exists(entity_type, entity_id):
             raise NotFoundError(f"{entity_type} '{entity_id}' not found.")
 

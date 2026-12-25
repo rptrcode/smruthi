@@ -76,17 +76,6 @@ internal enum class RecordType(
         locationHint = "Area / City",
         primaryDateHint = "Visited date (YYYY-MM-DD)",
         expiryDateHint = "Revisit target (YYYY-MM-DD)",
-    ),
-    BOOK(
-        apiValue = "book",
-        label = "Books",
-        singular = "Book",
-        defaultStatus = "owned",
-        statuses = listOf("owned", "reading", "finished", "wishlist", "lent"),
-        subtitleHint = "Author",
-        locationHint = "Shelf / Format",
-        primaryDateHint = "Started / Bought (YYYY-MM-DD)",
-        expiryDateHint = "Finished / Return (YYYY-MM-DD)",
     );
 
     companion object {

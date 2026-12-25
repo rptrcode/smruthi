@@ -81,19 +81,6 @@ const RECORD_TEMPLATES = {
       { key: "companion", label: "Visited with" },
     ],
   },
-  book: {
-    label: "Books",
-    singular: "Book",
-    statuses: ["owned", "reading", "finished", "wishlist", "lent"],
-    subtitleLabel: "Author",
-    locationLabel: "Shelf / Format (Physical, Ebook, Audio)",
-    primaryDateLabel: "Started / Bought date",
-    expiryDateLabel: "Finished / Return date",
-    attrFields: [
-      { key: "format", label: "Format (physical / ebook / audio)" },
-      { key: "lent_to", label: "Lent to" },
-    ],
-  },
 };
 
 const TYPE_KEYS = Object.keys(RECORD_TEMPLATES);

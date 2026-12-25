@@ -14,7 +14,6 @@ RecordTypeLiteral = Literal[
     "health",
     "person",
     "place",
-    "book",
 ]
 
 

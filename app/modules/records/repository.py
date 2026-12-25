@@ -16,7 +16,7 @@ SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS records (
     id TEXT PRIMARY KEY,
     record_type TEXT NOT NULL CHECK (
-        record_type IN ('item', 'document', 'maintenance', 'health', 'person', 'place', 'book')
+        record_type IN ('item', 'document', 'maintenance', 'health', 'person', 'place')
     ),
     title TEXT NOT NULL,
     subtitle TEXT NOT NULL DEFAULT '',
