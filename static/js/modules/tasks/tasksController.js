@@ -463,6 +463,11 @@ export function createTasksController({
 
   return {
     render,
+    openTaskById: async (taskId, container, sidebarExtra) => {
+      await render(container, sidebarExtra);
+      const found = state.tasks.find((t) => t.id === taskId);
+      if (found) await openTaskDetailModal(found, container, sidebarExtra);
+    },
     createFromJournalEntry: async (entry, container, sidebarExtra) => {
       await tasksApi.createTask({
         title: entry.title || "Follow up on journal note",

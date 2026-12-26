@@ -37,6 +37,8 @@ import com.smruthijournal.records.InMemoryRecordsRepository
 import com.smruthijournal.records.RecordsApi
 import com.smruthijournal.records.RecordsViewModel
 import com.smruthijournal.records.RemoteRecordsRepository
+import com.smruthijournal.search.SearchApi
+import com.smruthijournal.search.SearchViewModel
 import com.smruthijournal.settings.InMemorySettingsRepository
 import com.smruthijournal.settings.RemoteSettingsRepository
 import com.smruthijournal.settings.SettingsApi
@@ -111,6 +113,14 @@ class MainActivity : FragmentActivity() {
                 val repo = sharedApiClient?.let { RemoteBooksRepository(BooksApi(it)) }
                     ?: InMemoryBooksRepository()
                 BooksViewModel(repo)
+            }
+        }
+    }
+
+    private val searchViewModel by viewModels<SearchViewModel> {
+        viewModelFactory {
+            initializer {
+                SearchViewModel(sharedApiClient?.let { SearchApi(it) })
             }
         }
     }
@@ -192,6 +202,7 @@ class MainActivity : FragmentActivity() {
                         journalViewModel = journalViewModel,
                         recordsViewModel = recordsViewModel,
                         booksViewModel = booksViewModel,
+                        searchViewModel = searchViewModel,
                         tasksViewModel = tasksViewModel,
                         habitsViewModel = habitsViewModel,
                         settingsViewModel = settingsViewModel,

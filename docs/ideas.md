@@ -14,9 +14,19 @@ Uncommitted feature ideas, `Not planned` candidates, and open implementation dec
 
 | Feature area | Difficulty | Status | Idea | Notes |
 |---|---|---|---|---|
-| Records & Vault | Medium | Graduated → Planned | Unified **Records** (Personal Memory Vault) | Single `app/modules/records/` engine with typed templates reusing `/api/media`, tags, search, and `/api/tasks` reminders. Templates: **Item & Home Inventory** (category, brand/model, serial, storage location, lent-to, warranty/service dates), **Documents & IDs** (doc number, issue/expiry, folder location, scans, renewal reminders), **Vehicle & Home Maintenance** (odometer, service history, bill photo, next service due, trusted contacts), **Health & Medical** (visits, prescriptions/lab scans, eyeglass power, vaccinations, checkup reminders), **People, Birthdays & Gifts** (birthdays/anniversaries, gift ideas & history, preferences), **Places & Experiences** (visited vs. wishlist, city/pin, rating, notes, photos), and **Books & Reading** (owned/wishlist/reading/finished, format, rating, lent-to, cover/page photos). Keep purchase spend in Nidhi. |
+| Cross-app UX | Medium | Not planned | Universal Search (`Ctrl+K` / unified mobile search) | Search across Journal, Records, Books & Book Notes, Tasks, and Habits from one bar with grouped instant results. |
+| Records & reminders | Medium | Not planned | Auto-reminders from Records (`expiry_or_next_date`) | Automatically schedule Android notifications 30 / 7 / 1 day before Document renewals, Warranties, Maintenance due dates, and Birthdays—without manually creating a task for each. |
+| Records & Books | Easy | Not planned | Overdue lent-item & lent-book nudges | Surface a gentle reminder when a Book or Item record has been marked `lent` for more than 30 days. |
+| Cross-entity links | Medium | Not planned | Cross-entity linking (Journal ↔ Records ↔ Books) | Link Journal entries to People, Places, Items, or Books so tapping a Person or Book shows all related journal notes. |
+| Books and reading | Medium | Not planned | ISBN barcode scan & metadata autofill | Scan a book's ISBN barcode on Android to auto-fill title, author, page count, and cover photo (e.g., via Open Library API). |
+| Books and reading | Easy | Not planned | Annual reading goal & Year-in-Books digest | Set a yearly reading target (e.g., 24 books/year) with a visual finished-books shelf and saved highlights summary. |
+| Books and reading | Easy | Not planned | Book highlights → Journal / Task promotion | Promote a saved quote or book note into a Journal reflection or an actionable Task in one tap. |
+| Records & Vault | Easy | Not planned | Android template-specific attributes for Records | Expose the desktop web's template-specific fields (`serial_number`, `odometer_km`, `lent_to`, `gift_ideas`, `prescription`) in Android's Record form and detail sheet. |
+| Journal | Easy | Not planned | "On This Day" memory throwback | Surface past Journal entries and photos from the same month/day in earlier years. |
+| Records & backup | Medium | Not planned | Emergency / Vault export (PDF / Markdown) | Export Documents, Health summary, and key Contacts into a clean printable/offline Markdown or PDF sheet. |
+| Ecosystem (Nidhi) | Easy | Not planned | Nidhi ↔ Smruthi lightweight link | Optional reference ID or deep link from an Item, Book, or Maintenance record in Smruthi to the purchase/service transaction in Nidhi (keeping all money data in Nidhi). |
 | Journal and media | Hard | Not planned | Quick capture inbox and media sharing | Accept Android shared text, photos, voice memos, or documents and hold drafts in one review inbox. |
-| Calendar and reminders | Hard | Not planned | Two-way calendar sync | Evaluate after the prefilled Add to Calendar action is usable. |
+| Calendar and reminders | Hard | Not planned | Two-way calendar sync | Evaluate after using the prefilled Add to Calendar action. |
 | Tasks and routines | Medium | Not planned | Habit charts and home-screen widgets | Add streak charts and Android home-screen check-in widgets after core 7-day habit check-ins are stable. |
 
 ---
@@ -25,8 +35,8 @@ Uncommitted feature ideas, `Not planned` candidates, and open implementation dec
 
 | Idea | Where it fits | First usable scope |
 |---|---|---|
-| Remind me later | Tasks | Snooze a reminder until tomorrow, next week, or a chosen date. Keep the task open and replace the scheduled reminder. |
-| Weekly check-in | Home / Overview | Once Journal, Tasks, and Habits have useful data, show upcoming tasks, habits checked in this week, and recent drafts. Open each item in its existing view. |
+| Custom snooze / reschedule | Tasks | Extend notification-shade snooze (`1h` / `Tomorrow`) with in-app **Next week** and **Pick date** reschedule actions. |
+| Weekly check-in | Home / Overview | Show upcoming tasks, habits checked in this week, active books reading progress, expiring records, and recent drafts in one digest; tap to open each in its existing view. |
 
 ---
 
@@ -34,15 +44,13 @@ Uncommitted feature ideas, `Not planned` candidates, and open implementation dec
 
 | Idea | Where it fits | First usable scope |
 |---|---|---|
-| Link related records | Journal + Tasks | Connect related records, such as a note, item photo, warranty reminder, and follow-up task. Build on the note-to-task link and attachment support. |
-| Home-screen shortcuts | Android → Journal or Tasks | Once the core flows are stable, add shortcuts to **New note**, **Add task**, and **Check in to a habit**. |
+| Home-screen shortcuts | Android → Journal / Records / Books / Tasks | Long-press app icon shortcuts to **New note**, **Add record**, **Log reading progress**, **Add task**, and **Check in to a habit**. |
 
 ---
 
-## Decisions to confirm during implementation
+## Open decisions to confirm during implementation
 
-- **Port & deployment:** Pick a dedicated desktop loopback port and OCI subdomain (e.g., `smruthi.<domain>`) separate from `nidhi-wealth` (`9169`).
-- **Uptime & offline capture:** Decide whether the desktop stays on reliably or moves to an always-on local host. When the local host is unavailable, Android should queue pending notes, photos, and voice recordings until reconnection.
-- **Backup & media retention:** Set an automatic backup schedule, retention window, and restore verification cadence that covers both SQLite and photo/audio attachments.
-- **Voice transcription:** Test local transcription on representative audio, including Kannada, English, and mixed-language notes. Measure processing time on the desktop before choosing a model.
-- **Colab:** Set a default expiry and choose the fields that can leave the desktop for each processing task. Keep personal credentials and unredacted private notes out of notebook inputs.
+- **Uptime & offline capture:** Decide whether the desktop stays on reliably or moves to an always-on local host. Extend Android's offline pending queue beyond media/voice to notes, records, and book updates if needed.
+- **Backup & media retention:** Set an automatic Google Drive backup schedule, retention window, and restore verification cadence covering both SQLite and `data/media/` attachments.
+- **Voice transcription:** Benchmark local `faster-whisper` transcription on representative Kannada, English, and mixed-language voice notes on the desktop before locking in a default model.
+- **Colab:** Set a default expiry and choose which redacted fields can leave the desktop for each processing task. Keep personal credentials and unredacted private notes out of notebook inputs.

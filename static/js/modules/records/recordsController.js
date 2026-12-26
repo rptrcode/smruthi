@@ -475,5 +475,15 @@ export function createRecordsController({ onCreateReminderTask, openModal, close
     });
   }
 
-  return { render };
+  return {
+    render,
+    openRecordById: async (recordId, container, sidebarExtra) => {
+      state.selectedType = "all";
+      state.selectedStatus = "";
+      state.search = "";
+      await render(container, sidebarExtra);
+      const found = state.records.find((r) => r.id === recordId);
+      if (found) await openRecordDetailModal(found, container, sidebarExtra);
+    },
+  };
 }

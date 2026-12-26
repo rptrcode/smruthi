@@ -3,6 +3,7 @@ import { createBooksController } from "./modules/books/booksController.js";
 import { createHabitsController } from "./modules/habits/habitsController.js";
 import { createJournalController } from "./modules/journal/journalController.js";
 import { createRecordsController } from "./modules/records/recordsController.js";
+import { createUniversalSearch } from "./modules/search/searchModal.js";
 import { settingsApi } from "./modules/settings/settingsApi.js";
 import { createSettingsController } from "./modules/settings/settingsController.js";
 import { createTasksController } from "./modules/tasks/tasksController.js";
@@ -100,6 +101,43 @@ const controllers = {
   voice: voiceController,
   settings: settingsController,
 };
+
+const universalSearch = createUniversalSearch({
+  openModal,
+  closeModal,
+  onSelectHit: async (hit) => {
+    if (hit.entity_type === "journal") {
+      await switchTab("journal", false);
+      await journalController.openEntryById(hit.id, mainEl, sidebarExtraEl);
+    } else if (hit.entity_type === "record") {
+      await switchTab("records", false);
+      await recordsController.openRecordById(hit.id, mainEl, sidebarExtraEl);
+    } else if (hit.entity_type === "book") {
+      await switchTab("books", false);
+      await booksController.openBookById(hit.id, mainEl, sidebarExtraEl);
+    } else if (hit.entity_type === "book_note") {
+      await switchTab("books", false);
+      await booksController.openBookById(hit.parent_id || hit.id, mainEl, sidebarExtraEl);
+    } else if (hit.entity_type === "task") {
+      await switchTab("tasks", false);
+      await tasksController.openTaskById(hit.id, mainEl, sidebarExtraEl);
+    } else if (hit.entity_type === "habit") {
+      await switchTab("habits", true);
+    }
+  },
+});
+
+document.getElementById("universal-search-btn")?.addEventListener("click", () => {
+  universalSearch.open();
+});
+
+document.addEventListener("keydown", (ev) => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+    if (!authOverlay.classList.contains("hidden")) return;
+    ev.preventDefault();
+    universalSearch.open();
+  }
+});
 
 async function switchTab(tab, shouldRender = true) {
   activeTab = tab;

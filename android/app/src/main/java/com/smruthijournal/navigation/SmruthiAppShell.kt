@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -69,6 +70,9 @@ import com.smruthijournal.records.RecordsScreen
 import com.smruthijournal.records.RecordsViewModel
 import com.smruthijournal.reminders.CalendarIntentHelper
 import com.smruthijournal.reminders.ReminderScheduler
+import com.smruthijournal.search.SearchEntityType
+import com.smruthijournal.search.SearchViewModel
+import com.smruthijournal.search.UniversalSearchSheetContent
 import com.smruthijournal.settings.AppSettingsState
 import com.smruthijournal.settings.SettingsViewModel
 import com.smruthijournal.tasks.TaskItem
@@ -93,6 +97,7 @@ internal fun SmruthiAppShell(
     journalViewModel: JournalViewModel,
     recordsViewModel: RecordsViewModel,
     booksViewModel: BooksViewModel,
+    searchViewModel: SearchViewModel,
     tasksViewModel: TasksViewModel,
     habitsViewModel: HabitsViewModel,
     settingsViewModel: SettingsViewModel,
@@ -104,6 +109,7 @@ internal fun SmruthiAppShell(
     val journalState by journalViewModel.state.collectAsStateWithLifecycle()
     val recordsState by recordsViewModel.state.collectAsStateWithLifecycle()
     val booksState by booksViewModel.state.collectAsStateWithLifecycle()
+    val searchState by searchViewModel.state.collectAsStateWithLifecycle()
     val tasksState by tasksViewModel.state.collectAsStateWithLifecycle()
     val habitsState by habitsViewModel.state.collectAsStateWithLifecycle()
     val settingsState by settingsViewModel.state.collectAsStateWithLifecycle()
@@ -121,6 +127,7 @@ internal fun SmruthiAppShell(
             FloatingPillBottomBar(
                 selected = selected,
                 onDestination = { selected = it },
+                onOpenUniversalSearch = { searchViewModel.setVisible(true) },
             )
         },
     ) { padding ->
@@ -367,23 +374,67 @@ internal fun SmruthiAppShell(
             )
         }
     }
+    if (searchState.isVisible) {
+        ModalBottomSheet(
+            onDismissRequest = { searchViewModel.setVisible(false) },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            UniversalSearchSheetContent(
+                state = searchState,
+                onQueryChange = searchViewModel::updateQuery,
+                onSelectType = searchViewModel::selectType,
+                onSelectHit = { hit ->
+                    searchViewModel.setVisible(false)
+                    when (hit.entityType) {
+                        SearchEntityType.JOURNAL -> {
+                            selected = SmruthiDestination.Journal
+                            journalViewModel.openEntry(hit.id)
+                        }
+                        SearchEntityType.RECORD -> {
+                            selected = SmruthiDestination.Records
+                            recordsViewModel.openRecord(hit.id)
+                        }
+                        SearchEntityType.BOOK -> {
+                            selected = SmruthiDestination.Books
+                            booksViewModel.openBook(hit.id)
+                        }
+                        SearchEntityType.BOOK_NOTE -> {
+                            selected = SmruthiDestination.Books
+                            booksViewModel.openBook(hit.parentId ?: hit.id)
+                        }
+                        SearchEntityType.TASK -> {
+                            selected = SmruthiDestination.Tasks
+                            tasksViewModel.openTask(hit.id)
+                        }
+                        SearchEntityType.HABIT -> {
+                            selected = SmruthiDestination.Habits
+                        }
+                    }
+                },
+            )
+        }
+    }
 }
 
-/** Floating indigo pill bar matching nidhi-wealth's OwnerNavigation bar. */
+/** Floating indigo pill bar matching nidhi-wealth's OwnerNavigation bar, plus 1-tap Universal Search. */
 @Composable
 private fun FloatingPillBottomBar(
     selected: SmruthiDestination,
     onDestination: (SmruthiDestination) -> Unit,
+    onOpenUniversalSearch: () -> Unit,
 ) {
     val colors = LocalSmruthiColors.current
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(26.dp),
             color = colors.navBarContainer,
             shadowElevation = 8.dp,
@@ -391,7 +442,7 @@ private fun FloatingPillBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -408,17 +459,17 @@ private fun FloatingPillBottomBar(
                                 contentDescription = destination.label
                             }
                             .padding(
-                                horizontal = if (isSelected) 16.dp else 14.dp,
+                                horizontal = if (isSelected) 12.dp else 10.dp,
                                 vertical = 10.dp,
                             ),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
                             painter = painterResource(destination.icon),
                             contentDescription = null,
                             tint = if (isSelected) colors.navPillSelectedContent else Color.White.copy(alpha = 0.82f),
-                            modifier = Modifier.size(21.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                         if (isSelected) {
                             Text(
@@ -430,6 +481,25 @@ private fun FloatingPillBottomBar(
                         }
                     }
                 }
+            }
+        }
+        Surface(
+            modifier = Modifier
+                .size(50.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onOpenUniversalSearch)
+                .semantics { contentDescription = "Universal Search" },
+            shape = CircleShape,
+            color = colors.navBarContainer,
+            shadowElevation = 8.dp,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_search),
+                    contentDescription = "Universal Search",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
             }
         }
     }

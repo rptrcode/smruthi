@@ -21,7 +21,7 @@ from app.core.exceptions import (
     NotFoundError,
     SignInThrottledError,
 )
-from app.modules import auth, backups, books, habits, journal, media, records, settings, tasks
+from app.modules import auth, backups, books, habits, journal, media, records, search, settings, tasks
 
 
 @asynccontextmanager
@@ -72,6 +72,7 @@ app.include_router(tasks.router, dependencies=owner_guard)
 app.include_router(habits.router, dependencies=owner_guard)
 app.include_router(records.router, dependencies=owner_guard)
 app.include_router(books.router, dependencies=owner_guard)
+app.include_router(search.router, dependencies=owner_guard)
 app.include_router(settings.router, dependencies=owner_guard)
 app.include_router(media.router, dependencies=owner_guard)
 app.include_router(backups.router, dependencies=owner_guard)

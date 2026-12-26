@@ -93,6 +93,10 @@ Provide one clean structured-records module (`app/modules/records/`, `static/js/
 
 Dedicated reading tracker across FastAPI (`app/modules/books/`), Desktop Web (`static/js/modules/books/`), and Android (`books/`) for personal library shelves (`reading`, `to_read`, `finished`, `wishlist`, `paused`, `dnf`), page-progress tracking, lending tracker, quotes/highlights (`book_notes`), reading stats (`/api/books/summary`), and cover/page photos via `/api/media` (`entity_type="book"`).
 
+### 5.7 Universal Search (`app/modules/search/`)
+
+Cross-entity search (`GET /api/search`) returning grouped instant matches across **Journal**, **Records**, **Books**, **Book Notes**, **Tasks**, and **Habits**, surfaced via `Ctrl+K` / sidebar button on Desktop Web and a 1-tap circular search button beside Android's floating bottom pill bar.
+
 ### 6 OCI samples and Colab processing
 
 - Add an explicit **Send Sample** action. Preview the files and fields to be transferred, redact personal details where possible, and upload only the selected assets to a private bucket.

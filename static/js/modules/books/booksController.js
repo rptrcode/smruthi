@@ -620,5 +620,14 @@ export function createBooksController({ onCreateReadingTask, openModal, closeMod
     });
   }
 
-  return { render };
+  return {
+    render,
+    openBookById: async (bookId, container, sidebarExtra) => {
+      state.selectedShelf = "all";
+      state.selectedFormat = "";
+      state.search = "";
+      await render(container, sidebarExtra);
+      await openBookDetailModal({ id: bookId }, container, sidebarExtra);
+    },
+  };
 }
