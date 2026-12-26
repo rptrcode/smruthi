@@ -10,3 +10,12 @@ Record resolved non-trivial bugs, dependency conflicts, Android/device quirks, a
 - **Root Cause:** `android/gradle.properties` omitted `org.gradle.jvmargs`, leaving Gradle on its tiny 512 MiB default heap—insufficient for D8 dex merging across Compose + `androidx.biometric` and multiple build variants.
 - **Fix:** Set `org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m` in [android/gradle.properties](android/gradle.properties).
 - **Prevention / Verification:** Keep `org.gradle.jvmargs` configured in `android/gradle.properties` and verify with `cd android && ./gradlew assembleDebug assembleRemote`.
+
+---
+
+## Newly added API endpoints return `404` on Android `remote` / Desktop Web over OCI HTTPS
+
+- **Symptoms:** After shipping a new backend module (e.g., `/api/books`) and restarting local `smruthi-api.service`, creating or listing items on the `remote` Android app (`https://smruthi.siritech.cc`) silently fails or shows an empty list; `curl https://smruthi.siritech.cc/api/<module>` returns `404` while `curl http://127.0.0.1:9170/api/<module>` returns `401`.
+- **Root Cause:** OCI Caddy enforces a strict route allowlist in `/etc/caddy/smruthi/Smruthi.Caddyfile` (`@smruthi` path matcher). Updating `deploy/oci/Smruthi.Caddyfile` locally does not take effect remotely until copied to `colorcode-vm` and Caddy is reloaded.
+- **Fix:** Deploy the updated [deploy/oci/Smruthi.Caddyfile](deploy/oci/Smruthi.Caddyfile) to `/etc/caddy/smruthi/Smruthi.Caddyfile` on `colorcode-vm`, run `sudo caddy validate --config /etc/caddy/Caddyfile`, and run `sudo systemctl reload caddy`.
+- **Prevention / Verification:** After adding any new `/api/<module>` route, confirm `tests/test_caddy_routes.py` passes, deploy `Smruthi.Caddyfile` to OCI, and verify `curl -s -o /dev/null -w "%{http_code}\n" https://smruthi.siritech.cc/api/<module>` returns `401` (not `404`).
