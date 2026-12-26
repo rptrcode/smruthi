@@ -9,7 +9,7 @@ Record resolved non-trivial bugs, dependency conflicts, Android/device quirks, a
 - **Symptoms:** `./gradlew assembleDebug assembleRemote` fails in `:app:mergeExtDexDebug` / `:app:mergeExtDexRemote` with `ERROR: D8: java.lang.OutOfMemoryError: Java heap space` and a Gradle daemon warning that max heap is `512 MiB` / max metaspace is `384 MiB`.
 - **Root Cause:** `android/gradle.properties` omitted `org.gradle.jvmargs`, leaving Gradle on its tiny 512 MiB default heap—insufficient for D8 dex merging across Compose + `androidx.biometric` and multiple build variants.
 - **Fix:** Set `org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m` in [android/gradle.properties](android/gradle.properties).
-- **Prevention / Verification:** Keep `org.gradle.jvmargs` configured in `android/gradle.properties` and verify with `cd android && ./gradlew assembleDebug assembleRemote`.
+- **Prevention / Verification:** Keep `org.gradle.jvmargs` configured in `android/gradle.properties` and verify with the [Android build checks](docs/operations.md#android-build-verification).
 
 ---
 
@@ -27,4 +27,4 @@ Record resolved non-trivial bugs, dependency conflicts, Android/device quirks, a
 - **Symptoms:** Tapping **Camera** inside an entry's Photos section opens the system camera and takes a picture, but returning to Smruthi does not attach or upload the photo (no error shown).
 - **Root Cause:** `EntityPhotosSection` used `ActivityResultContracts.TakePicturePreview()`, which omits `MediaStore.EXTRA_OUTPUT` (`FileProvider` URI) and relies on the Camera app returning an inline `Bitmap` extra. On modern Android devices/OEMs, Camera apps frequently return `null` for `TakePicturePreview()` or lose non-saved state when the background activity is recreated.
 - **Fix:** Registered `androidx.core.content.FileProvider` in [AndroidManifest.xml](android/app/src/main/AndroidManifest.xml) with [file_paths.xml](android/app/src/main/res/xml/file_paths.xml) (`cacheDir/camera/`), switched `EntityPhotosSection` in [VoiceNotesSheet.kt](android/app/src/main/java/com/smruthijournal/media/VoiceNotesSheet.kt) to `ActivityResultContracts.TakePicture()` with `rememberSaveable` output path tracking, downscaled/compressed to JPEG (max 2048px, quality 85), and surfaced capture errors inline.
-- **Prevention / Verification:** Always use `FileProvider` + `ActivityResultContracts.TakePicture()` (never `TakePicturePreview()`) for Android camera captures; verify with `cd android && ./gradlew testDebugUnitTest assembleDebug assembleRemote`.
+- **Prevention / Verification:** Always use `FileProvider` + `ActivityResultContracts.TakePicture()` (never `TakePicturePreview()`) for Android camera captures; run the [Android build checks](docs/operations.md#android-build-verification), then capture and attach a photo on a device.

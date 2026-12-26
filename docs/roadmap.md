@@ -1,6 +1,6 @@
 # ಸ್ಮೃತಿ (Smruthi) Project Roadmap
 
-**ಸ್ಮೃತಿ (Smruthi)** is a single-user personal journal, habit tracker, daily task organizer, and memory capture app, with a desktop web interface and one Android app. Both clients view and organize the same person's records. Android adds native photo capture, voice notes, device reminders, and calendar actions. The desktop hosts FastAPI, SQLite, attachments, and background processing (including local transcription and backups). OCI provides remote HTTPS access and temporary storage for selected Colab inputs. Google Drive holds encrypted backups that can restore the app and its media after loss of the desktop.
+**ಸ್ಮೃತಿ (Smruthi)** is a single-user personal journal, habit tracker, daily task organizer, and memory capture app, with a desktop web interface and one Android app. Both clients view and organize the same person's records. Android adds native photo capture, voice notes, device reminders, and calendar actions. The desktop hosts FastAPI, SQLite, attachments, and in-process transcription and host-run backups. OCI provides remote HTTPS access. Private OCI staging for Colab and encrypted Google Drive recovery are planned.
 
 Finance, bank/card SMS import, bill/renewal tracking, and money management live in the sibling **ನಿಧಿ (Nidhi)** app (`nidhi-wealth`).
 
@@ -68,7 +68,7 @@ Fold Sankalpa's single-owner **Projects + Tasks + Subtasks + Labels** model into
 
 - Support photo attachments on journal notes, item records, and tasks. Capture photos natively on Android and support upload from desktop. Preserve record links across retries.
 - Record **voice notes** using Android's microphone and the desktop browser over HTTPS. Save audio before processing, show transcription status, and let users edit the transcript before saving a journal entry or creating a task.
-- Run transcription in a local desktop worker. Keep audio available after processing failures. Preserve pending captures on Android while the desktop is unavailable.
+- Move transcription from FastAPI background tasks to a local desktop worker. Keep audio available after processing failures. Preserve pending captures on Android while the desktop is unavailable.
 - Extend local snapshot and Google Drive backup/restore to cover photos, audio recordings, and their record links.
 - **Exit check:** Capture an item photo and an offline voice note on Android. Reconnect, complete local transcription, and verify the files and links on desktop and in a test restore.
 
@@ -97,14 +97,14 @@ Dedicated reading tracker across FastAPI (`app/modules/books/`), Desktop Web (`s
 
 Cross-entity search (`GET /api/search`) returning grouped instant matches across **Journal**, **Records**, **Books**, **Book Notes**, **Tasks**, and **Habits**, surfaced via `Ctrl+K` / sidebar button on Desktop Web and a 1-tap circular search button beside Android's floating bottom pill bar.
 
-### 5.8 Automatic Journal Location, City Tagging & Geotagged Photo Map *(Planned)*
+### 5.8 Automatic Journal Location, City Tagging & Geotagged Photo Map
 
 Upgrade Journal creation, camera/gallery photo uploads, and the Map view so locations and photos are captured and visualized automatically across Backend, Desktop Web, and Android:
 
 - **Backend:** Auto-derive and deduplicate a lowercase city tag (e.g., `#bengaluru`) from `location.place_name` in `JournalService.create_entry`; add `GET /api/journal/reverse-geocode?lat=&lng=` (Nominatim with graceful offline fallback, added to `Smruthi.Caddyfile`); add `latitude`, `longitude`, and `location_name` columns + upload fields to `media_attachments`.
 - **Android:** Add `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` and native `LocationManager` + `Geocoder` + `ExifInterface` helper (`LocationDetector.kt`); auto-detect location & city tag in New Journal Entry (using today's real date & coordinates); geotag camera captures and gallery photos (persisting coords in `PendingCapture`); upgrade `JournalMapTab` with dynamic bounds and circular photo thumbnail pins + cluster photo strip.
 - **Desktop Web:** Auto-detect browser geolocation → `/api/journal/reverse-geocode` in New Journal Entry, pre-fill location & city tag, display location badges, and pass coordinates on photo uploads.
-- **Exit check:** Create a Journal entry and take a camera photo on Android; confirm the city tag is attached automatically and the real photo thumbnail appears at its GPS pin in the Map tab (and matches on Desktop Web).
+- **Exit check:** Create a Journal entry and take a camera photo on Android; confirm the city tag is attached automatically and the real photo thumbnail appears at its GPS pin in the Android Map tab. Confirm the location matches on Desktop Web and that desktop-created entries and photo uploads persist their location metadata.
 
 ### 6 OCI samples and Colab processing
 

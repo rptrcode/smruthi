@@ -2,28 +2,38 @@
 
 A single-user personal journal, daily habit tracker, task organizer, and voice/photo memory app. Built to pair alongside **ನಿಧಿ (Nidhi)** using the same self-hosted architecture: a Kotlin and Jetpack Compose Android client, a responsive desktop web client, and a desktop-hosted FastAPI and SQLite backend.
 
-## Documentation
+## Documentation ownership
 
-| Document | Purpose |
+| Information | Authoritative source |
 |---|---|
-| [AGENTS.md](AGENTS.md) | Project-level agent guidelines and development rules |
-| [docs/roadmap.md](docs/roadmap.md) | Delivery phases (`0`–`6`), target architecture, and acceptance checks |
-| [docs/features.md](docs/features.md) | Master status catalog of committed features by area |
-| [docs/tasks-module-plan.md](docs/tasks-module-plan.md) | Design blueprint for `app/modules/tasks/` (projects, tasks, subtasks, labels) |
-| [docs/ideas.md](docs/ideas.md) | Uncommitted / future ideas and open design decisions |
-| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Known issues, root causes, and verified fixes |
+| Local setup and verification commands | This README |
+| Committed feature status and remaining work | [Feature catalog](docs/features.md) |
+| Delivery order, target architecture, and phase acceptance checks | [Roadmap](docs/roadmap.md) |
+| Uncommitted ideas and open design questions | [Ideas](docs/ideas.md) |
+| Task design and workflow rationale | [Tasks module plan](docs/tasks-module-plan.md) |
+| Implementation rules and pre-live policy | [AGENTS.md](AGENTS.md) |
+| Significant architecture decisions | Individual ADRs under `docs/adr/` when recorded |
+| HTTP contracts | [FastAPI registration](app/main.py), module routers and schemas, and generated [local OpenAPI](http://127.0.0.1:9170/openapi.json) |
+| SQLite schemas and persistence | Schema initialization and persistence code in each owning [module](app/modules) |
+| Server configuration and user preferences | [Config loader](app/core/config.py), [example YAML](config.example.yaml), and [Settings module](app/modules/settings) |
+| Deployment and recovery procedures | [Operations guide](docs/operations.md), backed by [deployment definitions](deploy) and the [backup CLI](app/modules/backups/__main__.py) |
+| Known failures, causes, and fixes | [Troubleshooting](TROUBLESHOOTING.md) |
+| Automated verification | [Python tests](tests) and [Android unit tests](android/app/src/test) |
 
-## Planned Architecture
+Update the owning source in the same change and link to it from related docs. Record manual verification and outstanding acceptance steps with the affected feature or phase.
 
-- **Backend:** Modular FastAPI monolith (`app/modules/<feature>/`, `app/core/`, `app/main.py`) with SQLite persistence, local attachment storage, and a local background worker for voice transcription and backups.
-- **Android:** Native Kotlin and Jetpack Compose for daily journaling, one-tap habit check-ins, personal tasks, native item photos, microphone voice notes, and local notification scheduling.
-- **Desktop Web:** Responsive native ES module web client (`static/js/modules/<feature>/`) sharing the same FastAPI contracts, including browser voice recording over HTTPS.
-- **Remote Access & Recovery:** Public HTTPS via OCI VM + Caddy + reverse SSH tunnel to the desktop loopback port, with age-encrypted Google Drive backups covering both SQLite records and media attachments.
+## Local setup
 
-## Status
+From the repository root with Python 3.11 or newer:
 
-Smruthi is in **active early development (pre-live data)**—backward compatibility is not maintained yet, and schemas, APIs, and client models may change freely without migration shims. See [docs/roadmap.md](docs/roadmap.md) for delivery phases and [AGENTS.md](AGENTS.md) for development guidelines.
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python run.py --reload
+```
 
-## Troubleshooting
+Open the [local web app](http://127.0.0.1:9170/) or check [API health](http://127.0.0.1:9170/api/health). Copy [config.example.yaml](config.example.yaml) to `config.yaml` before startup to customize server settings.
 
-See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for known issues, root causes, and fixes.
+## Verification
+
+Run `.venv/bin/python -m pytest` for the Python suite, including the docs and Caddy route checks. Run `.venv/bin/python -m pytest tests/test_documentation.py` for the documentation link check alone. See [Android build verification](docs/operations.md#android-build-verification) and the [roadmap](docs/roadmap.md) for device and deployment acceptance.

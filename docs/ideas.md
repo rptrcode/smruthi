@@ -6,7 +6,7 @@ Uncommitted feature ideas, `Not planned` candidates, and open implementation dec
 
 1. **Capture** new ideas or open questions here without cluttering the roadmap.
 2. **Commit** when ready to build: move the item to [docs/features.md](features.md) as `Planned` and slot it into a phase in [docs/roadmap.md](roadmap.md).
-3. **Ship:** mark it `Done` in both `features.md` and `roadmap.md`, and update [README.md](../README.md) if setup or public endpoints changed.
+3. **Ship:** mark the verified slice `Done` in [the feature catalog](features.md). Record phase acceptance in [the roadmap](roadmap.md) when its exit check passes. Update affected sources using the [documentation ownership table](../README.md#documentation-ownership).
 
 ---
 
@@ -14,7 +14,6 @@ Uncommitted feature ideas, `Not planned` candidates, and open implementation dec
 
 | Feature area | Difficulty | Status | Idea | Notes |
 |---|---|---|---|---|
-| Cross-app UX | Medium | Graduated → Done | Universal Search (`Ctrl+K` / unified mobile search) | Shipped in Phase 5.7 (`app/modules/search/`): `GET /api/search`, Desktop Web `Ctrl+K` modal, and 1-tap Android Universal Search sheet. |
 | Records & reminders | Medium | Not planned | Auto-reminders from Records (`expiry_or_next_date`) | Automatically schedule Android notifications 30 / 7 / 1 day before Document renewals, Warranties, Maintenance due dates, and Birthdays—without manually creating a task for each. |
 | Records & Books | Easy | Not planned | Overdue lent-item & lent-book nudges | Surface a gentle reminder when a Book or Item record has been marked `lent` for more than 30 days. |
 | Cross-entity links | Medium | Not planned | Cross-entity linking (Journal ↔ Records ↔ Books) | Link Journal entries to People, Places, Items, or Books so tapping a Person or Book shows all related journal notes. |

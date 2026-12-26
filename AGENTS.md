@@ -18,6 +18,8 @@
 
 ## Key Project Documents
 
+Use the [documentation ownership table](README.md#documentation-ownership) to find the authoritative source for each change.
+
 - [README.md](README.md) — Project overview and documentation index
 - [docs/roadmap.md](docs/roadmap.md) — Delivery phases, target architecture, and acceptance checks
 - [docs/features.md](docs/features.md) — Committed feature status catalog
