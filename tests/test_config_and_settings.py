@@ -90,8 +90,10 @@ def test_app_settings_get_update_reset_and_validation(
         updated = client.put(
             "/api/settings",
             json={
-                "default_tab": "tasks",
+                "default_tab": "books",
                 "theme": "dark",
+                "default_journal_book": "ideas",
+                "default_task_view": "all",
                 "default_task_priority": 2,
                 "show_completed_tasks": True,
                 "task_reminders_enabled": False,
@@ -102,8 +104,10 @@ def test_app_settings_get_update_reset_and_validation(
         )
         assert updated.status_code == 200
         data = updated.json()
-        assert data["default_tab"] == "tasks"
+        assert data["default_tab"] == "books"
         assert data["theme"] == "dark"
+        assert data["default_journal_book"] == "ideas"
+        assert data["default_task_view"] == "all"
         assert data["default_task_priority"] == 2
         assert data["show_completed_tasks"] is True
         assert data["task_reminders_enabled"] is False
@@ -111,6 +115,14 @@ def test_app_settings_get_update_reset_and_validation(
         assert data["habit_reminder_time"] == "21:15"
         assert data["default_region"] == "Karnataka"
         assert data["updated_at"] is not None
+
+        sys_info = client.get("/api/settings/system-info")
+        assert sys_info.status_code == 200
+        info = sys_info.json()
+        assert info["transcription_backend"] in {"stub", "faster-whisper"}
+        assert info["max_upload_mb"] >= 1
+        assert info["session_hours"] >= 1
+        assert isinstance(info["auth_enforced"], bool)
 
         bad = client.put("/api/settings", json={"default_tab": "unknown"})
         assert bad.status_code == 422

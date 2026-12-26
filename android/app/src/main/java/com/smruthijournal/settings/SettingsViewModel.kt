@@ -10,6 +10,7 @@ internal class SettingsViewModel(
 ) : ViewModel() {
 
     val state: StateFlow<AppSettingsState> = repository.settings
+    val systemInfo: StateFlow<SystemInfoState?> = repository.systemInfo
 
     init {
         refresh()
@@ -25,6 +26,14 @@ internal class SettingsViewModel(
 
     fun setTheme(theme: String) {
         viewModelScope.launch { repository.update(theme = theme) }
+    }
+
+    fun setDefaultRegion(region: String) {
+        viewModelScope.launch { repository.update(defaultRegion = region) }
+    }
+
+    fun setDefaultJournalBook(bookId: String) {
+        viewModelScope.launch { repository.update(defaultJournalBook = bookId) }
     }
 
     fun setDefaultTaskView(view: String) {

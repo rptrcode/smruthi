@@ -13,3 +13,13 @@ internal data class AppSettingsState(
     val habitReminderEnabled: Boolean = true,
     val habitReminderTime: String = "20:00",
 )
+
+internal data class SystemInfoState(
+    val authEnforced: Boolean = false,
+    val sessionHours: Int = 8,
+    val transcriptionBackend: String = "stub",
+    val transcriptionModel: String = "base",
+    val maxUploadMb: Int = 25,
+    val backupAgeConfigured: Boolean = false,
+    val configSource: String = "built-in defaults",
+)

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
+from app.core.config import DEFAULT_CONFIG_PATH, load_config
+from app.modules.auth.dependencies import AuthDep
 from app.modules.settings.dependencies import get_settings_service
 from app.modules.settings.models import AppSettings
-from app.modules.settings.schemas import AppSettingsOut, AppSettingsUpdate
+from app.modules.settings.schemas import AppSettingsOut, AppSettingsUpdate, SystemInfoOut
 from app.modules.settings.service import SettingsService
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
@@ -49,3 +51,19 @@ def reset_settings(
     service: SettingsService = Depends(get_settings_service),
 ) -> AppSettingsOut:
     return _serialize(service.reset_settings())
+
+
+@router.get("/system-info", response_model=SystemInfoOut)
+def get_system_info(
+    auth: AuthDep,
+) -> SystemInfoOut:
+    cfg = load_config()
+    return SystemInfoOut(
+        auth_enforced=auth.is_enforced(),
+        session_hours=cfg.auth.session_hours,
+        transcription_backend=cfg.transcription.backend,
+        transcription_model=cfg.transcription.model,
+        max_upload_mb=cfg.storage.max_upload_mb,
+        backup_age_configured=bool(cfg.backup.age_recipient),
+        config_source="config.yaml" if DEFAULT_CONFIG_PATH.exists() else "built-in defaults",
+    )

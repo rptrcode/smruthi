@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -63,6 +64,7 @@ import com.smruthijournal.books.BooksViewModel
 import com.smruthijournal.core.offline.SyncUiState
 import com.smruthijournal.habits.HabitsScreen
 import com.smruthijournal.habits.HabitsViewModel
+import com.smruthijournal.journal.JournalBook
 import com.smruthijournal.journal.JournalScreen
 import com.smruthijournal.journal.JournalViewModel
 import com.smruthijournal.media.MediaViewModel
@@ -76,6 +78,7 @@ import com.smruthijournal.search.SearchViewModel
 import com.smruthijournal.search.UniversalSearchSheetContent
 import com.smruthijournal.settings.AppSettingsState
 import com.smruthijournal.settings.SettingsViewModel
+import com.smruthijournal.settings.SystemInfoState
 import com.smruthijournal.tasks.TaskItem
 import com.smruthijournal.tasks.TasksScreen
 import com.smruthijournal.tasks.TasksViewModel
@@ -116,6 +119,7 @@ internal fun SmruthiAppShell(
     val tasksState by tasksViewModel.state.collectAsStateWithLifecycle()
     val habitsState by habitsViewModel.state.collectAsStateWithLifecycle()
     val settingsState by settingsViewModel.state.collectAsStateWithLifecycle()
+    val systemInfo by settingsViewModel.systemInfo.collectAsStateWithLifecycle()
     val mediaState by mediaViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -338,6 +342,8 @@ internal fun SmruthiAppShell(
                 )
                 SmruthiDestination.Settings -> SettingsScreen(
                     syncState = syncState,
+                    systemInfo = systemInfo,
+                    journalBooks = journalState.books,
                     pendingUploads = mediaState.pendingCount,
                     authEnforced = authEnforced,
                     onSignOut = onSignOut,
@@ -345,6 +351,8 @@ internal fun SmruthiAppShell(
                     onSyncNow = onSyncNow,
                     onDefaultTabChange = settingsViewModel::setDefaultTab,
                     onThemeChange = settingsViewModel::setTheme,
+                    onDefaultRegionChange = settingsViewModel::setDefaultRegion,
+                    onDefaultJournalBookChange = settingsViewModel::setDefaultJournalBook,
                     onDefaultTaskViewChange = settingsViewModel::setDefaultTaskView,
                     onDefaultTaskPriorityChange = settingsViewModel::setDefaultTaskPriority,
                     onShowCompletedTasksChange = settingsViewModel::setShowCompletedTasks,
@@ -536,6 +544,8 @@ private fun FloatingPillBottomBar(
 @Composable
 private fun SettingsScreen(
     syncState: SyncUiState,
+    systemInfo: SystemInfoState?,
+    journalBooks: List<JournalBook>,
     pendingUploads: Int,
     authEnforced: Boolean,
     onSignOut: () -> Unit,
@@ -543,6 +553,8 @@ private fun SettingsScreen(
     onSyncNow: () -> Unit,
     onDefaultTabChange: (String) -> Unit,
     onThemeChange: (String) -> Unit,
+    onDefaultRegionChange: (String) -> Unit,
+    onDefaultJournalBookChange: (String) -> Unit,
     onDefaultTaskViewChange: (String) -> Unit,
     onDefaultTaskPriorityChange: (Int) -> Unit,
     onShowCompletedTasksChange: (Boolean) -> Unit,
@@ -578,7 +590,7 @@ private fun SettingsScreen(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "Settings",
+                text = "Owner Settings",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -669,8 +681,17 @@ private fun SettingsScreen(
             )
 
             Text("Default Landing Tab", style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("journal" to "Journal", "tasks" to "Tasks", "habits" to "Habits").forEach { (key, label) ->
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    "journal" to "Journal",
+                    "records" to "Records",
+                    "books" to "Books",
+                    "tasks" to "Tasks",
+                    "habits" to "Habits",
+                ).forEach { (key, label) ->
                     FilterChip(
                         selected = appSettings.defaultTab == key,
                         onClick = { onDefaultTabChange(key) },
@@ -690,9 +711,59 @@ private fun SettingsScreen(
                 }
             }
 
+            Text("Default Journal Book", style = MaterialTheme.typography.labelMedium)
+            val bookOptions = if (journalBooks.isNotEmpty()) {
+                journalBooks.map { it.id to it.name }
+            } else {
+                listOf("daily" to "Daily Journal", "ideas" to "Ideas & Notes")
+            }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                bookOptions.forEach { (key, label) ->
+                    FilterChip(
+                        selected = appSettings.defaultJournalBook == key,
+                        onClick = { onDefaultJournalBookChange(key) },
+                        label = { Text(label) },
+                    )
+                }
+            }
+
+            Text("Default Region", style = MaterialTheme.typography.labelMedium)
+            var regionDraft by remember(appSettings.defaultRegion) { mutableStateOf(appSettings.defaultRegion) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = regionDraft,
+                    onValueChange = { regionDraft = it },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Karnataka") },
+                )
+                OutlinedButton(
+                    onClick = { onDefaultRegionChange(regionDraft) },
+                    enabled = regionDraft.trim().isNotEmpty() && regionDraft.trim() != appSettings.defaultRegion,
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text("Save", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+
             Text("Default Tasks View", style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("today" to "Today", "upcoming" to "Upcoming", "someday" to "Someday").forEach { (key, label) ->
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    "all" to "All",
+                    "today" to "Today",
+                    "upcoming" to "Upcoming",
+                    "someday" to "Someday",
+                ).forEach { (key, label) ->
                     FilterChip(
                         selected = appSettings.defaultTaskView == key,
                         onClick = { onDefaultTaskViewChange(key) },
@@ -817,6 +888,48 @@ private fun SettingsScreen(
                         )
                     }
                 }
+            }
+        }
+
+        // Read-Only Server & Runtime Status card
+        SmruthiCard {
+            Text(
+                text = "Server & Runtime Status",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = "Read-only diagnostics from server-side config.yaml.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (systemInfo != null) {
+                Text(
+                    text = "Owner Auth: ${if (systemInfo.authEnforced) "Enforced" else "Local dev"} · Session TTL: ${systemInfo.sessionHours}h",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Transcription: ${systemInfo.transcriptionBackend} (${systemInfo.transcriptionModel})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Max Upload: ${systemInfo.maxUploadMb} MB · Age Backup: ${if (systemInfo.backupAgeConfigured) "Configured" else "Not set"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Config Source: ${systemInfo.configSource}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    text = "Connect to FastAPI to inspect server runtime status.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

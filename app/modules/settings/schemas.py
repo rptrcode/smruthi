@@ -6,9 +6,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-DefaultTabType = Literal["journal", "records", "tasks", "habits"]
+DefaultTabType = Literal["journal", "records", "books", "tasks", "habits"]
 ThemeType = Literal["system", "light", "dark"]
-TaskViewDefaultType = Literal["today", "upcoming", "someday"]
+TaskViewDefaultType = Literal["all", "today", "upcoming", "someday"]
 
 
 def _validate_hhmm(value: str | None, field_name: str) -> str | None:
@@ -71,3 +71,15 @@ class AppSettingsOut(BaseModel):
     habit_reminder_enabled: bool
     habit_reminder_time: str
     updated_at: str | None = None
+
+
+class SystemInfoOut(BaseModel):
+    """Read-only server runtime diagnostics (configured via server-side config.yaml / env)."""
+
+    auth_enforced: bool
+    session_hours: int
+    transcription_backend: str
+    transcription_model: str
+    max_upload_mb: int
+    backup_age_configured: bool
+    config_source: str

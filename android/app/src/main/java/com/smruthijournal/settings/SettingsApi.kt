@@ -14,6 +14,9 @@ internal class SettingsApi(private val client: ApiClient) {
     suspend fun resetSettings(): AppSettingsState =
         parse(client.postJson("/api/settings/reset", JSONObject()))
 
+    suspend fun fetchSystemInfo(): SystemInfoState =
+        parseSystemInfo(client.getJson("/api/settings/system-info"))
+
     companion object {
         fun toJson(s: AppSettingsState): JSONObject = JSONObject().apply {
             put("default_tab", s.defaultTab)
@@ -41,6 +44,16 @@ internal class SettingsApi(private val client: ApiClient) {
             defaultTaskReminderTime = obj.optString("default_task_reminder_time", "09:00"),
             habitReminderEnabled = obj.optBoolean("habit_reminder_enabled", true),
             habitReminderTime = obj.optString("habit_reminder_time", "20:00"),
+        )
+
+        fun parseSystemInfo(obj: JSONObject): SystemInfoState = SystemInfoState(
+            authEnforced = obj.optBoolean("auth_enforced", false),
+            sessionHours = obj.optInt("session_hours", 8),
+            transcriptionBackend = obj.optString("transcription_backend", "stub"),
+            transcriptionModel = obj.optString("transcription_model", "base"),
+            maxUploadMb = obj.optInt("max_upload_mb", 25),
+            backupAgeConfigured = obj.optBoolean("backup_age_configured", false),
+            configSource = obj.optString("config_source", "built-in defaults"),
         )
     }
 }
