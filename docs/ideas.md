@@ -14,7 +14,7 @@ Uncommitted feature ideas, `Not planned` candidates, and open implementation dec
 
 | Feature area | Difficulty | Status | Idea | Notes |
 |---|---|---|---|---|
-| Cross-app UX | Medium | Not planned | Universal Search (`Ctrl+K` / unified mobile search) | Search across Journal, Records, Books & Book Notes, Tasks, and Habits from one bar with grouped instant results. |
+| Cross-app UX | Medium | Graduated → Done | Universal Search (`Ctrl+K` / unified mobile search) | Shipped in Phase 5.7 (`app/modules/search/`): `GET /api/search`, Desktop Web `Ctrl+K` modal, and 1-tap Android Universal Search sheet. |
 | Records & reminders | Medium | Not planned | Auto-reminders from Records (`expiry_or_next_date`) | Automatically schedule Android notifications 30 / 7 / 1 day before Document renewals, Warranties, Maintenance due dates, and Birthdays—without manually creating a task for each. |
 | Records & Books | Easy | Not planned | Overdue lent-item & lent-book nudges | Surface a gentle reminder when a Book or Item record has been marked `lent` for more than 30 days. |
 | Cross-entity links | Medium | Not planned | Cross-entity linking (Journal ↔ Records ↔ Books) | Link Journal entries to People, Places, Items, or Books so tapping a Person or Book shows all related journal notes. |
@@ -23,6 +23,15 @@ Uncommitted feature ideas, `Not planned` candidates, and open implementation dec
 | Books and reading | Easy | Not planned | Book highlights → Journal / Task promotion | Promote a saved quote or book note into a Journal reflection or an actionable Task in one tap. |
 | Records & Vault | Easy | Not planned | Android template-specific attributes for Records | Expose the desktop web's template-specific fields (`serial_number`, `odometer_km`, `lent_to`, `gift_ideas`, `prescription`) in Android's Record form and detail sheet. |
 | Journal | Easy | Not planned | "On This Day" memory throwback | Surface past Journal entries and photos from the same month/day in earlier years. |
+| Journal and media | Medium | Not planned | Trip & Event Stories (auto-grouped) | Automatically cluster consecutive journal entries and geotagged photos taken outside your home city into a single Trip timeline with a map route and photo strip. |
+| Journal and media | Easy | Not planned | Mood, energy & weather stamp | 1-tap mood/energy pill + optional auto-captured weather when creating a Journal entry, filterable and correlated with Habits. |
+| Journal and media | Easy | Not planned | Daily reflection templates & prompts | One-tap Journal starter templates (`Morning Intention`, `Evening Gratitude`, `Trip Log`, `Meeting / Idea Dump`, `Weekly Review`) to eliminate blank-page friction. |
+| Journal and media | Hard | Not planned | Smart photo OCR for Records & Books | Snap a photo of a warranty card, ID/passport, medical prescription, or book cover/page to extract draft fields (local OCR or Phase 6 Colab draft). |
+| Journal and media | Medium | Not planned | Voice-to-structured capture | Extend voice-note promotion beyond basic Journal/Task so dictated notes can create a Project Idea outline or a Book Note/Quote directly. |
+| Books and reading | Easy | Not planned | Quote of the Day / Flashback widget | Surface a random saved highlight from `book_notes` or favorite Journal quotes on the overview screen so past reading stays top of mind. |
+| Home & Overview | Medium | Not planned | Daily Overview / "Today" Dashboard | Single compact landing view combining Today's Tasks, Habits left today, Currently Reading book (+10p), Records expiring soon, and "On This Day" memory. |
+| Tasks and routines | Easy | Not planned | Inline `+ Subtask`, reorder & scrollable Task Detail | Add subtasks directly inside expanded task cards on Android/Web, make Android `TaskDetailSheetContent` scrollable, and support drag-to-reorder subtasks. |
+| Records & Books | Easy | Not planned | Unified Lending Tracker view | One view showing everything currently lent out across both **Items (Records)** and **Books** (borrower, date lent, 1-tap "Returned"). |
 | Records & backup | Medium | Not planned | Emergency / Vault export (PDF / Markdown) | Export Documents, Health summary, and key Contacts into a clean printable/offline Markdown or PDF sheet. |
 | Ecosystem (Nidhi) | Easy | Not planned | Nidhi ↔ Smruthi lightweight link | Optional reference ID or deep link from an Item, Book, or Maintenance record in Smruthi to the purchase/service transaction in Nidhi (keeping all money data in Nidhi). |
 | Journal and media | Hard | Not planned | Quick capture inbox and media sharing | Accept Android shared text, photos, voice memos, or documents and hold drafts in one review inbox. |
