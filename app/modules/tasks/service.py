@@ -55,21 +55,36 @@ class TasksService:
         return self._repository.list_projects()
 
     def create_project(self, payload: TaskProjectCreate) -> TaskProject:
+        if payload.id:
+            existing = self._repository.get_project(payload.id)
+            if existing is not None:
+                return existing
         return self._repository.create_project(
             name=payload.name,
             color=payload.color,
             is_favorite=payload.is_favorite,
             status=payload.status,
             description=payload.description.strip(),
+            project_id=payload.id,
         )
 
     def create_project_outline(self, payload: ProjectOutlineCreate) -> tuple[TaskProject, list[Task]]:
+        if payload.id:
+            existing_proj = self._repository.get_project(payload.id)
+            if existing_proj is not None:
+                existing_tasks = self._repository.list_tasks(
+                    today_iso=date.today().isoformat(),
+                    project_id=existing_proj.id,
+                    include_completed=True,
+                )
+                return existing_proj, existing_tasks
         project = self._repository.create_project(
             name=payload.name,
             color=payload.color,
             is_favorite=False,
             status=payload.status,
             description=payload.description.strip(),
+            project_id=payload.id,
         )
         created_tasks: list[Task] = []
         for item in payload.tasks:
@@ -85,6 +100,7 @@ class TasksService:
                 label_ids=[],
                 recurrence="none",
                 subtasks=cleaned_subs,
+                task_id=item.id,
             )
             created_tasks.append(task)
         refreshed = self._repository.get_project(project.id) or project
@@ -171,6 +187,10 @@ class TasksService:
         return task
 
     def create_task(self, payload: TaskCreate) -> Task:
+        if payload.id:
+            existing = self._repository.get_task(payload.id)
+            if existing is not None:
+                return existing
         self._validate_references(
             project_id=payload.project_id,
             source_entry_id=payload.source_entry_id,
@@ -187,6 +207,7 @@ class TasksService:
             label_ids=payload.label_ids,
             recurrence=payload.recurrence,
             subtasks=payload.subtasks,
+            task_id=payload.id,
         )
 
     def update_task(self, task_id: str, payload: TaskUpdate) -> Task:
@@ -301,7 +322,13 @@ class TasksService:
     # ---- Subtasks ----
 
     def create_subtask(self, task_id: str, payload: SubtaskCreate) -> Subtask:
-        return self._repository.create_subtask(task_id, title=payload.title)
+        if payload.id:
+            task = self._repository.get_task(task_id)
+            if task is not None:
+                for sub in task.subtasks:
+                    if sub.id == payload.id:
+                        return sub
+        return self._repository.create_subtask(task_id, title=payload.title, subtask_id=payload.id)
 
     def update_subtask(
         self, task_id: str, subtask_id: str, payload: SubtaskUpdate

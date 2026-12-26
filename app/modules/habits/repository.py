@@ -49,7 +49,14 @@ class HabitsRepository(Protocol):
         self, *, window_dates: list[str], include_archived: bool = False
     ) -> list[Habit]: ...
     def get_habit(self, habit_id: str, *, window_dates: list[str]) -> Habit | None: ...
-    def create_habit(self, *, name: str, color: str, window_dates: list[str]) -> Habit: ...
+    def create_habit(
+        self,
+        *,
+        name: str,
+        color: str,
+        window_dates: list[str],
+        habit_id: str | None = None,
+    ) -> Habit: ...
     def update_habit(
         self,
         habit_id: str,
@@ -105,8 +112,15 @@ class SqliteHabitsRepository:
                 return None
             return self._hydrate_habits(conn, [row], window_dates)[0]
 
-    def create_habit(self, *, name: str, color: str, window_dates: list[str]) -> Habit:
-        habit_id = f"hab-{uuid.uuid4().hex[:10]}"
+    def create_habit(
+        self,
+        *,
+        name: str,
+        color: str,
+        window_dates: list[str],
+        habit_id: str | None = None,
+    ) -> Habit:
+        resolved_id = habit_id or f"hab-{uuid.uuid4().hex[:10]}"
         now = _utc_now_iso()
         with connect(self._path) as conn:
             next_order = conn.execute(
@@ -118,11 +132,11 @@ class SqliteHabitsRepository:
                     INSERT INTO habits (id, name, color, sort_order, is_archived, created_at)
                     VALUES (?, ?, ?, ?, 0, ?)
                     """,
-                    (habit_id, name, color, next_order, now),
+                    (resolved_id, name, color, next_order, now),
                 )
             except sqlite3.IntegrityError as exc:
                 raise ConflictError(f"Habit '{name}' already exists.") from exc
-        habit = self.get_habit(habit_id, window_dates=window_dates)
+        habit = self.get_habit(resolved_id, window_dates=window_dates)
         assert habit is not None
         return habit
 

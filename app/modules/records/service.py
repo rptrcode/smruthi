@@ -37,9 +37,13 @@ class RecordsService:
         return rec
 
     def create_record(self, payload: RecordCreate) -> RecordItem:
+        if payload.id:
+            existing = self._repo.get_record(payload.id)
+            if existing is not None:
+                return existing
         tags = list(dict.fromkeys(t.strip() for t in payload.tags if t.strip()))
         record = RecordItem(
-            id="",
+            id=payload.id or "",
             record_type=payload.record_type,
             title=payload.title,
             subtitle=payload.subtitle.strip(),

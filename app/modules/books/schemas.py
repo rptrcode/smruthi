@@ -27,6 +27,7 @@ def _validate_iso_date(value: str | None, field_name: str) -> str | None:
 
 
 class BookNoteCreate(BaseModel):
+    id: str | None = Field(default=None, min_length=1, max_length=64)
     note_type: BookNoteTypeLiteral = "quote"
     page_number: int | None = Field(default=None, ge=0, le=50000)
     chapter: str = Field(default="", max_length=160)
@@ -52,6 +53,7 @@ class BookNoteOut(BaseModel):
 
 
 class BookCreate(BaseModel):
+    id: str | None = Field(default=None, min_length=1, max_length=64)
     title: str = Field(..., min_length=1, max_length=240)
     author: str = Field(default="", max_length=240)
     isbn: str = Field(default="", max_length=40)

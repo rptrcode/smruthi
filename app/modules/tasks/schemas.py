@@ -46,6 +46,7 @@ def _clean_non_empty(value: str, field_name: str) -> str:
 
 
 class TaskProjectCreate(BaseModel):
+    id: str | None = Field(default=None, min_length=1, max_length=64)
     name: str = Field(..., min_length=1, max_length=80)
     color: str = Field(default="#38bdf8", max_length=20)
     is_favorite: bool = False
@@ -85,6 +86,7 @@ class TaskProjectOut(BaseModel):
 
 
 class OutlineTaskInput(BaseModel):
+    id: str | None = Field(default=None, min_length=1, max_length=64)
     title: str = Field(..., min_length=1, max_length=300)
     description: str = Field(default="", max_length=4000)
     due_date: str | None = None
@@ -103,6 +105,7 @@ class OutlineTaskInput(BaseModel):
 
 
 class ProjectOutlineCreate(BaseModel):
+    id: str | None = Field(default=None, min_length=1, max_length=64)
     name: str = Field(..., min_length=1, max_length=80)
     color: str = Field(default="#38bdf8", max_length=20)
     status: ProjectStatusType = "idea"
@@ -147,6 +150,7 @@ class TaskLabelOut(BaseModel):
 
 
 class SubtaskCreate(BaseModel):
+    id: str | None = Field(default=None, min_length=1, max_length=64)
     title: str = Field(..., min_length=1, max_length=200)
 
     @field_validator("title")
@@ -175,6 +179,7 @@ class SubtaskOut(BaseModel):
 
 
 class TaskCreate(BaseModel):
+    id: str | None = Field(default=None, min_length=1, max_length=64)
     title: str = Field(..., min_length=1, max_length=300)
     description: str = Field(default="", max_length=4000)
     due_date: str | None = None

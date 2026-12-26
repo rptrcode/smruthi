@@ -34,10 +34,15 @@ class HabitsService:
         self, payload: HabitCreate, *, anchor_date: date | None = None
     ) -> Habit:
         window = _seven_day_window(anchor_date or date.today())
+        if payload.id:
+            existing = self._repository.get_habit(payload.id, window_dates=window)
+            if existing is not None:
+                return existing
         return self._repository.create_habit(
             name=payload.name,
             color=payload.color,
             window_dates=window,
+            habit_id=payload.id,
         )
 
     def update_habit(

@@ -4,7 +4,7 @@ import com.smruthijournal.core.network.ApiClient
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Typed API client for Smruthi's FastAPI journal endpoints. */
+/** Typed API client and JSON codec for Smruthi's FastAPI journal endpoints. */
 internal class JournalApi(private val client: ApiClient) {
     val baseUrl: String get() = client.baseUrl
 
@@ -15,14 +15,7 @@ internal class JournalApi(private val client: ApiClient) {
 
     suspend fun fetchBooks(): List<JournalBook> {
         val arr = client.getJsonArray("/api/journal/books")
-        return List(arr.length()) { i ->
-            val obj = arr.getJSONObject(i)
-            JournalBook(
-                id = obj.getString("id"),
-                name = obj.getString("name"),
-                subtitle = obj.optString("subtitle", ""),
-            )
-        }
+        return List(arr.length()) { i -> parseBook(arr.getJSONObject(i)) }
     }
 
     suspend fun fetchEntries(): List<JournalEntry> {
@@ -30,8 +23,27 @@ internal class JournalApi(private val client: ApiClient) {
         return List(arr.length()) { i -> parseEntry(arr.getJSONObject(i)) }
     }
 
-    suspend fun createEntry(entry: JournalEntry): JournalEntry {
-        val payload = JSONObject().apply {
+    suspend fun createEntry(entry: JournalEntry): JournalEntry =
+        parseEntry(client.postJson("/api/journal/entries", toCreatePayload(entry)))
+
+    suspend fun updateEntry(entry: JournalEntry): JournalEntry =
+        parseEntry(client.putJson("/api/journal/entries/${entry.id}", toUpdatePayload(entry)))
+
+    companion object {
+        fun toBookJson(book: JournalBook): JSONObject = JSONObject().apply {
+            put("id", book.id)
+            put("name", book.name)
+            put("subtitle", book.subtitle)
+        }
+
+        fun parseBook(obj: JSONObject): JournalBook = JournalBook(
+            id = obj.getString("id"),
+            name = obj.getString("name"),
+            subtitle = obj.optString("subtitle", ""),
+        )
+
+        fun toCreatePayload(entry: JournalEntry): JSONObject = JSONObject().apply {
+            if (entry.id.isNotBlank()) put("id", entry.id)
             put("journal_id", entry.journalId)
             put("title", entry.title)
             put("body", entry.body)
@@ -57,6 +69,7 @@ internal class JournalApi(private val client: ApiClient) {
                 entry.media.forEach { m ->
                     mediaArr.put(
                         JSONObject().apply {
+                            put("id", m.id)
                             put("type", m.type.name)
                             put("caption", m.caption)
                             put("artwork", m.artwork.name)
@@ -67,11 +80,8 @@ internal class JournalApi(private val client: ApiClient) {
                 put("media", mediaArr)
             }
         }
-        return parseEntry(client.postJson("/api/journal/entries", payload))
-    }
 
-    suspend fun updateEntry(entry: JournalEntry): JournalEntry {
-        val payload = JSONObject().apply {
+        fun toUpdatePayload(entry: JournalEntry): JSONObject = JSONObject().apply {
             put("journal_id", entry.journalId)
             put("title", entry.title)
             put("body", entry.body)
@@ -95,51 +105,54 @@ internal class JournalApi(private val client: ApiClient) {
                 put("location", JSONObject.NULL)
             }
         }
-        return parseEntry(client.putJson("/api/journal/entries/${entry.id}", payload))
-    }
 
-    private fun parseEntry(obj: JSONObject): JournalEntry {
-        val dateParts = obj.getString("entry_date").split("-")
-        val date = JournalDate(
-            year = dateParts.getOrNull(0)?.toIntOrNull() ?: 2024,
-            month = dateParts.getOrNull(1)?.toIntOrNull() ?: 6,
-            day = dateParts.getOrNull(2)?.toIntOrNull() ?: 1,
-        )
-        val tagsArr = obj.optJSONArray("tags") ?: JSONArray()
-        val tags = List(tagsArr.length()) { tagsArr.getString(it) }
-
-        val mediaArr = obj.optJSONArray("media") ?: JSONArray()
-        val media = List(mediaArr.length()) { idx ->
-            val m = mediaArr.getJSONObject(idx)
-            MediaAttachment(
-                id = m.getString("id"),
-                type = runCatching { MediaType.valueOf(m.getString("type")) }.getOrDefault(MediaType.PHOTO),
-                caption = m.optString("caption", ""),
-                artwork = runCatching { ArtworkStyle.valueOf(m.optString("artwork", "SPA_SUNSET")) }
-                    .getOrDefault(ArtworkStyle.SPA_SUNSET),
-                durationOrSize = if (m.isNull("duration_or_size")) null else m.optString("duration_or_size"),
-            )
+        fun toEntryJson(entry: JournalEntry): JSONObject = toCreatePayload(entry).apply {
+            put("id", entry.id)
         }
 
-        val location = obj.optJSONObject("location")?.let { loc ->
-            EntryLocation(
-                placeName = loc.getString("place_name"),
-                region = loc.optString("region", ""),
-                latitude = loc.getDouble("latitude"),
-                longitude = loc.getDouble("longitude"),
+        fun parseEntry(obj: JSONObject): JournalEntry {
+            val dateParts = obj.getString("entry_date").split("-")
+            val date = JournalDate(
+                year = dateParts.getOrNull(0)?.toIntOrNull() ?: 2024,
+                month = dateParts.getOrNull(1)?.toIntOrNull() ?: 6,
+                day = dateParts.getOrNull(2)?.toIntOrNull() ?: 1,
+            )
+            val tagsArr = obj.optJSONArray("tags") ?: JSONArray()
+            val tags = List(tagsArr.length()) { tagsArr.getString(it) }
+
+            val mediaArr = obj.optJSONArray("media") ?: JSONArray()
+            val media = List(mediaArr.length()) { idx ->
+                val m = mediaArr.getJSONObject(idx)
+                MediaAttachment(
+                    id = m.optString("id", "m-$idx"),
+                    type = runCatching { MediaType.valueOf(m.getString("type")) }.getOrDefault(MediaType.PHOTO),
+                    caption = m.optString("caption", ""),
+                    artwork = runCatching { ArtworkStyle.valueOf(m.optString("artwork", "SPA_SUNSET")) }
+                        .getOrDefault(ArtworkStyle.SPA_SUNSET),
+                    durationOrSize = if (m.isNull("duration_or_size")) null else m.optString("duration_or_size"),
+                )
+            }
+
+            val location = obj.optJSONObject("location")?.let { loc ->
+                EntryLocation(
+                    placeName = loc.getString("place_name"),
+                    region = loc.optString("region", ""),
+                    latitude = loc.getDouble("latitude"),
+                    longitude = loc.getDouble("longitude"),
+                )
+            }
+
+            return JournalEntry(
+                id = obj.getString("id"),
+                journalId = obj.getString("journal_id"),
+                title = obj.getString("title"),
+                body = obj.getString("body"),
+                date = date,
+                timeLabel = obj.optString("time_label", ""),
+                tags = tags,
+                media = media,
+                location = location,
             )
         }
-
-        return JournalEntry(
-            id = obj.getString("id"),
-            journalId = obj.getString("journal_id"),
-            title = obj.getString("title"),
-            body = obj.getString("body"),
-            date = date,
-            timeLabel = obj.optString("time_label", ""),
-            tags = tags,
-            media = media,
-            location = location,
-        )
     }
 }

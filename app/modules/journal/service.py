@@ -36,6 +36,11 @@ class JournalService:
         return entry
 
     def create_entry(self, payload: JournalEntryCreate) -> JournalEntry:
+        if payload.id:
+            existing = self._repo.get_entry(payload.id)
+            if existing is not None:
+                return existing
+
         title = payload.title.strip()
         body = payload.body.strip()
         if not title and not body:
@@ -67,7 +72,7 @@ class JournalService:
             for m in payload.media
         ]
         entry = JournalEntry(
-            id="",
+            id=payload.id or "",
             journal_id=book_id,
             title=title or body[:48],
             body=body or title,

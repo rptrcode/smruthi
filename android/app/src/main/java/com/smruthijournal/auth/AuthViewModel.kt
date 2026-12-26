@@ -47,12 +47,17 @@ internal class AuthViewModel(
             _state.update { it.copy(isChecking = true, errorMessage = null) }
             val status = runCatching { api.fetchStatus() }.getOrNull()
             if (status == null || !status.authEnforced) {
-                // Offline local mode or server without auth enforced -> allow direct access
+                // Offline mode or server without auth enforced -> allow direct access.
+                // Pre-load any saved Keystore session token so background/reconnect sync authenticates automatically.
+                val saved = sessionStore.readToken()
+                if (!saved.isNullOrBlank()) {
+                    apiClient?.bearerToken = saved
+                }
                 _state.value = AuthUiState(
                     isChecking = false,
                     authEnforced = false,
                     isUnlocked = true,
-                    hasSavedSession = sessionStore.hasSavedToken(),
+                    hasSavedSession = !saved.isNullOrBlank(),
                 )
             } else if (status.authenticated) {
                 _state.value = AuthUiState(

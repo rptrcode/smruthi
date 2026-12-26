@@ -26,6 +26,7 @@ def _clean_name(value: str) -> str:
 
 
 class HabitCreate(BaseModel):
+    id: str | None = Field(default=None, min_length=1, max_length=64)
     name: str = Field(..., min_length=1, max_length=120)
     color: str = Field(default="#10b981", max_length=20)
 

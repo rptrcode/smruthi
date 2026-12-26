@@ -108,6 +108,7 @@ class TasksRepository(Protocol):
         is_favorite: bool,
         status: str = "active",
         description: str = "",
+        project_id: str | None = None,
     ) -> TaskProject: ...
     def update_project(
         self,
@@ -163,6 +164,7 @@ class TasksRepository(Protocol):
         label_ids: list[str],
         recurrence: str,
         subtasks: list[str],
+        task_id: str | None = None,
     ) -> Task: ...
     def update_task(
         self,
@@ -174,7 +176,7 @@ class TasksRepository(Protocol):
     ) -> Task | None: ...
     def delete_task(self, task_id: str) -> bool: ...
 
-    def create_subtask(self, task_id: str, *, title: str) -> Subtask: ...
+    def create_subtask(self, task_id: str, *, title: str, subtask_id: str | None = None) -> Subtask: ...
     def update_subtask(
         self,
         task_id: str,
@@ -232,8 +234,9 @@ class SqliteTasksRepository:
         is_favorite: bool,
         status: str = "active",
         description: str = "",
+        project_id: str | None = None,
     ) -> TaskProject:
-        project_id = f"proj-{uuid.uuid4().hex[:10]}"
+        resolved_id = project_id or f"proj-{uuid.uuid4().hex[:10]}"
         now = _utc_now_iso()
         with connect(self._path) as conn:
             next_order = conn.execute(
@@ -245,11 +248,11 @@ class SqliteTasksRepository:
                     INSERT INTO task_projects (id, name, color, is_favorite, sort_order, status, description, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (project_id, name, color, int(is_favorite), next_order, status, description, now),
+                    (resolved_id, name, color, int(is_favorite), next_order, status, description, now),
                 )
             except sqlite3.IntegrityError as exc:
                 raise ConflictError(f"Project '{name}' already exists.") from exc
-        project = self.get_project(project_id)
+        project = self.get_project(resolved_id)
         assert project is not None
         return project
 
@@ -525,8 +528,9 @@ class SqliteTasksRepository:
         label_ids: list[str],
         recurrence: str,
         subtasks: list[str],
+        task_id: str | None = None,
     ) -> Task:
-        task_id = f"task-{uuid.uuid4().hex[:10]}"
+        resolved_id = task_id or f"task-{uuid.uuid4().hex[:10]}"
         now = _utc_now_iso()
         with connect(self._path) as conn:
             next_pos = conn.execute(
@@ -541,7 +545,7 @@ class SqliteTasksRepository:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?, ?)
                 """,
                 (
-                    task_id,
+                    resolved_id,
                     title,
                     description,
                     due_date,
@@ -558,7 +562,7 @@ class SqliteTasksRepository:
             for label_id in dict.fromkeys(label_ids):
                 conn.execute(
                     "INSERT INTO task_label_links (task_id, label_id) VALUES (?, ?)",
-                    (task_id, label_id),
+                    (resolved_id, label_id),
                 )
             for idx, sub_title in enumerate(subtasks):
                 cleaned = sub_title.strip()
@@ -568,9 +572,9 @@ class SqliteTasksRepository:
                         INSERT INTO task_subtasks (id, task_id, title, is_completed, position)
                         VALUES (?, ?, ?, 0, ?)
                         """,
-                        (f"sub-{uuid.uuid4().hex[:10]}", task_id, cleaned, idx),
+                        (f"sub-{uuid.uuid4().hex[:10]}", resolved_id, cleaned, idx),
                     )
-        task = self.get_task(task_id)
+        task = self.get_task(resolved_id)
         assert task is not None
         return task
 
@@ -615,8 +619,10 @@ class SqliteTasksRepository:
 
     # ---- Subtasks ----
 
-    def create_subtask(self, task_id: str, *, title: str) -> Subtask:
-        subtask_id = f"sub-{uuid.uuid4().hex[:10]}"
+    def create_subtask(
+        self, task_id: str, *, title: str, subtask_id: str | None = None
+    ) -> Subtask:
+        resolved_id = subtask_id or f"sub-{uuid.uuid4().hex[:10]}"
         with connect(self._path) as conn:
             exists = conn.execute("SELECT 1 FROM tasks WHERE id = ?", (task_id,)).fetchone()
             if not exists:
@@ -630,14 +636,14 @@ class SqliteTasksRepository:
                 INSERT INTO task_subtasks (id, task_id, title, is_completed, position)
                 VALUES (?, ?, ?, 0, ?)
                 """,
-                (subtask_id, task_id, title, next_pos),
+                (resolved_id, task_id, title, next_pos),
             )
             conn.execute(
                 "UPDATE tasks SET updated_at = ? WHERE id = ?",
                 (_utc_now_iso(), task_id),
             )
         return Subtask(
-            id=subtask_id,
+            id=resolved_id,
             task_id=task_id,
             title=title,
             is_completed=False,

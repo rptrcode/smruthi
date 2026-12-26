@@ -38,6 +38,7 @@ class EntryLocationSchema(BaseModel):
 
 
 class JournalEntryCreate(BaseModel):
+    id: str | None = Field(default=None, min_length=1, max_length=64)
     journal_id: str = Field(default="daily", min_length=1, max_length=64)
     title: str = Field(default="", max_length=240)
     body: str = Field(default="", max_length=20000)

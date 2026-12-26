@@ -29,6 +29,7 @@ internal data class MediaUiState(
 internal class MediaViewModel(
     private val api: MediaApi?,
     private val pendingStore: PendingCaptureStore,
+    private val onMediaQueued: () -> Unit = {},
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MediaUiState(pendingCount = pendingStore.list().size))
@@ -127,6 +128,7 @@ internal class MediaViewModel(
                     statusMessage = "Server offline — photo queued locally for sync",
                 )
             }
+            onMediaQueued()
         }
     }
 
@@ -188,6 +190,7 @@ internal class MediaViewModel(
                     statusMessage = "Server offline — voice note queued locally for sync",
                 )
             }
+            onMediaQueued()
         }
     }
 
@@ -261,51 +264,55 @@ internal class MediaViewModel(
     }
 
     fun flushPendingUploads() {
-        val remote = api ?: return
         viewModelScope.launch {
-            val queued = withContext(Dispatchers.IO) { pendingStore.list() }
-            if (queued.isEmpty()) {
-                _state.update { it.copy(pendingCount = 0) }
-                return@launch
-            }
-            var uploadedCount = 0
-            for (item in queued) {
-                val bytes = withContext(Dispatchers.IO) { pendingStore.readBytes(item) } ?: continue
-                val ok = runCatching {
-                    if (item.kind == "attachment" && item.entityType != null && item.entityId != null) {
-                        remote.uploadAttachment(
-                            entityType = item.entityType,
-                            entityId = item.entityId,
-                            filename = item.originalFilename,
-                            contentType = item.contentType,
-                            bytes = bytes,
-                            caption = item.caption,
-                            clientRef = item.clientRef,
-                        )
-                    } else if (item.kind == "voice_note") {
-                        remote.uploadVoiceNote(
-                            filename = item.originalFilename,
-                            contentType = item.contentType,
-                            bytes = bytes,
-                            durationSeconds = item.durationSeconds,
-                            clientRef = item.clientRef,
-                        )
-                    }
-                }.isSuccess
-                if (ok) {
-                    withContext(Dispatchers.IO) { pendingStore.remove(item.clientRef) }
-                    uploadedCount++
-                }
-            }
-            val remaining = withContext(Dispatchers.IO) { pendingStore.list().size }
-            _state.update {
-                it.copy(
-                    pendingCount = remaining,
-                    statusMessage = if (uploadedCount > 0) "Synced $uploadedCount queued capture(s)" else it.statusMessage,
-                )
-            }
-            if (uploadedCount > 0) refreshVoiceNotes()
+            flushPendingUploadsNow()
         }
+    }
+
+    suspend fun flushPendingUploadsNow() {
+        val remote = api ?: return
+        val queued = withContext(Dispatchers.IO) { pendingStore.list() }
+        if (queued.isEmpty()) {
+            _state.update { it.copy(pendingCount = 0) }
+            return
+        }
+        var uploadedCount = 0
+        for (item in queued) {
+            val bytes = withContext(Dispatchers.IO) { pendingStore.readBytes(item) } ?: continue
+            val ok = runCatching {
+                if (item.kind == "attachment" && item.entityType != null && item.entityId != null) {
+                    remote.uploadAttachment(
+                        entityType = item.entityType,
+                        entityId = item.entityId,
+                        filename = item.originalFilename,
+                        contentType = item.contentType,
+                        bytes = bytes,
+                        caption = item.caption,
+                        clientRef = item.clientRef,
+                    )
+                } else if (item.kind == "voice_note") {
+                    remote.uploadVoiceNote(
+                        filename = item.originalFilename,
+                        contentType = item.contentType,
+                        bytes = bytes,
+                        durationSeconds = item.durationSeconds,
+                        clientRef = item.clientRef,
+                    )
+                }
+            }.isSuccess
+            if (ok) {
+                withContext(Dispatchers.IO) { pendingStore.remove(item.clientRef) }
+                uploadedCount++
+            }
+        }
+        val remaining = withContext(Dispatchers.IO) { pendingStore.list().size }
+        _state.update {
+            it.copy(
+                pendingCount = remaining,
+                statusMessage = if (uploadedCount > 0) "Synced $uploadedCount queued capture(s)" else it.statusMessage,
+            )
+        }
+        if (uploadedCount > 0) refreshVoiceNotes()
     }
 
     private fun loadPreviewIfNeeded(att: UploadedAttachment) {

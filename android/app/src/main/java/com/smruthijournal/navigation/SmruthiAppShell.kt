@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smruthijournal.R
 import com.smruthijournal.books.BooksScreen
 import com.smruthijournal.books.BooksViewModel
+import com.smruthijournal.core.offline.SyncUiState
 import com.smruthijournal.habits.HabitsScreen
 import com.smruthijournal.habits.HabitsViewModel
 import com.smruthijournal.journal.JournalScreen
@@ -102,6 +103,8 @@ internal fun SmruthiAppShell(
     habitsViewModel: HabitsViewModel,
     settingsViewModel: SettingsViewModel,
     mediaViewModel: MediaViewModel,
+    syncState: SyncUiState = SyncUiState(),
+    onSyncNow: () -> Unit = {},
     authEnforced: Boolean = false,
     onSignOut: () -> Unit = {},
 ) {
@@ -334,20 +337,12 @@ internal fun SmruthiAppShell(
                     onToggleDay = habitsViewModel::toggleDay,
                 )
                 SmruthiDestination.Settings -> SettingsScreen(
-                    syncStatus = journalState.syncStatus,
+                    syncState = syncState,
                     pendingUploads = mediaState.pendingCount,
                     authEnforced = authEnforced,
                     onSignOut = onSignOut,
                     appSettings = settingsState,
-                    onSyncNow = {
-                        journalViewModel.refreshFromBackend()
-                        recordsViewModel.refresh()
-                        booksViewModel.refresh()
-                        tasksViewModel.refresh()
-                        habitsViewModel.refresh()
-                        settingsViewModel.refresh()
-                        mediaViewModel.refreshAll()
-                    },
+                    onSyncNow = onSyncNow,
                     onDefaultTabChange = settingsViewModel::setDefaultTab,
                     onThemeChange = settingsViewModel::setTheme,
                     onDefaultTaskViewChange = settingsViewModel::setDefaultTaskView,
@@ -359,6 +354,29 @@ internal fun SmruthiAppShell(
                     onHabitReminderTimeChange = settingsViewModel::setHabitReminderTime,
                     onResetDefaults = settingsViewModel::resetToDefaults,
                 )
+            }
+            if (!syncState.connected || syncState.totalPendingCount > 0 || syncState.authRequired) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clickable(onClick = onSyncNow),
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f),
+                    shadowElevation = 4.dp,
+                ) {
+                    Text(
+                        text = when {
+                            syncState.isSyncing -> "Syncing ${syncState.totalPendingCount} change(s)…"
+                            syncState.authRequired -> "Sign in required · ${syncState.totalPendingCount} queued"
+                            syncState.totalPendingCount > 0 -> "Offline · ${syncState.totalPendingCount} queued · Tap to sync"
+                            else -> "Offline · using local cache · Tap to retry"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
             }
         }
     }
@@ -517,7 +535,7 @@ private fun FloatingPillBottomBar(
 
 @Composable
 private fun SettingsScreen(
-    syncStatus: com.smruthijournal.journal.BackendSyncStatus,
+    syncState: SyncUiState,
     pendingUploads: Int,
     authEnforced: Boolean,
     onSignOut: () -> Unit,
@@ -585,31 +603,36 @@ private fun SettingsScreen(
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = if (syncStatus.connected) colors.positiveSoft else MaterialTheme.colorScheme.surfaceVariant,
+                    color = if (syncState.connected) colors.positiveSoft else MaterialTheme.colorScheme.surfaceVariant,
                 ) {
                     Text(
-                        text = if (syncStatus.connected) "Connected" else "Offline",
+                        text = when {
+                            syncState.isSyncing -> "Syncing…"
+                            syncState.connected -> "Connected"
+                            else -> "Offline"
+                        },
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (syncStatus.connected) colors.positive else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (syncState.connected) colors.positive else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
             }
-            if (syncStatus.baseUrl.isNotBlank()) {
+            if (syncState.baseUrl.isNotBlank()) {
                 Text(
-                    text = "Endpoint: ${syncStatus.baseUrl}",
+                    text = "Endpoint: ${syncState.baseUrl}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Text(
-                text = syncStatus.message,
+                text = syncState.message,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (pendingUploads > 0) {
+            val totalMedia = maxOf(pendingUploads, syncState.pendingMediaCount)
+            if (syncState.pendingOpsCount > 0 || totalMedia > 0) {
                 Text(
-                    text = "Pending offline captures queued: $pendingUploads",
+                    text = "Pending sync: ${syncState.pendingOpsCount} data edit(s), $totalMedia media capture(s)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )

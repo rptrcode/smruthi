@@ -1,9 +1,14 @@
 package com.smruthijournal.settings
 
+import com.smruthijournal.core.offline.CacheKeys
+import com.smruthijournal.core.offline.CacheStore
+import com.smruthijournal.core.offline.OutboxStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 internal interface SettingsRepository {
@@ -61,12 +66,32 @@ internal class InMemorySettingsRepository : SettingsRepository {
     }
 }
 
-internal class RemoteSettingsRepository(private val api: SettingsApi) : SettingsRepository {
-    private val _settings = MutableStateFlow(AppSettingsState())
+/** Offline-first FastAPI-backed settings repository using SQLite cache + FIFO outbox. */
+internal class RemoteSettingsRepository(
+    private val api: SettingsApi,
+    private val cache: CacheStore? = null,
+    private val outbox: OutboxStore? = null,
+    private val onLocalMutation: () -> Unit = {},
+) : SettingsRepository {
+    private val _settings = MutableStateFlow(loadCached())
     override val settings: StateFlow<AppSettingsState> = _settings.asStateFlow()
 
+    private fun loadCached(): AppSettingsState {
+        val raw = cache?.read(CacheKeys.SETTINGS) ?: return AppSettingsState()
+        return runCatching { SettingsApi.parse(JSONObject(raw)) }.getOrDefault(AppSettingsState())
+    }
+
+    private fun persist(state: AppSettingsState) {
+        cache?.write(CacheKeys.SETTINGS, SettingsApi.toJson(state).toString())
+    }
+
     override suspend fun refresh() {
-        runCatching { _settings.value = api.fetchSettings() }
+        if ((outbox?.count() ?: 0) > 0) return
+        runCatching {
+            val remote = api.fetchSettings()
+            _settings.value = remote
+            withContext(Dispatchers.IO) { persist(remote) }
+        }
     }
 
     override suspend fun update(
@@ -80,6 +105,19 @@ internal class RemoteSettingsRepository(private val api: SettingsApi) : Settings
         habitReminderEnabled: Boolean?,
         habitReminderTime: String?,
     ) {
+        _settings.update { cur ->
+            cur.copy(
+                defaultTab = defaultTab ?: cur.defaultTab,
+                theme = theme ?: cur.theme,
+                defaultTaskView = defaultTaskView ?: cur.defaultTaskView,
+                defaultTaskPriority = defaultTaskPriority ?: cur.defaultTaskPriority,
+                showCompletedTasks = showCompletedTasks ?: cur.showCompletedTasks,
+                taskRemindersEnabled = taskRemindersEnabled ?: cur.taskRemindersEnabled,
+                defaultTaskReminderTime = defaultTaskReminderTime ?: cur.defaultTaskReminderTime,
+                habitReminderEnabled = habitReminderEnabled ?: cur.habitReminderEnabled,
+                habitReminderTime = habitReminderTime ?: cur.habitReminderTime,
+            )
+        }
         val payload = JSONObject().apply {
             defaultTab?.let { put("default_tab", it) }
             theme?.let { put("theme", it) }
@@ -91,10 +129,35 @@ internal class RemoteSettingsRepository(private val api: SettingsApi) : Settings
             habitReminderEnabled?.let { put("habit_reminder_enabled", it) }
             habitReminderTime?.let { put("habit_reminder_time", it) }
         }
-        runCatching { _settings.value = api.updateSettings(payload) }
+        withContext(Dispatchers.IO) {
+            persist(_settings.value)
+            outbox?.enqueue(
+                method = "PUT",
+                path = "/api/settings",
+                bodyJson = payload.toString(),
+            )
+        }
+        if (outbox != null) {
+            onLocalMutation()
+        } else {
+            runCatching { api.updateSettings(payload) }
+        }
     }
 
     override suspend fun reset() {
-        runCatching { _settings.value = api.resetSettings() }
+        _settings.value = AppSettingsState()
+        withContext(Dispatchers.IO) {
+            persist(_settings.value)
+            outbox?.enqueue(
+                method = "POST",
+                path = "/api/settings/reset",
+                bodyJson = "{}",
+            )
+        }
+        if (outbox != null) {
+            onLocalMutation()
+        } else {
+            runCatching { api.resetSettings() }
+        }
     }
 }

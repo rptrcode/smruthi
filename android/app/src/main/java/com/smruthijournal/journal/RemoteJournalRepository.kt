@@ -1,9 +1,16 @@
 package com.smruthijournal.journal
 
+import com.smruthijournal.core.offline.CacheKeys
+import com.smruthijournal.core.offline.CacheStore
+import com.smruthijournal.core.offline.OutboxStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.util.UUID
 
 internal data class BackendSyncStatus(
     val connected: Boolean = false,
@@ -11,16 +18,23 @@ internal data class BackendSyncStatus(
     val message: String = "Local sample mode",
 )
 
-/** FastAPI-backed repository with graceful fallback to local sample data when offline. */
+/** Offline-first FastAPI-backed journal repository using SQLite cache + FIFO outbox. */
 internal class RemoteJournalRepository(
     private val api: JournalApi,
-    private val fallback: InMemoryJournalRepository = InMemoryJournalRepository(),
+    private val cache: CacheStore? = null,
+    private val outbox: OutboxStore? = null,
+    private val onLocalMutation: () -> Unit = {},
 ) : JournalRepository {
 
-    private val _books = MutableStateFlow(fallback.books.value)
+    private val defaultBooks = listOf(
+        JournalBook("daily", "Daily Journal", "Everyday reflections & logs"),
+        JournalBook("ideas", "Ideas & Notes", "Raw thoughts & sparks"),
+    )
+
+    private val _books = MutableStateFlow(loadCachedBooks() ?: defaultBooks)
     override val books: StateFlow<List<JournalBook>> = _books.asStateFlow()
 
-    private val _entries = MutableStateFlow(fallback.entries.value)
+    private val _entries = MutableStateFlow(loadCachedEntries())
     override val entries: StateFlow<List<JournalEntry>> = _entries.asStateFlow()
 
     private val _syncStatus = MutableStateFlow(
@@ -32,7 +46,39 @@ internal class RemoteJournalRepository(
     )
     override val syncStatus: StateFlow<BackendSyncStatus> = _syncStatus.asStateFlow()
 
+    private fun loadCachedBooks(): List<JournalBook>? {
+        val raw = cache?.read(CacheKeys.JOURNAL_BOOKS) ?: return null
+        return runCatching {
+            val arr = JSONArray(raw)
+            List(arr.length()) { JournalApi.parseBook(arr.getJSONObject(it)) }
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun loadCachedEntries(): List<JournalEntry> {
+        val raw = cache?.read(CacheKeys.JOURNAL_ENTRIES) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            List(arr.length()) { JournalApi.parseEntry(arr.getJSONObject(it)) }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun persistBooks(list: List<JournalBook>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(JournalApi.toBookJson(it)) }
+        cache?.write(CacheKeys.JOURNAL_BOOKS, arr.toString())
+    }
+
+    private fun persistEntries(list: List<JournalEntry>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(JournalApi.toEntryJson(it)) }
+        cache?.write(CacheKeys.JOURNAL_ENTRIES, arr.toString())
+    }
+
     override suspend fun refresh() {
+        if ((outbox?.count() ?: 0) > 0) {
+            // Do not overwrite unsynced local edits until outbox finishes replaying
+            return
+        }
         runCatching {
             val healthy = api.checkHealth()
             if (!healthy) error("Health check returned non-ok status")
@@ -40,6 +86,10 @@ internal class RemoteJournalRepository(
             val remoteEntries = api.fetchEntries()
             _books.value = remoteBooks
             _entries.value = remoteEntries
+            withContext(Dispatchers.IO) {
+                persistBooks(remoteBooks)
+                persistEntries(remoteEntries)
+            }
             _syncStatus.value = BackendSyncStatus(
                 connected = true,
                 baseUrl = api.baseUrl,
@@ -49,48 +99,46 @@ internal class RemoteJournalRepository(
             _syncStatus.value = BackendSyncStatus(
                 connected = false,
                 baseUrl = api.baseUrl,
-                message = "Offline fallback (${err.message ?: "server unreachable"})",
+                message = "Offline cache (${_entries.value.size} entries · ${err.message ?: "server unreachable"})",
             )
         }
     }
 
     override suspend fun addEntry(entry: JournalEntry) {
-        val result = runCatching { api.createEntry(entry) }
-        result.onSuccess { saved ->
-            _entries.update { listOf(saved) + it }
-            _syncStatus.value = BackendSyncStatus(
-                connected = true,
-                baseUrl = api.baseUrl,
-                message = "Saved to FastAPI (${_entries.value.size} entries)",
+        val assigned = entry.copy(
+            id = entry.id.takeIf { it.isNotBlank() && !it.startsWith("local-") }
+                ?: "e-${UUID.randomUUID().toString().replace("-", "").take(10)}",
+        )
+        _entries.update { listOf(assigned) + it.filterNot { e -> e.id == assigned.id } }
+        withContext(Dispatchers.IO) {
+            persistEntries(_entries.value)
+            outbox?.enqueue(
+                method = "POST",
+                path = "/api/journal/entries",
+                bodyJson = JournalApi.toCreatePayload(assigned).toString(),
             )
-        }.onFailure { err ->
-            fallback.addEntry(entry)
-            _entries.value = fallback.entries.value
-            _syncStatus.value = BackendSyncStatus(
-                connected = false,
-                baseUrl = api.baseUrl,
-                message = "Saved locally only (${err.message ?: "offline"})",
-            )
+        }
+        if (outbox != null) {
+            onLocalMutation()
+        } else {
+            runCatching { api.createEntry(assigned) }
         }
     }
 
     override suspend fun updateEntry(entry: JournalEntry) {
-        val result = runCatching { api.updateEntry(entry) }
-        result.onSuccess { saved ->
-            _entries.update { list -> list.map { if (it.id == saved.id) saved else it } }
-            _syncStatus.value = BackendSyncStatus(
-                connected = true,
-                baseUrl = api.baseUrl,
-                message = "Updated in FastAPI (${_entries.value.size} entries)",
+        _entries.update { list -> list.map { if (it.id == entry.id) entry else it } }
+        withContext(Dispatchers.IO) {
+            persistEntries(_entries.value)
+            outbox?.enqueue(
+                method = "PUT",
+                path = "/api/journal/entries/${entry.id}",
+                bodyJson = JournalApi.toUpdatePayload(entry).toString(),
             )
-        }.onFailure { err ->
-            fallback.updateEntry(entry)
-            _entries.update { list -> list.map { if (it.id == entry.id) entry else it } }
-            _syncStatus.value = BackendSyncStatus(
-                connected = false,
-                baseUrl = api.baseUrl,
-                message = "Updated locally only (${err.message ?: "offline"})",
-            )
+        }
+        if (outbox != null) {
+            onLocalMutation()
+        } else {
+            runCatching { api.updateEntry(entry) }
         }
     }
 }

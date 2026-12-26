@@ -40,6 +40,12 @@ internal class ApiClient(val baseUrl: String) {
     suspend fun deleteForJson(path: String): JSONObject =
         JSONObject(request(path, method = "DELETE"))
 
+    /** Replay a raw JSON mutation from the offline sync outbox. */
+    suspend fun executeRaw(method: String, path: String, bodyJson: String? = null): String {
+        val bytes = bodyJson?.toByteArray(Charsets.UTF_8)
+        return request(path, payload = bytes, method = method.uppercase())
+    }
+
     suspend fun getBytes(path: String): ByteArray = withContext(Dispatchers.IO) {
         val connection = URI.create(baseUrl.trimEnd('/') + path).toURL()
             .openConnection() as HttpURLConnection

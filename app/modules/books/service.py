@@ -39,6 +39,10 @@ class BooksService:
         return book
 
     def create_book(self, payload: BookCreate) -> Book:
+        if payload.id:
+            existing = self._repo.get_book(payload.id)
+            if existing is not None:
+                return existing
         today_iso = date.today().isoformat()
         tags = list(dict.fromkeys(t.strip() for t in payload.tags if t.strip()))
 
@@ -63,7 +67,7 @@ class BooksService:
             lent_on = None
 
         book = Book(
-            id="",
+            id=payload.id or "",
             title=payload.title,
             author=payload.author.strip(),
             isbn=payload.isbn.strip(),
@@ -196,9 +200,13 @@ class BooksService:
             raise NotFoundError(f"Book '{book_id}' not found.")
 
     def add_note(self, book_id: str, payload: BookNoteCreate) -> BookNote:
-        self.get_book(book_id)
+        book = self.get_book(book_id)
+        if payload.id:
+            for existing_note in book.notes:
+                if existing_note.id == payload.id:
+                    return existing_note
         note = BookNote(
-            id="",
+            id=payload.id or "",
             book_id=book_id,
             note_type=payload.note_type,
             page_number=payload.page_number,

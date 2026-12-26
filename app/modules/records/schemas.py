@@ -42,6 +42,7 @@ def _clean_attributes(raw: dict[str, str]) -> dict[str, str]:
 
 
 class RecordCreate(BaseModel):
+    id: str | None = Field(default=None, min_length=1, max_length=64)
     record_type: RecordTypeLiteral
     title: str = Field(..., min_length=1, max_length=240)
     subtitle: str = Field(default="", max_length=240)
