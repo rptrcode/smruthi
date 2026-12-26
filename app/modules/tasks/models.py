@@ -14,6 +14,8 @@ class TaskProject:
     sort_order: int
     created_at: str
     task_count: int = 0
+    status: str = "active"  # idea | active | paused | completed
+    description: str = ""
 
 
 @dataclass(frozen=True)

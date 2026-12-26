@@ -12,6 +12,13 @@ internal interface TasksRepository {
 
     suspend fun refresh()
     suspend fun createProject(name: String, color: String = "#38bdf8"): TaskProject
+    suspend fun createProjectOutline(
+        name: String,
+        status: ProjectStatus,
+        description: String,
+        tasks: List<OutlineTaskDraft>,
+        defaultPriority: Int = 4,
+    ): TaskProject
     suspend fun createTask(
         title: String,
         description: String,
@@ -49,6 +56,38 @@ internal class InMemoryTasksRepository : TasksRepository {
             sortOrder = _projects.value.size,
         )
         _projects.update { it + project }
+        return project
+    }
+
+    override suspend fun createProjectOutline(
+        name: String,
+        status: ProjectStatus,
+        description: String,
+        tasks: List<OutlineTaskDraft>,
+        defaultPriority: Int,
+    ): TaskProject {
+        val project = TaskProject(
+            id = "proj-${UUID.randomUUID().toString().take(8)}",
+            name = name.trim(),
+            status = status,
+            description = description.trim(),
+            sortOrder = _projects.value.size,
+            taskCount = tasks.count { it.title.isNotBlank() },
+        )
+        _projects.update { it + project }
+        tasks.filter { it.title.isNotBlank() }.forEach { draft ->
+            createTask(
+                title = draft.title,
+                description = "",
+                dueDate = null,
+                reminderTime = null,
+                priority = defaultPriority,
+                projectId = project.id,
+                sourceEntryId = null,
+                recurrence = TaskRecurrence.NONE,
+                subtasks = draft.subtasks,
+            )
+        }
         return project
     }
 
@@ -167,6 +206,26 @@ internal class RemoteTasksRepository(private val api: TasksApi) : TasksRepositor
         val created = api.createProject(name.trim(), color)
         _projects.update { it + created }
         return created
+    }
+
+    override suspend fun createProjectOutline(
+        name: String,
+        status: ProjectStatus,
+        description: String,
+        tasks: List<OutlineTaskDraft>,
+        defaultPriority: Int,
+    ): TaskProject {
+        val (project, createdTasks) = api.createProjectOutline(
+            name = name,
+            status = status,
+            description = description,
+            tasks = tasks,
+            defaultPriority = defaultPriority,
+        )
+        _projects.update { it + project }
+        _tasks.update { createdTasks + it }
+        refresh()
+        return project
     }
 
     override suspend fun createTask(

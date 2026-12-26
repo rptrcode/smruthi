@@ -16,9 +16,11 @@ export function createTasksController({
   const state = {
     projects: [],
     tasks: [],
-    selectedView: "today", // today | upcoming | someday | completed
+    selectedView: "all", // all | today | upcoming | someday | completed
     selectedProjectId: null,
     layout: "list", // list | board
+    groupByProject: false,
+    expandedTaskIds: new Set(),
   };
 
   function filteredTasks() {
@@ -27,6 +29,7 @@ export function createTasksController({
       if (state.selectedProjectId && t.project_id !== state.selectedProjectId) return false;
       if (state.selectedView === "completed") return t.is_completed;
       if (t.is_completed) return false;
+      if (state.selectedView === "all") return true;
       if (state.selectedView === "today") return Boolean(t.due_date && t.due_date <= today);
       if (state.selectedView === "upcoming") return Boolean(t.due_date && t.due_date > today);
       if (state.selectedView === "someday") return !t.due_date;
@@ -38,6 +41,13 @@ export function createTasksController({
     return state.projects.find((p) => p.id === projectId)?.name || "";
   }
 
+  function projectStatusLabel(status) {
+    if (status === "idea") return "Idea";
+    if (status === "paused") return "Paused";
+    if (status === "completed") return "Done";
+    return "";
+  }
+
   async function render(container, sidebarExtra) {
     const [projects, tasks] = await Promise.all([
       tasksApi.listProjects(),
@@ -46,21 +56,28 @@ export function createTasksController({
     state.projects = projects;
     state.tasks = tasks;
 
-    // Sidebar projects list (Sankalpa-style)
+    // Sidebar projects list (Sankalpa-style + Idea stage badges)
     sidebarExtra.innerHTML = `
       <div class="sidebar-section-title">
-        <span>Projects</span>
-        <button id="add-project-btn" class="btn btn-ghost btn-sm">+</button>
+        <span>Projects &amp; Ideas</span>
+        <button id="add-project-btn" class="btn btn-ghost btn-sm" title="New Project / Idea">+</button>
       </div>
       <button class="nav-item ${state.selectedProjectId === null ? "active" : ""}" data-proj-id="">
         All Projects
       </button>
       ${state.projects
         .map(
-          (p) => `
+          (p) => {
+            const st = projectStatusLabel(p.status);
+            return `
           <button class="nav-item ${state.selectedProjectId === p.id ? "active" : ""}" data-proj-id="${escapeHtml(p.id)}">
-            ${escapeHtml(p.name)} <span class="muted">(${p.task_count})</span>
-          </button>`,
+            <span>${escapeHtml(p.name)}</span>
+            <span class="row" style="gap:4px;">
+              ${st ? `<span class="pill pill-muted" style="font-size:10px;">${st}</span>` : ""}
+              <span class="muted">(${p.task_count})</span>
+            </span>
+          </button>`;
+          },
         )
         .join("")}
     `;
@@ -76,38 +93,61 @@ export function createTasksController({
     });
 
     const visible = filteredTasks();
+    const activeProj = state.selectedProjectId
+      ? state.projects.find((p) => p.id === state.selectedProjectId)
+      : null;
+
     container.innerHTML = `
       <div class="page-header">
         <div>
-          <h1>Tasks${state.selectedProjectId ? ` · ${escapeHtml(projectName(state.selectedProjectId))}` : ""}</h1>
-          <div class="muted">${visible.length} tasks</div>
+          <h1>Tasks${activeProj ? ` · ${escapeHtml(activeProj.name)}` : ""}</h1>
+          <div class="muted">${visible.length} task${visible.length === 1 ? "" : "s"}${activeProj?.description ? ` · ${escapeHtml(activeProj.description)}` : ""}</div>
         </div>
-        <div class="row">
+        <div class="row" style="gap:6px; flex-wrap:wrap;">
           <button class="chip ${state.layout === "list" ? "active" : ""}" data-layout="list">List</button>
           <button class="chip ${state.layout === "board" ? "active" : ""}" data-layout="board">Board</button>
+          <button id="new-idea-btn" class="btn">+ Project Idea</button>
           <button id="new-task-btn" class="btn btn-primary">+ Add Task</button>
         </div>
       </div>
 
       ${
+        activeProj
+          ? `
+        <div class="row" style="margin-bottom:12px; gap:6px; align-items:center;">
+          <span class="muted" style="font-size:12px;">Stage:</span>
+          ${["idea", "active", "paused", "completed"]
+            .map(
+              (st) => `<button class="chip ${activeProj.status === st ? "active" : ""}" data-proj-stage="${st}">${st[0].toUpperCase() + st.slice(1)}</button>`,
+            )
+            .join("")}
+        </div>
+      `
+          : ""
+      }
+
+      ${
         state.layout === "list"
           ? `
-            <div class="row" style="margin-bottom:14px;">
-              ${["today", "upcoming", "someday", "completed"]
-                .map(
-                  (v) => `
-                  <button class="chip ${state.selectedView === v ? "active" : ""}" data-view="${v}">
-                    ${v[0].toUpperCase() + v.slice(1)}
-                  </button>`,
-                )
-                .join("")}
+            <div class="row-between" style="margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+              <div class="row" style="gap:6px; flex-wrap:wrap;">
+                ${["all", "today", "upcoming", "someday", "completed"]
+                  .map(
+                    (v) => `
+                    <button class="chip ${state.selectedView === v ? "active" : ""}" data-view="${v}">
+                      ${v[0].toUpperCase() + v.slice(1)}
+                    </button>`,
+                  )
+                  .join("")}
+              </div>
+              ${
+                !state.selectedProjectId
+                  ? `<button id="group-by-proj-btn" class="chip ${state.groupByProject ? "active" : ""}">Group by Project</button>`
+                  : ""
+              }
             </div>
             <div id="tasks-body" class="stack">
-              ${
-                visible.length === 0
-                  ? `<div class="empty-card">No tasks in ${escapeHtml(state.selectedView)}.</div>`
-                  : visible.map((t) => renderTaskRow(t)).join("")
-              }
+              ${renderListContent(visible)}
             </div>
           `
           : renderBoardView()
@@ -128,6 +168,24 @@ export function createTasksController({
       });
     });
 
+    container.querySelector("#group-by-proj-btn")?.addEventListener("click", () => {
+      state.groupByProject = !state.groupByProject;
+      render(container, sidebarExtra);
+    });
+
+    container.querySelectorAll("[data-proj-stage]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!activeProj) return;
+        await tasksApi.updateProject(activeProj.id, { status: btn.dataset.projStage });
+        showToast(`Project moved to ${btn.dataset.projStage}`);
+        render(container, sidebarExtra);
+      });
+    });
+
+    container.querySelector("#new-idea-btn")?.addEventListener("click", () => {
+      openNewProjectModal(container, sidebarExtra);
+    });
+
     container.querySelector("#new-task-btn").addEventListener("click", () => {
       openNewTaskModal(container, sidebarExtra);
     });
@@ -135,10 +193,42 @@ export function createTasksController({
     wireTaskCardEvents(container, sidebarExtra);
   }
 
+  function renderListContent(visible) {
+    if (visible.length === 0) {
+      return `<div class="empty-card">No tasks in ${escapeHtml(state.selectedView)}.</div>`;
+    }
+    if (!state.groupByProject || state.selectedProjectId) {
+      return visible.map((t) => renderTaskRow(t)).join("");
+    }
+    const groups = new Map();
+    for (const t of visible) {
+      const key = t.project_id || "__inbox__";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(t);
+    }
+    const html = [];
+    for (const [key, items] of groups.entries()) {
+      const proj = key === "__inbox__" ? null : state.projects.find((p) => p.id === key);
+      const heading = proj ? proj.name : "Inbox (No Project)";
+      const stage = proj ? projectStatusLabel(proj.status) : "";
+      html.push(`
+        <div style="margin-top:8px; margin-bottom:4px;" class="row">
+          <strong>${escapeHtml(heading)}</strong>
+          ${stage ? `<span class="pill pill-muted" style="font-size:11px;">${stage}</span>` : ""}
+          <span class="muted" style="font-size:12px;">(${items.length})</span>
+        </div>
+        ${items.map((t) => renderTaskRow(t)).join("")}
+      `);
+    }
+    return html.join("");
+  }
+
   function renderTaskRow(t, draggable = false) {
-    const doneSubs = (t.subtasks || []).filter((s) => s.is_completed).length;
-    const totalSubs = (t.subtasks || []).length;
+    const subs = t.subtasks || [];
+    const doneSubs = subs.filter((s) => s.is_completed).length;
+    const totalSubs = subs.length;
     const proj = projectName(t.project_id);
+    const expanded = state.expandedTaskIds.has(t.id);
     return `
       <div class="task-row" data-task-id="${escapeHtml(t.id)}" ${draggable ? 'draggable="true"' : ""}>
         <button
@@ -148,12 +238,34 @@ export function createTasksController({
         >${t.is_completed ? "✓" : ""}</button>
         <div style="flex:1;">
           <div class="task-title ${t.is_completed ? "done" : ""}"><strong>${escapeHtml(t.title)}</strong></div>
-          <div class="row" style="margin-top:4px;">
+          <div class="row" style="margin-top:4px; gap:6px; flex-wrap:wrap;">
             ${t.due_date ? `<span class="pill">${escapeHtml(t.due_date)}${t.reminder_time ? ` · ${escapeHtml(t.reminder_time)}` : ""}</span>` : `<span class="pill pill-muted">Someday</span>`}
             ${proj ? `<span class="pill pill-muted">${escapeHtml(proj)}</span>` : ""}
-            ${totalSubs ? `<span class="muted">${doneSubs}/${totalSubs} subtasks</span>` : ""}
+            ${
+              totalSubs
+                ? `<button type="button" class="pill pill-muted" style="cursor:pointer; border:none;" data-expand-subs="${escapeHtml(t.id)}">${expanded ? "▾" : "▸"} ${doneSubs}/${totalSubs} subtasks</button>`
+                : ""
+            }
             ${t.source_entry_id ? `<span class="muted">From note</span>` : ""}
           </div>
+          ${
+            expanded && totalSubs
+              ? `
+            <div class="stack" style="margin-top:8px; padding-left:4px; gap:4px;">
+              ${subs
+                .map(
+                  (s) => `
+                <label class="row" style="gap:6px; font-size:13px; cursor:pointer;" data-stop-open>
+                  <input type="checkbox" ${s.is_completed ? "checked" : ""} data-inline-sub-task="${escapeHtml(t.id)}" data-inline-sub-id="${escapeHtml(s.id)}" />
+                  <span style="${s.is_completed ? "text-decoration:line-through; opacity:0.6;" : ""}">${escapeHtml(s.title)}</span>
+                </label>
+              `,
+                )
+                .join("")}
+            </div>
+          `
+              : ""
+          }
         </div>
       </div>
     `;
@@ -211,6 +323,30 @@ export function createTasksController({
       });
     });
 
+    container.querySelectorAll("[data-expand-subs]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const tid = btn.dataset.expandSubs;
+        if (state.expandedTaskIds.has(tid)) state.expandedTaskIds.delete(tid);
+        else state.expandedTaskIds.add(tid);
+        render(container, sidebarExtra);
+      });
+    });
+
+    container.querySelectorAll("[data-stop-open]").forEach((el) => {
+      el.addEventListener("click", (ev) => ev.stopPropagation());
+    });
+
+    container.querySelectorAll("[data-inline-sub-id]").forEach((cb) => {
+      cb.addEventListener("change", async (ev) => {
+        ev.stopPropagation();
+        await tasksApi.updateSubtask(cb.dataset.inlineSubTask, cb.dataset.inlineSubId, {
+          is_completed: cb.checked,
+        });
+        render(container, sidebarExtra);
+      });
+    });
+
     container.querySelectorAll("[data-task-id]").forEach((row) => {
       row.addEventListener("click", () => {
         const task = state.tasks.find((t) => t.id === row.dataset.taskId);
@@ -244,24 +380,132 @@ export function createTasksController({
   }
 
   function openNewProjectModal(container, sidebarExtra) {
-    openModal(`
-      <h2>New Project</h2>
-      <form id="project-form" class="stack">
-        <input name="name" class="input" placeholder="Project name" required />
-        <div class="row-between">
-          <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
-          <button type="submit" class="btn btn-primary">Create</button>
+    let taskRows = [{ title: "", subtasksText: "" }];
+
+    const renderOutlineModal = () => {
+      openModal(`
+        <div class="row-between" style="margin-bottom:8px;">
+          <h2>New Project / Idea</h2>
+          <button type="button" class="btn btn-ghost btn-sm" data-close-modal>✕</button>
         </div>
-      </form>
-    `);
-    document.getElementById("project-form").addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      const fd = new FormData(ev.target);
-      await tasksApi.createProject({ name: fd.get("name") });
-      closeModal();
-      showToast("Project created");
-      render(container, sidebarExtra);
-    });
+        <form id="project-outline-form" class="stack" style="gap:10px;">
+          <div class="row" style="gap:8px;">
+            <input name="name" id="proj-outline-name" class="input" style="flex:2;" placeholder="Project or Idea name *" required />
+            <select name="status" id="proj-outline-status" class="select" style="flex:1;">
+              <option value="idea" selected>Idea</option>
+              <option value="active">Active</option>
+              <option value="paused">Paused</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
+          <textarea name="description" id="proj-outline-desc" class="textarea" rows="2" placeholder="Idea notes / goal (optional)"></textarea>
+
+          <div>
+            <div class="row-between" style="margin-bottom:6px;">
+              <strong>Tasks &amp; Subtasks</strong>
+              <button type="button" id="add-outline-task-row" class="btn btn-sm">+ Add Task Row</button>
+            </div>
+            <div id="outline-task-rows" class="stack" style="gap:8px; max-height:40vh; overflow-y:auto;"></div>
+          </div>
+
+          <div class="row-between" style="margin-top:6px;">
+            <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+            <button type="submit" class="btn btn-primary">Create Project &amp; Tasks</button>
+          </div>
+        </form>
+      `);
+
+      const rowsContainer = document.getElementById("outline-task-rows");
+      const drawRows = () => {
+        rowsContainer.innerHTML = taskRows
+          .map(
+            (row, idx) => `
+          <div class="card" style="padding:10px;">
+            <div class="row" style="gap:6px; margin-bottom:6px;">
+              <input
+                class="input"
+                style="flex:1;"
+                data-outline-title="${idx}"
+                value="${escapeHtml(row.title)}"
+                placeholder="Task ${idx + 1} title (optional)"
+              />
+              ${
+                taskRows.length > 1
+                  ? `<button type="button" class="btn btn-ghost btn-sm" data-remove-outline="${idx}">✕</button>`
+                  : ""
+              }
+            </div>
+            <textarea
+              class="textarea"
+              rows="2"
+              data-outline-subs="${idx}"
+              placeholder="Subtasks for Task ${idx + 1} (one per line, optional)"
+            >${escapeHtml(row.subtasksText)}</textarea>
+          </div>
+        `,
+          )
+          .join("");
+
+        rowsContainer.querySelectorAll("[data-outline-title]").forEach((el) => {
+          el.addEventListener("input", () => {
+            taskRows[Number(el.dataset.outlineTitle)].title = el.value;
+          });
+        });
+        rowsContainer.querySelectorAll("[data-outline-subs]").forEach((el) => {
+          el.addEventListener("input", () => {
+            taskRows[Number(el.dataset.outlineSubs)].subtasksText = el.value;
+          });
+        });
+        rowsContainer.querySelectorAll("[data-remove-outline]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            taskRows.splice(Number(btn.dataset.removeOutline), 1);
+            drawRows();
+          });
+        });
+      };
+
+      drawRows();
+
+      document.getElementById("add-outline-task-row")?.addEventListener("click", () => {
+        taskRows.push({ title: "", subtasksText: "" });
+        drawRows();
+      });
+
+      document.getElementById("project-outline-form")?.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const name = document.getElementById("proj-outline-name").value.trim();
+        const status = document.getElementById("proj-outline-status").value;
+        const description = document.getElementById("proj-outline-desc").value.trim();
+        const tasksPayload = taskRows
+          .filter((r) => r.title.trim())
+          .map((r) => ({
+            title: r.title.trim(),
+            priority: getDefaultPriority ? getDefaultPriority() : 4,
+            subtasks: r.subtasksText
+              .split("\n")
+              .map((s) => s.trim())
+              .filter(Boolean),
+          }));
+
+        try {
+          const res = await tasksApi.createProjectOutline({
+            name,
+            status,
+            description,
+            tasks: tasksPayload,
+          });
+          closeModal();
+          state.selectedProjectId = res.project.id;
+          state.selectedView = "all";
+          showToast(`Created "${res.project.name}" with ${res.tasks.length} task(s)`);
+          await render(container, sidebarExtra);
+        } catch (err) {
+          showToast(err.message || "Failed to create project");
+        }
+      });
+    };
+
+    renderOutlineModal();
   }
 
   function openNewTaskModal(container, sidebarExtra) {

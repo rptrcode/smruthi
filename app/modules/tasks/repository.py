@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS task_projects (
     color TEXT NOT NULL DEFAULT '#38bdf8',
     is_favorite INTEGER NOT NULL DEFAULT 0,
     sort_order INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('idea', 'active', 'paused', 'completed')),
+    description TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
 );
 
@@ -84,12 +87,28 @@ def initialize_schema(path: Path) -> None:
         }
         if "reminder_time" not in cols:
             connection.execute("ALTER TABLE tasks ADD COLUMN reminder_time TEXT")
+        proj_cols = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(task_projects)").fetchall()
+        }
+        if "status" not in proj_cols:
+            connection.execute("ALTER TABLE task_projects ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
+        if "description" not in proj_cols:
+            connection.execute("ALTER TABLE task_projects ADD COLUMN description TEXT NOT NULL DEFAULT ''")
 
 
 class TasksRepository(Protocol):
     def list_projects(self) -> list[TaskProject]: ...
     def get_project(self, project_id: str) -> TaskProject | None: ...
-    def create_project(self, *, name: str, color: str, is_favorite: bool) -> TaskProject: ...
+    def create_project(
+        self,
+        *,
+        name: str,
+        color: str,
+        is_favorite: bool,
+        status: str = "active",
+        description: str = "",
+    ) -> TaskProject: ...
     def update_project(
         self,
         project_id: str,
@@ -98,6 +117,8 @@ class TasksRepository(Protocol):
         color: str | None = None,
         is_favorite: bool | None = None,
         sort_order: int | None = None,
+        status: str | None = None,
+        description: str | None = None,
     ) -> TaskProject | None: ...
     def delete_project(self, project_id: str) -> bool: ...
 
@@ -178,7 +199,7 @@ class SqliteTasksRepository:
         with connect(self._path) as conn:
             rows = conn.execute(
                 """
-                SELECT p.id, p.name, p.color, p.is_favorite, p.sort_order, p.created_at,
+                SELECT p.id, p.name, p.color, p.is_favorite, p.sort_order, p.status, p.description, p.created_at,
                        COUNT(t.id) AS task_count
                 FROM task_projects p
                 LEFT JOIN tasks t ON t.project_id = p.id AND t.is_completed = 0
@@ -192,7 +213,7 @@ class SqliteTasksRepository:
         with connect(self._path) as conn:
             row = conn.execute(
                 """
-                SELECT p.id, p.name, p.color, p.is_favorite, p.sort_order, p.created_at,
+                SELECT p.id, p.name, p.color, p.is_favorite, p.sort_order, p.status, p.description, p.created_at,
                        COUNT(t.id) AS task_count
                 FROM task_projects p
                 LEFT JOIN tasks t ON t.project_id = p.id AND t.is_completed = 0
@@ -203,7 +224,15 @@ class SqliteTasksRepository:
             ).fetchone()
         return self._row_to_project(row) if row else None
 
-    def create_project(self, *, name: str, color: str, is_favorite: bool) -> TaskProject:
+    def create_project(
+        self,
+        *,
+        name: str,
+        color: str,
+        is_favorite: bool,
+        status: str = "active",
+        description: str = "",
+    ) -> TaskProject:
         project_id = f"proj-{uuid.uuid4().hex[:10]}"
         now = _utc_now_iso()
         with connect(self._path) as conn:
@@ -213,10 +242,10 @@ class SqliteTasksRepository:
             try:
                 conn.execute(
                     """
-                    INSERT INTO task_projects (id, name, color, is_favorite, sort_order, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO task_projects (id, name, color, is_favorite, sort_order, status, description, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (project_id, name, color, int(is_favorite), next_order, now),
+                    (project_id, name, color, int(is_favorite), next_order, status, description, now),
                 )
             except sqlite3.IntegrityError as exc:
                 raise ConflictError(f"Project '{name}' already exists.") from exc
@@ -232,6 +261,8 @@ class SqliteTasksRepository:
         color: str | None = None,
         is_favorite: bool | None = None,
         sort_order: int | None = None,
+        status: str | None = None,
+        description: str | None = None,
     ) -> TaskProject | None:
         updates: list[str] = []
         params: list[object] = []
@@ -247,6 +278,12 @@ class SqliteTasksRepository:
         if sort_order is not None:
             updates.append("sort_order = ?")
             params.append(sort_order)
+        if status is not None:
+            updates.append("status = ?")
+            params.append(status)
+        if description is not None:
+            updates.append("description = ?")
+            params.append(description)
 
         with connect(self._path) as conn:
             exists = conn.execute(
@@ -727,6 +764,8 @@ class SqliteTasksRepository:
             sort_order=int(row["sort_order"]),
             created_at=row["created_at"],
             task_count=int(row["task_count"]),
+            status=row["status"] if "status" in row.keys() and row["status"] else "active",
+            description=row["description"] if "description" in row.keys() and row["description"] else "",
         )
 
     @staticmethod

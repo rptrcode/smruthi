@@ -1,11 +1,29 @@
 package com.smruthijournal.tasks
 
 internal enum class TaskViewFilter(val label: String, val apiValue: String) {
+    ALL("All", "all"),
     TODAY("Today", "today"),
     UPCOMING("Upcoming", "upcoming"),
     SOMEDAY("Someday", "someday"),
     COMPLETED("Done", "completed"),
 }
+
+internal enum class ProjectStatus(val apiValue: String, val label: String) {
+    IDEA("idea", "Idea"),
+    ACTIVE("active", "Active"),
+    PAUSED("paused", "Paused"),
+    COMPLETED("completed", "Done");
+
+    companion object {
+        fun fromApi(raw: String): ProjectStatus =
+            entries.firstOrNull { it.apiValue == raw } ?: ACTIVE
+    }
+}
+
+internal data class OutlineTaskDraft(
+    val title: String,
+    val subtasks: List<String> = emptyList(),
+)
 
 internal enum class TaskRecurrence(val label: String, val apiValue: String) {
     NONE("None", "none"),
@@ -25,6 +43,8 @@ internal data class TaskProject(
     val color: String = "#38bdf8",
     val isFavorite: Boolean = false,
     val sortOrder: Int = 0,
+    val status: ProjectStatus = ProjectStatus.ACTIVE,
+    val description: String = "",
     val taskCount: Int = 0,
 )
 

@@ -220,3 +220,56 @@ def test_task_reminder_time_crud_and_validation(client: TestClient) -> None:
         json={"title": "Bad reminder", "reminder_time": "25:00"},
     )
     assert invalid.status_code == 422
+
+
+def test_project_idea_outline_and_status_lifecycle(client: TestClient) -> None:
+    outline = client.post(
+        "/api/task-projects/outline",
+        json={
+            "name": "Home Solar Monitor",
+            "status": "idea",
+            "description": "ESP32 + MQTT dashboard for rooftop inverter",
+            "tasks": [
+                {
+                    "title": "Research inverter Modbus registers",
+                    "priority": 2,
+                    "subtasks": ["Download protocol PDF", "Test RS485 adapter"],
+                },
+                {
+                    "title": "Build telemetry collector",
+                    "priority": 3,
+                    "subtasks": ["Flash ESPHome", "Publish to local broker", "  "],
+                },
+            ],
+        },
+    )
+    assert outline.status_code == 201
+    data = outline.json()
+    proj = data["project"]
+    assert proj["name"] == "Home Solar Monitor"
+    assert proj["status"] == "idea"
+    assert proj["description"] == "ESP32 + MQTT dashboard for rooftop inverter"
+    assert proj["task_count"] == 2
+    assert len(data["tasks"]) == 2
+    assert [s["title"] for s in data["tasks"][0]["subtasks"]] == [
+        "Download protocol PDF",
+        "Test RS485 adapter",
+    ]
+    assert [s["title"] for s in data["tasks"][1]["subtasks"]] == [
+        "Flash ESPHome",
+        "Publish to local broker",
+    ]
+
+    # Promote project idea to active
+    promoted = client.put(
+        f"/api/task-projects/{proj['id']}",
+        json={"status": "active", "description": "In active build phase"},
+    )
+    assert promoted.status_code == 200
+    assert promoted.json()["status"] == "active"
+    assert promoted.json()["description"] == "In active build phase"
+
+    # All tasks appear in unified /api/tasks?view=all
+    all_tasks = client.get("/api/tasks", params={"view": "all"}).json()
+    assert len(all_tasks) == 2
+    assert all(t["project_id"] == proj["id"] for t in all_tasks)

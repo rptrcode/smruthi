@@ -3,6 +3,8 @@ import { apiDelete, apiGet, apiPost, apiPut, apiUpload } from "../../core/apiCli
 export const tasksApi = {
   listProjects: () => apiGet("/api/task-projects"),
   createProject: (payload) => apiPost("/api/task-projects", payload),
+  createProjectOutline: (payload) => apiPost("/api/task-projects/outline", payload),
+  updateProject: (projectId, payload) => apiPut(`/api/task-projects/${projectId}`, payload),
   deleteProject: (projectId) => apiDelete(`/api/task-projects/${projectId}`),
   listTasks: ({ includeCompleted = true } = {}) =>
     apiGet(`/api/tasks?include_completed=${includeCompleted}`),

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 
 RecurrenceType = Literal["none", "daily", "weekly", "monthly"]
 TaskViewType = Literal["all", "inbox", "today", "upcoming", "someday", "overdue", "completed"]
+ProjectStatusType = Literal["idea", "active", "paused", "completed"]
 
 
 def _validate_iso_date(value: str | None) -> str | None:
@@ -48,6 +49,8 @@ class TaskProjectCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=80)
     color: str = Field(default="#38bdf8", max_length=20)
     is_favorite: bool = False
+    status: ProjectStatusType = "active"
+    description: str = Field(default="", max_length=2000)
 
     @field_validator("name")
     @classmethod
@@ -60,6 +63,8 @@ class TaskProjectUpdate(BaseModel):
     color: str | None = Field(default=None, max_length=20)
     is_favorite: bool | None = None
     sort_order: int | None = None
+    status: ProjectStatusType | None = None
+    description: str | None = Field(default=None, max_length=2000)
 
     @field_validator("name")
     @classmethod
@@ -73,8 +78,41 @@ class TaskProjectOut(BaseModel):
     color: str
     is_favorite: bool
     sort_order: int
+    status: ProjectStatusType = "active"
+    description: str = ""
     task_count: int = 0
     created_at: str
+
+
+class OutlineTaskInput(BaseModel):
+    title: str = Field(..., min_length=1, max_length=300)
+    description: str = Field(default="", max_length=4000)
+    due_date: str | None = None
+    priority: int = Field(default=4, ge=1, le=4)
+    subtasks: list[str] = Field(default_factory=list)
+
+    @field_validator("title")
+    @classmethod
+    def check_title(cls, v: str) -> str:
+        return _clean_non_empty(v, "Task title")
+
+    @field_validator("due_date")
+    @classmethod
+    def check_due_date(cls, v: str | None) -> str | None:
+        return _validate_iso_date(v)
+
+
+class ProjectOutlineCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+    color: str = Field(default="#38bdf8", max_length=20)
+    status: ProjectStatusType = "idea"
+    description: str = Field(default="", max_length=2000)
+    tasks: list[OutlineTaskInput] = Field(default_factory=list)
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, v: str) -> str:
+        return _clean_non_empty(v, "Project name")
 
 
 class TaskLabelCreate(BaseModel):
@@ -246,3 +284,8 @@ class TaskSummaryOut(BaseModel):
     someday: int
     overdue: int
     completed: int
+
+
+class ProjectOutlineOut(BaseModel):
+    project: TaskProjectOut
+    tasks: list[TaskOut] = Field(default_factory=list)

@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -65,10 +66,17 @@ internal fun TasksScreen(
     defaultPriority: Int = 4,
     onSelectView: (TaskViewFilter) -> Unit,
     onSelectProject: (String?) -> Unit,
+    onToggleGroupByProject: () -> Unit = {},
     onOpenTask: (String?) -> Unit,
     onShowComposer: (Boolean) -> Unit,
     onShowProjectDialog: (Boolean) -> Unit,
     onCreateProject: (String) -> Unit,
+    onCreateProjectOutline: (
+        name: String,
+        status: ProjectStatus,
+        description: String,
+        tasks: List<OutlineTaskDraft>,
+    ) -> Unit = { name, _, _, _ -> onCreateProject(name) },
     onCreateTask: (
         title: String,
         description: String,
@@ -123,7 +131,7 @@ internal fun TasksScreen(
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
-                    Text("+ Project", style = MaterialTheme.typography.labelMedium)
+                    Text("+ Idea / Project", style = MaterialTheme.typography.labelMedium)
                 }
             }
 
@@ -143,26 +151,34 @@ internal fun TasksScreen(
                 }
             }
 
-            // Project filter chips (only shown if projects exist)
-            if (state.projects.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+            // Project filter chips + Group by Project toggle
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (state.selectedProjectId == null) {
+                    FilterChip(
+                        selected = state.groupByProject,
+                        onClick = onToggleGroupByProject,
+                        label = { Text("By Project") },
+                    )
+                }
+                if (state.projects.isNotEmpty()) {
                     FilterChip(
                         selected = state.selectedProjectId == null,
                         onClick = { onSelectProject(null) },
                         label = { Text("All Projects") },
                     )
                     state.projects.forEach { project ->
+                        val suffix = if (project.status == ProjectStatus.IDEA) " · Idea" else ""
                         FilterChip(
                             selected = state.selectedProjectId == project.id,
                             onClick = {
                                 onSelectProject(if (state.selectedProjectId == project.id) null else project.id)
                             },
-                            label = { Text(project.name) },
+                            label = { Text("${project.name}$suffix") },
                         )
                     }
                 }
@@ -177,25 +193,72 @@ internal fun TasksScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Tap + to add an implementation task, break it into subtasks, or create one directly from a Journal note.",
+                        text = "Tap + to add a task, or tap + Idea / Project to outline a project with multiple tasks and subtasks.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
+                var expandedTaskIds by remember { mutableStateOf(setOf<String>()) }
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(bottom = 84.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(state.visibleTasks, key = { it.id }) { task ->
-                        TaskRowCard(
-                            task = task,
-                            project = state.projectById(task.projectId),
-                            todayIso = state.todayIso,
-                            onToggle = { onToggleTask(task.id) },
-                            onClick = { onOpenTask(task.id) },
-                        )
+                    if (state.groupByProject && state.selectedProjectId == null) {
+                        val grouped = state.visibleTasks.groupBy { it.projectId }
+                        grouped.forEach { (projId, groupTasks) ->
+                            val proj = state.projectById(projId)
+                            item(key = "grp-${projId ?: "inbox"}") {
+                                val heading = proj?.let {
+                                    if (it.status == ProjectStatus.IDEA) "${it.name} · Idea" else it.name
+                                } ?: "Inbox (No Project)"
+                                Text(
+                                    text = "$heading (${groupTasks.size})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                                )
+                            }
+                            items(groupTasks, key = { it.id }) { task ->
+                                TaskRowCard(
+                                    task = task,
+                                    project = proj,
+                                    todayIso = state.todayIso,
+                                    expanded = task.id in expandedTaskIds,
+                                    onToggleExpand = {
+                                        expandedTaskIds = if (task.id in expandedTaskIds) {
+                                            expandedTaskIds - task.id
+                                        } else {
+                                            expandedTaskIds + task.id
+                                        }
+                                    },
+                                    onToggleSubtask = { subId, checked -> onToggleSubtask(task.id, subId, checked) },
+                                    onToggle = { onToggleTask(task.id) },
+                                    onClick = { onOpenTask(task.id) },
+                                )
+                            }
+                        }
+                    } else {
+                        items(state.visibleTasks, key = { it.id }) { task ->
+                            TaskRowCard(
+                                task = task,
+                                project = state.projectById(task.projectId),
+                                todayIso = state.todayIso,
+                                expanded = task.id in expandedTaskIds,
+                                onToggleExpand = {
+                                    expandedTaskIds = if (task.id in expandedTaskIds) {
+                                        expandedTaskIds - task.id
+                                    } else {
+                                        expandedTaskIds + task.id
+                                    }
+                                },
+                                onToggleSubtask = { subId, checked -> onToggleSubtask(task.id, subId, checked) },
+                                onToggle = { onToggleTask(task.id) },
+                                onClick = { onOpenTask(task.id) },
+                            )
+                        }
                     }
                 }
             }
@@ -209,31 +272,20 @@ internal fun TasksScreen(
         )
     }
 
-    // Add Project Dialog
+    // New Project / Idea Outline Sheet
     if (state.showProjectDialog) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { onShowProjectDialog(false) },
-            title = { Text("New Project") },
-            text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Project name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { onCreateProject(name) },
-                    enabled = name.isNotBlank(),
-                ) { Text("Create") }
-            },
-            dismissButton = {
-                TextButton(onClick = { onShowProjectDialog(false) }) { Text("Cancel") }
-            },
-        )
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            ProjectIdeaOutlineSheet(
+                onCancel = { onShowProjectDialog(false) },
+                onSave = { name, status, desc, tasks ->
+                    onCreateProjectOutline(name, status, desc, tasks)
+                },
+            )
+        }
     }
 
     // Task Detail Sheet
@@ -292,6 +344,9 @@ private fun TaskRowCard(
     task: TaskItem,
     project: TaskProject?,
     todayIso: String,
+    expanded: Boolean = false,
+    onToggleExpand: () -> Unit = {},
+    onToggleSubtask: (String, Boolean) -> Unit = { _, _ -> },
     onToggle: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -361,11 +416,20 @@ private fun TaskRowCard(
                         }
                     }
                     if (task.subtasks.isNotEmpty()) {
-                        Text(
-                            text = "${task.completedSubtaskCount}/${task.subtasks.size} subtasks",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable(onClick = onToggleExpand),
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                        ) {
+                            Text(
+                                text = "${if (expanded) "▾" else "▸"} ${task.completedSubtaskCount}/${task.subtasks.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            )
+                        }
                     }
                     if (task.sourceEntryId != null) {
                         Text(
@@ -375,6 +439,175 @@ private fun TaskRowCard(
                         )
                     }
                 }
+            }
+        }
+
+        if (expanded && task.subtasks.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 32.dp, top = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                task.subtasks.forEach { sub ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleSubtask(sub.id, !sub.isCompleted) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = sub.isCompleted,
+                            onCheckedChange = { checked -> onToggleSubtask(sub.id, checked) },
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Text(
+                            text = sub.title,
+                            style = MaterialTheme.typography.bodySmall,
+                            textDecoration = if (sub.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                            color = if (sub.isCompleted) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProjectIdeaOutlineSheet(
+    onCancel: () -> Unit,
+    onSave: (String, ProjectStatus, String, List<OutlineTaskDraft>) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf(ProjectStatus.IDEA) }
+    var description by remember { mutableStateOf("") }
+    var taskRows by remember { mutableStateOf(listOf("" to "")) } // (title, subtasksLines)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+            .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = "New Project / Idea",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Project or Idea name *") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProjectStatus.entries.forEach { st ->
+                FilterChip(
+                    selected = status == st,
+                    onClick = { status = st },
+                    label = { Text(st.label) },
+                )
+            }
+        }
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = { Text("Idea notes / goal (optional)") },
+            minLines = 2,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Tasks & Subtasks", style = MaterialTheme.typography.titleSmall)
+            TextButton(onClick = { taskRows = taskRows + ("" to "") }) {
+                Text("+ Add Task")
+            }
+        }
+
+        taskRows.forEachIndexed { idx, (taskTitle, subsText) ->
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = taskTitle,
+                            onValueChange = { next ->
+                                taskRows = taskRows.mapIndexed { i, pair ->
+                                    if (i == idx) next to pair.second else pair
+                                }
+                            },
+                            label = { Text("Task ${idx + 1}") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (taskRows.size > 1) {
+                            TextButton(onClick = {
+                                taskRows = taskRows.filterIndexed { i, _ -> i != idx }
+                            }) {
+                                Text("✕")
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = subsText,
+                        onValueChange = { next ->
+                            taskRows = taskRows.mapIndexed { i, pair ->
+                                if (i == idx) pair.first to next else pair
+                            }
+                        },
+                        label = { Text("Subtasks (one per line)") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onCancel) { Text("Cancel") }
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = {
+                    val drafts = taskRows
+                        .filter { it.first.isNotBlank() }
+                        .map { (t, subs) ->
+                            OutlineTaskDraft(
+                                title = t.trim(),
+                                subtasks = subs.lines().map { it.trim() }.filter { it.isNotEmpty() },
+                            )
+                        }
+                    onSave(name, status, description, drafts)
+                },
+                enabled = name.isNotBlank(),
+            ) {
+                Text("Create")
             }
         }
     }

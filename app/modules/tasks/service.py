@@ -16,6 +16,7 @@ from app.modules.tasks.models import (
 )
 from app.modules.tasks.repository import TasksRepository
 from app.modules.tasks.schemas import (
+    ProjectOutlineCreate,
     SubtaskCreate,
     SubtaskUpdate,
     TaskCreate,
@@ -58,7 +59,36 @@ class TasksService:
             name=payload.name,
             color=payload.color,
             is_favorite=payload.is_favorite,
+            status=payload.status,
+            description=payload.description.strip(),
         )
+
+    def create_project_outline(self, payload: ProjectOutlineCreate) -> tuple[TaskProject, list[Task]]:
+        project = self._repository.create_project(
+            name=payload.name,
+            color=payload.color,
+            is_favorite=False,
+            status=payload.status,
+            description=payload.description.strip(),
+        )
+        created_tasks: list[Task] = []
+        for item in payload.tasks:
+            cleaned_subs = [s.strip() for s in item.subtasks if s.strip()]
+            task = self._repository.create_task(
+                title=item.title,
+                description=item.description.strip(),
+                due_date=item.due_date,
+                reminder_time=None,
+                priority=item.priority,
+                project_id=project.id,
+                source_entry_id=None,
+                label_ids=[],
+                recurrence="none",
+                subtasks=cleaned_subs,
+            )
+            created_tasks.append(task)
+        refreshed = self._repository.get_project(project.id) or project
+        return refreshed, created_tasks
 
     def update_project(self, project_id: str, payload: TaskProjectUpdate) -> TaskProject:
         updated = self._repository.update_project(
@@ -67,6 +97,8 @@ class TasksService:
             color=payload.color,
             is_favorite=payload.is_favorite,
             sort_order=payload.sort_order,
+            status=payload.status,
+            description=payload.description.strip() if payload.description is not None else None,
         )
         if not updated:
             raise NotFoundError(f"Project '{project_id}' not found.")

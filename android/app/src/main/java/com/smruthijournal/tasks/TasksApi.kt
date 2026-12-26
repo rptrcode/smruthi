@@ -20,6 +20,38 @@ internal class TasksApi(private val client: ApiClient) {
         return parseProject(client.postJson("/api/task-projects", payload))
     }
 
+    suspend fun createProjectOutline(
+        name: String,
+        status: ProjectStatus,
+        description: String,
+        tasks: List<OutlineTaskDraft>,
+        defaultPriority: Int = 4,
+    ): Pair<TaskProject, List<TaskItem>> {
+        val tasksArr = JSONArray()
+        tasks.forEach { draft ->
+            if (draft.title.isNotBlank()) {
+                tasksArr.put(
+                    JSONObject().apply {
+                        put("title", draft.title.trim())
+                        put("priority", defaultPriority)
+                        put("subtasks", JSONArray(draft.subtasks.map { it.trim() }.filter { it.isNotEmpty() }))
+                    },
+                )
+            }
+        }
+        val payload = JSONObject().apply {
+            put("name", name.trim())
+            put("status", status.apiValue)
+            put("description", description.trim())
+            put("tasks", tasksArr)
+        }
+        val resp = client.postJson("/api/task-projects/outline", payload)
+        val project = parseProject(resp.getJSONObject("project"))
+        val outTasksArr = resp.optJSONArray("tasks") ?: JSONArray()
+        val outTasks = List(outTasksArr.length()) { parseTask(outTasksArr.getJSONObject(it)) }
+        return project to outTasks
+    }
+
     suspend fun fetchTasks(includeCompleted: Boolean = true): List<TaskItem> {
         val arr = client.getJsonArray("/api/tasks?include_completed=$includeCompleted")
         return List(arr.length()) { parseTask(arr.getJSONObject(it)) }
@@ -91,6 +123,8 @@ internal class TasksApi(private val client: ApiClient) {
         color = obj.optString("color", "#38bdf8"),
         isFavorite = obj.optBoolean("is_favorite", false),
         sortOrder = obj.optInt("sort_order", 0),
+        status = ProjectStatus.fromApi(obj.optString("status", "active")),
+        description = obj.optString("description", ""),
         taskCount = obj.optInt("task_count", 0),
     )
 

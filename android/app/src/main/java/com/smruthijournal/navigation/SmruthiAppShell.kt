@@ -272,10 +272,20 @@ internal fun SmruthiAppShell(
                     defaultPriority = settingsState.defaultTaskPriority,
                     onSelectView = tasksViewModel::selectView,
                     onSelectProject = tasksViewModel::selectProject,
+                    onToggleGroupByProject = tasksViewModel::toggleGroupByProject,
                     onOpenTask = tasksViewModel::openTask,
                     onShowComposer = tasksViewModel::setComposerVisible,
                     onShowProjectDialog = tasksViewModel::setProjectDialogVisible,
                     onCreateProject = tasksViewModel::createProject,
+                    onCreateProjectOutline = { name, status, desc, drafts ->
+                        tasksViewModel.createProjectOutline(
+                            name = name,
+                            status = status,
+                            description = desc,
+                            tasks = drafts,
+                            defaultPriority = settingsState.defaultTaskPriority,
+                        )
+                    },
                     onCreateTask = { title, desc, due, remTime, prio, projId, rec, subs ->
                         tasksViewModel.createTask(
                             title = title,

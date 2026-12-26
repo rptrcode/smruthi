@@ -16,8 +16,9 @@ import java.util.Locale
 internal data class TasksUiState(
     val projects: List<TaskProject> = emptyList(),
     val tasks: List<TaskItem> = emptyList(),
-    val selectedView: TaskViewFilter = TaskViewFilter.TODAY,
+    val selectedView: TaskViewFilter = TaskViewFilter.ALL,
     val selectedProjectId: String? = null,
+    val groupByProject: Boolean = false,
     val activeTask: TaskItem? = null,
     val showComposer: Boolean = false,
     val showProjectDialog: Boolean = false,
@@ -29,6 +30,7 @@ internal data class TasksUiState(
             .filter { selectedProjectId == null || it.projectId == selectedProjectId }
             .filter { task ->
                 when (selectedView) {
+                    TaskViewFilter.ALL -> !task.isCompleted
                     TaskViewFilter.COMPLETED -> task.isCompleted
                     TaskViewFilter.TODAY -> !task.isCompleted && task.dueDate != null && task.dueDate <= todayIso
                     TaskViewFilter.UPCOMING -> !task.isCompleted && task.dueDate != null && task.dueDate > todayIso
@@ -51,8 +53,9 @@ internal class TasksViewModel(
 ) : ViewModel() {
 
     private data class LocalControls(
-        val selectedView: TaskViewFilter = TaskViewFilter.TODAY,
+        val selectedView: TaskViewFilter = TaskViewFilter.ALL,
         val selectedProjectId: String? = null,
+        val groupByProject: Boolean = false,
         val activeTaskId: String? = null,
         val showComposer: Boolean = false,
         val showProjectDialog: Boolean = false,
@@ -70,6 +73,7 @@ internal class TasksViewModel(
             tasks = tasks,
             selectedView = ctrl.selectedView,
             selectedProjectId = ctrl.selectedProjectId,
+            groupByProject = ctrl.groupByProject,
             activeTask = ctrl.activeTaskId?.let { id -> tasks.firstOrNull { it.id == id } },
             showComposer = ctrl.showComposer,
             showProjectDialog = ctrl.showProjectDialog,
@@ -92,6 +96,10 @@ internal class TasksViewModel(
         controls.update { it.copy(selectedProjectId = projectId) }
     }
 
+    fun toggleGroupByProject() {
+        controls.update { it.copy(groupByProject = !it.groupByProject) }
+    }
+
     fun openTask(taskId: String?) {
         controls.update { it.copy(activeTaskId = taskId) }
     }
@@ -109,6 +117,36 @@ internal class TasksViewModel(
         viewModelScope.launch {
             runCatching { repository.createProject(name, color) }
             controls.update { it.copy(showProjectDialog = false) }
+        }
+    }
+
+    fun createProjectOutline(
+        name: String,
+        status: ProjectStatus,
+        description: String,
+        tasks: List<OutlineTaskDraft>,
+        defaultPriority: Int = 4,
+    ) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            runCatching {
+                val proj = repository.createProjectOutline(
+                    name = name,
+                    status = status,
+                    description = description,
+                    tasks = tasks,
+                    defaultPriority = defaultPriority,
+                )
+                controls.update {
+                    it.copy(
+                        showProjectDialog = false,
+                        selectedProjectId = proj.id,
+                        selectedView = TaskViewFilter.ALL,
+                    )
+                }
+            }.onFailure {
+                controls.update { it.copy(showProjectDialog = false) }
+            }
         }
     }
 

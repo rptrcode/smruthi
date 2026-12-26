@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from app.modules.tasks.dependencies import get_tasks_service
 from app.modules.tasks.models import Subtask, Task, TaskLabel, TaskProject
 from app.modules.tasks.schemas import (
+    ProjectOutlineCreate,
+    ProjectOutlineOut,
     SubtaskCreate,
     SubtaskOut,
     SubtaskUpdate,
@@ -37,6 +39,8 @@ def _serialize_project(project: TaskProject) -> TaskProjectOut:
         color=project.color,
         is_favorite=project.is_favorite,
         sort_order=project.sort_order,
+        status=project.status,  # type: ignore[arg-type]
+        description=project.description,
         task_count=project.task_count,
         created_at=project.created_at,
     )
@@ -102,6 +106,22 @@ def create_project(
     service: TasksService = Depends(get_tasks_service),
 ) -> TaskProjectOut:
     return _serialize_project(service.create_project(payload))
+
+
+@router.post(
+    "/task-projects/outline",
+    response_model=ProjectOutlineOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_project_outline(
+    payload: ProjectOutlineCreate,
+    service: TasksService = Depends(get_tasks_service),
+) -> ProjectOutlineOut:
+    project, tasks = service.create_project_outline(payload)
+    return ProjectOutlineOut(
+        project=_serialize_project(project),
+        tasks=[_serialize_task(t) for t in tasks],
+    )
 
 
 @router.put("/task-projects/{project_id}", response_model=TaskProjectOut)
