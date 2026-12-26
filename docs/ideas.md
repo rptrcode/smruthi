@@ -37,6 +37,21 @@ Uncommitted feature ideas, `Not planned` candidates, and open implementation dec
 | Journal and media | Hard | Not planned | Quick capture inbox and media sharing | Accept Android shared text, photos, voice memos, or documents and hold drafts in one review inbox. |
 | Calendar and reminders | Hard | Not planned | Two-way calendar sync | Evaluate after using the prefilled Add to Calendar action. |
 | Tasks and routines | Medium | Not planned | Habit charts and home-screen widgets | Add streak charts and Android home-screen check-in widgets after core 7-day habit check-ins are stable. |
+| Journal and media | Easy | Not planned | Markdown formatting, checklists & `#tag` autocomplete | Support bold, bullet lists, inline checkboxes, and `#tag` autocomplete inside Journal entries across Desktop Web and Android. |
+| Journal and media | Medium | Not planned | Private / biometric-locked Journal book | Lock a specific journal book (e.g., `Private`) behind an extra biometric/PIN prompt separate from main app unlock. |
+| Journal and media | Medium | Not planned | Monthly & Yearly "Life Digest" export | Auto-generate a printable/offline Markdown or PDF summary of a month/year: top photos, cities visited, books finished, habit completion rates, and completed projects. |
+| Journal and media | Medium | Not planned | Audio-synced Journal entries | Attach a voice recording directly inside a Journal entry with an inline audio player and editable transcript. |
+| Tasks and routines | Easy | Not planned | Project Idea Board (Kanban by Stage) | View projects grouped by stage (**Idea → Active → Paused → Done**) with completion progress bars (`done/total` tasks + subtasks). |
+| Tasks and routines | Easy | Not planned | Pomodoro / Focus timer linked to a Task | Simple focus timer on Desktop/Android attached to a task or reading session, logging time spent. |
+| Tasks and routines | Easy | Not planned | Reusable checklist templates | Master checklist templates (e.g., *Weekend Roadtrip Packing*, *International Travel Prep*, *Monthly Reset*) that spawn a fresh task + subtasks in one tap. |
+| Tasks and routines | Easy | Not planned | "Next Action" highlight per Project | Mark one task per Project as the Next Action so Today/All views stay focused on what unblocks each project idea. |
+| Records & Vault | Easy | Not planned | People timeline ("Last Met / Spoke") | Track last catch-up date on People records with gentle "Haven't caught up in 60 days" nudges and linked Journal entries. |
+| Records & Vault | Medium | Not planned | Multi-entry Maintenance history per asset | Keep a chronological service log (multiple dated service entries + bill photos) under one vehicle or appliance record, linking spend references to Nidhi. |
+| Records & Vault | Medium | Not planned | QR / NFC storage box labels | Generate printable QR codes for storage boxes/folders (`location_or_storage`); scanning on Android lists every Item or Document stored inside. |
+| Records & Vault | Easy | Not planned | Place dish sub-notes / Recipes template | Attach "What I ordered / Loved / Avoid" sub-notes and dish photos to Place records, or add a lightweight Recipes template. |
+| Cross-app UX | Hard | Not planned | Local semantic search (embeddings) | Optional desktop-side local embeddings (e.g., `sentence-transformers` / `sqlite-vec`) so Universal Search finds concepts even when exact keywords differ. |
+| Platform & sync | Hard | Not planned | Full offline-first Android sync queue | Extend `PendingCaptureStore` from photos/voice to Journal entries, Tasks, Habits, and Book updates for seamless journaling on flights/treks. |
+| Cross-app UX | Medium | Not planned | Kannada + English transliterated search | Normalize and match phonetic/transliterated Kannada terms alongside Unicode Kannada in Universal Search (e.g., `kuvempu` ↔ `ಕುವೆಂಪು`). |
 
 ---
 
