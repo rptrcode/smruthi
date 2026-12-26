@@ -248,6 +248,9 @@ export function createJournalController({ onCreateTaskFromEntry, openModal, clos
     });
 
     document.getElementById("delete-entry-btn").addEventListener("click", async () => {
+      if (!window.confirm(`Delete journal entry "${entry.title || "Untitled"}"? This cannot be undone.`)) {
+        return;
+      }
       await journalApi.deleteEntry(entry.id);
       closeModal();
       showToast("Entry deleted");

@@ -29,6 +29,10 @@ internal class JournalApi(private val client: ApiClient) {
     suspend fun updateEntry(entry: JournalEntry): JournalEntry =
         parseEntry(client.putJson("/api/journal/entries/${entry.id}", toUpdatePayload(entry)))
 
+    suspend fun deleteEntry(entryId: String) {
+        client.delete("/api/journal/entries/$entryId")
+    }
+
     companion object {
         fun toBookJson(book: JournalBook): JSONObject = JSONObject().apply {
             put("id", book.id)

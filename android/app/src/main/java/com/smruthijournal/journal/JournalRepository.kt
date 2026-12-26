@@ -14,6 +14,7 @@ internal interface JournalRepository {
     suspend fun refresh()
     suspend fun addEntry(entry: JournalEntry)
     suspend fun updateEntry(entry: JournalEntry)
+    suspend fun deleteEntry(entryId: String)
 }
 
 internal class InMemoryJournalRepository : JournalRepository {
@@ -45,6 +46,10 @@ internal class InMemoryJournalRepository : JournalRepository {
 
     override suspend fun updateEntry(entry: JournalEntry) {
         _entries.update { list -> list.map { if (it.id == entry.id) entry else it } }
+    }
+
+    override suspend fun deleteEntry(entryId: String) {
+        _entries.update { list -> list.filterNot { it.id == entryId } }
     }
 
     companion object {

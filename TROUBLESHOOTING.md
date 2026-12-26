@@ -19,3 +19,12 @@ Record resolved non-trivial bugs, dependency conflicts, Android/device quirks, a
 - **Root Cause:** OCI Caddy enforces a strict route allowlist in `/etc/caddy/smruthi/Smruthi.Caddyfile` (`@smruthi` path matcher). Updating `deploy/oci/Smruthi.Caddyfile` locally does not take effect remotely until copied to `colorcode-vm` and Caddy is reloaded.
 - **Fix:** Deploy the updated [deploy/oci/Smruthi.Caddyfile](deploy/oci/Smruthi.Caddyfile) to `/etc/caddy/smruthi/Smruthi.Caddyfile` on `colorcode-vm`, run `sudo caddy validate --config /etc/caddy/Caddyfile`, and run `sudo systemctl reload caddy`.
 - **Prevention / Verification:** After adding any new `/api/<module>` route, confirm `tests/test_caddy_routes.py` passes, deploy `Smruthi.Caddyfile` to OCI, and verify `curl -s -o /dev/null -w "%{http_code}\n" https://smruthi.siritech.cc/api/<module>` returns `401` (not `404`).
+
+---
+
+## Android camera photo capture silently fails to attach in Journal / Records / Books / Tasks
+
+- **Symptoms:** Tapping **Camera** inside an entry's Photos section opens the system camera and takes a picture, but returning to Smruthi does not attach or upload the photo (no error shown).
+- **Root Cause:** `EntityPhotosSection` used `ActivityResultContracts.TakePicturePreview()`, which omits `MediaStore.EXTRA_OUTPUT` (`FileProvider` URI) and relies on the Camera app returning an inline `Bitmap` extra. On modern Android devices/OEMs, Camera apps frequently return `null` for `TakePicturePreview()` or lose non-saved state when the background activity is recreated.
+- **Fix:** Registered `androidx.core.content.FileProvider` in [AndroidManifest.xml](android/app/src/main/AndroidManifest.xml) with [file_paths.xml](android/app/src/main/res/xml/file_paths.xml) (`cacheDir/camera/`), switched `EntityPhotosSection` in [VoiceNotesSheet.kt](android/app/src/main/java/com/smruthijournal/media/VoiceNotesSheet.kt) to `ActivityResultContracts.TakePicture()` with `rememberSaveable` output path tracking, downscaled/compressed to JPEG (max 2048px, quality 85), and surfaced capture errors inline.
+- **Prevention / Verification:** Always use `FileProvider` + `ActivityResultContracts.TakePicture()` (never `TakePicturePreview()`) for Android camera captures; verify with `cd android && ./gradlew testDebugUnitTest assembleDebug assembleRemote`.

@@ -268,4 +268,9 @@ internal class JournalViewModel(
         )
         viewModelScope.launch { repository.updateEntry(updated) }
     }
+
+    fun deleteEntry(entryId: String) {
+        controls.update { if (it.activeEntryId == entryId) it.copy(activeEntryId = null) else it }
+        viewModelScope.launch { repository.deleteEntry(entryId) }
+    }
 }

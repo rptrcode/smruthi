@@ -141,4 +141,20 @@ internal class RemoteJournalRepository(
             runCatching { api.updateEntry(entry) }
         }
     }
+
+    override suspend fun deleteEntry(entryId: String) {
+        _entries.update { list -> list.filterNot { it.id == entryId } }
+        withContext(Dispatchers.IO) {
+            persistEntries(_entries.value)
+            outbox?.enqueue(
+                method = "DELETE",
+                path = "/api/journal/entries/$entryId",
+            )
+        }
+        if (outbox != null) {
+            onLocalMutation()
+        } else {
+            runCatching { api.deleteEntry(entryId) }
+        }
+    }
 }

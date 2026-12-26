@@ -3,8 +3,12 @@ package com.smruthijournal.media
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -79,16 +83,26 @@ internal fun EntityPhotosSection(
         }
     }
 
+    var pendingCameraPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var captureError by remember { mutableStateOf<String?>(null) }
+
     val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicturePreview(),
-    ) { bitmap: Bitmap? ->
-        if (bitmap != null) {
-            val out = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
-            val bytes = out.toByteArray()
-            if (bytes.isNotEmpty()) {
-                onUploadPhoto("camera_${System.currentTimeMillis()}.jpg", "image/jpeg", bytes)
-            }
+        contract = ActivityResultContracts.TakePicture(),
+    ) { saved: Boolean ->
+        val path = pendingCameraPath
+        pendingCameraPath = null
+        if (!saved || path.isNullOrBlank()) {
+            if (path != null) runCatching { File(path).delete() }
+            return@rememberLauncherForActivityResult
+        }
+        val file = File(path)
+        val bytes = runCatching { decodeAndCompressCameraPhoto(file) }.getOrNull()
+        runCatching { file.delete() }
+        if (bytes != null && bytes.isNotEmpty()) {
+            captureError = null
+            onUploadPhoto("camera_${System.currentTimeMillis()}.jpg", "image/jpeg", bytes)
+        } else {
+            captureError = "Could not read photo from camera. Please try again."
         }
     }
 
@@ -105,20 +119,47 @@ internal fun EntityPhotosSection(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    onClick = { cameraLauncher.launch(null) },
+                    onClick = {
+                        captureError = null
+                        val launched = runCatching {
+                            val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+                            val photoFile = File(dir, "capture_${System.currentTimeMillis()}.jpg")
+                            val uri = FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.fileprovider",
+                                photoFile,
+                            )
+                            pendingCameraPath = photoFile.absolutePath
+                            cameraLauncher.launch(uri)
+                        }.isSuccess
+                        if (!launched) {
+                            pendingCameraPath = null
+                            captureError = "Unable to open camera on this device."
+                        }
+                    },
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text("Camera", style = MaterialTheme.typography.labelSmall)
                 }
                 OutlinedButton(
-                    onClick = { galleryLauncher.launch("image/*") },
+                    onClick = {
+                        captureError = null
+                        galleryLauncher.launch("image/*")
+                    },
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text("Gallery", style = MaterialTheme.typography.labelSmall)
                 }
             }
+        }
+        captureError?.let { err ->
+            Text(
+                text = err,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
 
         if (attachments.isNotEmpty()) {
@@ -399,4 +440,24 @@ private fun VoiceNoteCard(
             }
         }
     }
+}
+
+private fun decodeAndCompressCameraPhoto(file: File, maxDimension: Int = 2048): ByteArray? {
+    if (!file.exists() || file.length() == 0L) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+        return file.readBytes().takeIf { it.isNotEmpty() }
+    }
+    var sampleSize = 1
+    while (bounds.outWidth / sampleSize > maxDimension || bounds.outHeight / sampleSize > maxDimension) {
+        sampleSize *= 2
+    }
+    val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+    val bitmap = BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+        ?: return file.readBytes().takeIf { it.isNotEmpty() }
+    val out = ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+    bitmap.recycle()
+    return out.toByteArray()
 }

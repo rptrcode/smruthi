@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -73,6 +75,7 @@ internal fun JournalScreen(
     onShowComposer: (Boolean) -> Unit,
     onCreateEntry: (title: String, body: String, tags: String, location: String, includePhoto: Boolean) -> Unit,
     onUpdateEntry: (entryId: String, journalId: String, title: String, body: String, tags: String, location: String) -> Unit = { _, _, _, _, _, _ -> },
+    onDeleteEntry: (entryId: String) -> Unit = {},
     onCreateTaskFromEntry: (JournalEntry) -> Unit = {},
     mediaState: MediaUiState = MediaUiState(),
     onOpenVoiceNotes: () -> Unit = {},
@@ -335,6 +338,9 @@ internal fun JournalScreen(
                 onSaveEdit = { journalId, title, body, tags, location ->
                     onUpdateEntry(entry.id, journalId, title, body, tags, location)
                 },
+                onDeleteEntry = {
+                    onDeleteEntry(entry.id)
+                },
                 onCreateTaskFromEntry = {
                     onOpenEntry(null)
                     onCreateTaskFromEntry(entry)
@@ -369,9 +375,11 @@ private fun EntryDetailContent(
     onUploadPhoto: (filename: String, contentType: String, bytes: ByteArray) -> Unit,
     onDeleteAttachment: (UploadedAttachment) -> Unit,
     onSaveEdit: (journalId: String, title: String, body: String, tags: String, location: String) -> Unit,
+    onDeleteEntry: () -> Unit,
     onCreateTaskFromEntry: () -> Unit,
 ) {
     var isEditing by remember(entry.id) { mutableStateOf(false) }
+    var showDeleteConfirm by remember(entry.id) { mutableStateOf(false) }
     var editBookId by remember(entry.id, entry.journalId) { mutableStateOf(entry.journalId) }
     var editTitle by remember(entry.id, entry.title) { mutableStateOf(entry.title) }
     var editBody by remember(entry.id, entry.body) { mutableStateOf(entry.body) }
@@ -570,13 +578,55 @@ private fun EntryDetailContent(
             onDeleteAttachment = onDeleteAttachment,
         )
         Spacer(Modifier.height(4.dp))
-        Button(
-            onClick = onCreateTaskFromEntry,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().height(46.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Create Task from Note", style = MaterialTheme.typography.labelLarge)
+            OutlinedButton(
+                onClick = { showDeleteConfirm = true },
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                modifier = Modifier.height(46.dp),
+            ) {
+                Text("Delete", style = MaterialTheme.typography.labelLarge)
+            }
+            Button(
+                onClick = onCreateTaskFromEntry,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.weight(1f).height(46.dp),
+            ) {
+                Text("Create Task from Note", style = MaterialTheme.typography.labelLarge)
+            }
         }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Delete journal entry?") },
+            text = { Text("Delete \"${entry.title.ifBlank { "Untitled" }}\"? This cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDeleteEntry()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }
 

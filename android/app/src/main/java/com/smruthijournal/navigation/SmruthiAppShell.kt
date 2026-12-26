@@ -160,6 +160,7 @@ internal fun SmruthiAppShell(
                     onShowComposer = journalViewModel::setComposerVisible,
                     onCreateEntry = journalViewModel::createEntry,
                     onUpdateEntry = journalViewModel::updateEntry,
+                    onDeleteEntry = journalViewModel::deleteEntry,
                     onCreateTaskFromEntry = { entry ->
                         tasksViewModel.createTaskFromJournalEntry(
                             entryId = entry.id,
