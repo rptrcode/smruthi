@@ -18,7 +18,7 @@ internal data class TasksUiState(
     val tasks: List<TaskItem> = emptyList(),
     val selectedView: TaskViewFilter = TaskViewFilter.ALL,
     val selectedProjectId: String? = null,
-    val groupByProject: Boolean = false,
+    val groupByProject: Boolean = true,
     val activeTask: TaskItem? = null,
     val showComposer: Boolean = false,
     val showProjectDialog: Boolean = false,
@@ -55,7 +55,7 @@ internal class TasksViewModel(
     private data class LocalControls(
         val selectedView: TaskViewFilter = TaskViewFilter.ALL,
         val selectedProjectId: String? = null,
-        val groupByProject: Boolean = false,
+        val groupByProject: Boolean = true,
         val activeTaskId: String? = null,
         val showComposer: Boolean = false,
         val showProjectDialog: Boolean = false,

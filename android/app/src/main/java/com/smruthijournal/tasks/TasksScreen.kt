@@ -100,6 +100,10 @@ internal fun TasksScreen(
     onUploadTaskPhoto: (taskId: String, filename: String, contentType: String, bytes: ByteArray) -> Unit = { _, _, _, _ -> },
     onDeleteAttachment: (UploadedAttachment) -> Unit = {},
 ) {
+    var collapsedProjectKeys by remember { mutableStateOf(setOf<String>()) }
+    var collapsedTaskIds by remember { mutableStateOf(setOf<String>()) }
+    var composerProjectOverride by remember { mutableStateOf<String?>(null) }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -151,18 +155,31 @@ internal fun TasksScreen(
                 }
             }
 
-            // Project filter chips + Group by Project toggle
+            // Project filter chips + Tree View toggle
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (state.selectedProjectId == null) {
+                FilterChip(
+                    selected = state.groupByProject,
+                    onClick = onToggleGroupByProject,
+                    label = { Text(if (state.groupByProject) "Tree" else "Flat") },
+                )
+                if (state.groupByProject) {
+                    val anyCollapsed = collapsedProjectKeys.isNotEmpty()
                     FilterChip(
-                        selected = state.groupByProject,
-                        onClick = onToggleGroupByProject,
-                        label = { Text("By Project") },
+                        selected = false,
+                        onClick = {
+                            collapsedProjectKeys = if (anyCollapsed) {
+                                collapsedTaskIds = emptySet()
+                                emptySet()
+                            } else {
+                                state.projects.map { it.id }.toSet() + "__inbox__"
+                            }
+                        },
+                        label = { Text(if (anyCollapsed) "Expand All" else "Collapse All") },
                     )
                 }
                 if (state.projects.isNotEmpty()) {
@@ -184,8 +201,24 @@ internal fun TasksScreen(
                 }
             }
 
-            // Task list
-            if (state.visibleTasks.isEmpty()) {
+            // Build tree groups (including empty projects when viewing All)
+            val treeGroups = remember(state.projects, state.visibleTasks, state.selectedProjectId, state.selectedView) {
+                val map = linkedMapOf<String, MutableList<TaskItem>>()
+                val targetProjects = state.selectedProjectId?.let { pid ->
+                    state.projects.filter { it.id == pid }
+                } ?: state.projects
+                if (state.selectedView == TaskViewFilter.ALL) {
+                    targetProjects.forEach { map[it.id] = mutableListOf() }
+                }
+                state.visibleTasks.forEach { task ->
+                    val key = task.projectId ?: "__inbox__"
+                    map.getOrPut(key) { mutableListOf() }.add(task)
+                }
+                map
+            }
+
+            // Task list / Tree
+            if (state.visibleTasks.isEmpty() && (!state.groupByProject || treeGroups.isEmpty())) {
                 SmruthiCard {
                     Text(
                         text = "Nothing in ${state.selectedView.label}",
@@ -199,45 +232,149 @@ internal fun TasksScreen(
                     )
                 }
             } else {
-                var expandedTaskIds by remember { mutableStateOf(setOf<String>()) }
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(bottom = 84.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (state.groupByProject && state.selectedProjectId == null) {
-                        val grouped = state.visibleTasks.groupBy { it.projectId }
-                        grouped.forEach { (projId, groupTasks) ->
-                            val proj = state.projectById(projId)
-                            item(key = "grp-${projId ?: "inbox"}") {
-                                val heading = proj?.let {
-                                    if (it.status == ProjectStatus.IDEA) "${it.name} · Idea" else it.name
-                                } ?: "Inbox (No Project)"
-                                Text(
-                                    text = "$heading (${groupTasks.size})",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                                )
+                    if (state.groupByProject) {
+                        treeGroups.forEach { (groupKey, groupTasks) ->
+                            val proj = if (groupKey == "__inbox__") null else state.projectById(groupKey)
+                            val isCollapsed = groupKey in collapsedProjectKeys
+                            val dotColor = parseHexColor(proj?.color, Color(0xFF94A3B8))
+                            val heading = proj?.name ?: "Inbox (No Project)"
+                            val stageLabel = when (proj?.status) {
+                                ProjectStatus.IDEA -> "Idea"
+                                ProjectStatus.PAUSED -> "Paused"
+                                ProjectStatus.COMPLETED -> "Done"
+                                else -> null
                             }
-                            items(groupTasks, key = { it.id }) { task ->
-                                TaskRowCard(
-                                    task = task,
-                                    project = proj,
-                                    todayIso = state.todayIso,
-                                    expanded = task.id in expandedTaskIds,
-                                    onToggleExpand = {
-                                        expandedTaskIds = if (task.id in expandedTaskIds) {
-                                            expandedTaskIds - task.id
+                            val subCount = groupTasks.sumOf { it.subtasks.size }
+
+                            item(key = "tree-proj-$groupKey") {
+                                SmruthiCard(
+                                    onClick = {
+                                        collapsedProjectKeys = if (isCollapsed) {
+                                            collapsedProjectKeys - groupKey
                                         } else {
-                                            expandedTaskIds + task.id
+                                            collapsedProjectKeys + groupKey
                                         }
                                     },
-                                    onToggleSubtask = { subId, checked -> onToggleSubtask(task.id, subId, checked) },
-                                    onToggle = { onToggleTask(task.id) },
-                                    onClick = { onOpenTask(task.id) },
-                                )
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = if (isCollapsed) "▸" else "▾",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(dotColor),
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = heading,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                stageLabel?.let { st ->
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                                    ) {
+                                                        Text(
+                                                            text = st,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                text = buildString {
+                                                    append("${groupTasks.size} task${if (groupTasks.size == 1) "" else "s"}")
+                                                    if (subCount > 0) append(" · $subCount subtask${if (subCount == 1) "" else "s"}")
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                composerProjectOverride = proj?.id
+                                                onShowComposer(true)
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        ) {
+                                            Text("+ Task", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (!isCollapsed) {
+                                if (groupTasks.isEmpty()) {
+                                    item(key = "tree-empty-$groupKey") {
+                                        Text(
+                                            text = "└ No tasks yet — tap + Task above",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(start = 24.dp, bottom = 4.dp),
+                                        )
+                                    }
+                                } else {
+                                    items(groupTasks, key = { "tree-task-${it.id}" }) { task ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 14.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .padding(top = 18.dp)
+                                                    .width(10.dp)
+                                                    .height(2.dp)
+                                                    .background(MaterialTheme.colorScheme.outlineVariant),
+                                            )
+                                            Box(modifier = Modifier.weight(1f)) {
+                                                TaskRowCard(
+                                                    task = task,
+                                                    project = null,
+                                                    todayIso = state.todayIso,
+                                                    expanded = task.id !in collapsedTaskIds,
+                                                    onToggleExpand = {
+                                                        collapsedTaskIds = if (task.id in collapsedTaskIds) {
+                                                            collapsedTaskIds - task.id
+                                                        } else {
+                                                            collapsedTaskIds + task.id
+                                                        }
+                                                    },
+                                                    onToggleSubtask = { subId, checked ->
+                                                        onToggleSubtask(task.id, subId, checked)
+                                                    },
+                                                    onToggle = { onToggleTask(task.id) },
+                                                    onClick = { onOpenTask(task.id) },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     } else {
@@ -246,12 +383,12 @@ internal fun TasksScreen(
                                 task = task,
                                 project = state.projectById(task.projectId),
                                 todayIso = state.todayIso,
-                                expanded = task.id in expandedTaskIds,
+                                expanded = task.id !in collapsedTaskIds,
                                 onToggleExpand = {
-                                    expandedTaskIds = if (task.id in expandedTaskIds) {
-                                        expandedTaskIds - task.id
+                                    collapsedTaskIds = if (task.id in collapsedTaskIds) {
+                                        collapsedTaskIds - task.id
                                     } else {
-                                        expandedTaskIds + task.id
+                                        collapsedTaskIds + task.id
                                     }
                                 },
                                 onToggleSubtask = { subId, checked -> onToggleSubtask(task.id, subId, checked) },
@@ -265,7 +402,10 @@ internal fun TasksScreen(
         }
 
         SmruthiFab(
-            onClick = { onShowComposer(true) },
+            onClick = {
+                composerProjectOverride = state.selectedProjectId
+                onShowComposer(true)
+            },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp, bottom = 20.dp),
@@ -331,7 +471,7 @@ internal fun TasksScreen(
         ) {
             NewTaskSheetContent(
                 projects = state.projects,
-                initialProjectId = state.selectedProjectId,
+                initialProjectId = composerProjectOverride ?: state.selectedProjectId,
                 initialPriority = defaultPriority,
                 onSave = onCreateTask,
             )
@@ -961,4 +1101,16 @@ private fun priorityColor(priority: Int): Color = when (priority) {
     2 -> Color(0xFFD97706)
     3 -> Color(0xFF2563EB)
     else -> Color(0xFF64748B)
+}
+
+private fun parseHexColor(raw: String?, fallback: Color): Color {
+    val cleaned = raw?.trim()?.removePrefix("#") ?: return fallback
+    return runCatching {
+        val value = cleaned.toLong(16)
+        when (cleaned.length) {
+            6 -> Color((0xFF000000L or value).toInt())
+            8 -> Color(value.toInt())
+            else -> fallback
+        }
+    }.getOrDefault(fallback)
 }

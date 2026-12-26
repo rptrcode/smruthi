@@ -18,9 +18,9 @@ export function createTasksController({
     tasks: [],
     selectedView: "all", // all | today | upcoming | someday | completed
     selectedProjectId: null,
-    layout: "list", // list | board
-    groupByProject: false,
-    expandedTaskIds: new Set(),
+    layout: "tree", // tree | list | board
+    collapsedProjectIds: new Set(),
+    collapsedTaskIds: new Set(),
   };
 
   function filteredTasks() {
@@ -104,6 +104,7 @@ export function createTasksController({
           <div class="muted">${visible.length} task${visible.length === 1 ? "" : "s"}${activeProj?.description ? ` · ${escapeHtml(activeProj.description)}` : ""}</div>
         </div>
         <div class="row" style="gap:6px; flex-wrap:wrap;">
+          <button class="chip ${state.layout === "tree" ? "active" : ""}" data-layout="tree">Tree</button>
           <button class="chip ${state.layout === "list" ? "active" : ""}" data-layout="list">List</button>
           <button class="chip ${state.layout === "board" ? "active" : ""}" data-layout="board">Board</button>
           <button id="new-idea-btn" class="btn">+ Project Idea</button>
@@ -127,7 +128,7 @@ export function createTasksController({
       }
 
       ${
-        state.layout === "list"
+        state.layout === "tree" || state.layout === "list"
           ? `
             <div class="row-between" style="margin-bottom:14px; flex-wrap:wrap; gap:8px;">
               <div class="row" style="gap:6px; flex-wrap:wrap;">
@@ -141,13 +142,13 @@ export function createTasksController({
                   .join("")}
               </div>
               ${
-                !state.selectedProjectId
-                  ? `<button id="group-by-proj-btn" class="chip ${state.groupByProject ? "active" : ""}">Group by Project</button>`
+                state.layout === "tree"
+                  ? `<button id="toggle-all-tree-btn" class="chip">${state.collapsedProjectIds.size > 0 ? "Expand All" : "Collapse All"}</button>`
                   : ""
               }
             </div>
             <div id="tasks-body" class="stack">
-              ${renderListContent(visible)}
+              ${state.layout === "tree" ? renderTreeContent(visible) : renderListContent(visible)}
             </div>
           `
           : renderBoardView()
@@ -168,9 +169,32 @@ export function createTasksController({
       });
     });
 
-    container.querySelector("#group-by-proj-btn")?.addEventListener("click", () => {
-      state.groupByProject = !state.groupByProject;
+    container.querySelector("#toggle-all-tree-btn")?.addEventListener("click", () => {
+      if (state.collapsedProjectIds.size > 0) {
+        state.collapsedProjectIds.clear();
+        state.collapsedTaskIds.clear();
+      } else {
+        state.projects.forEach((p) => state.collapsedProjectIds.add(p.id));
+        state.collapsedProjectIds.add("__inbox__");
+      }
       render(container, sidebarExtra);
+    });
+
+    container.querySelectorAll("[data-toggle-project-tree]").forEach((hdr) => {
+      hdr.addEventListener("click", () => {
+        const key = hdr.dataset.toggleProjectTree;
+        if (state.collapsedProjectIds.has(key)) state.collapsedProjectIds.delete(key);
+        else state.collapsedProjectIds.add(key);
+        render(container, sidebarExtra);
+      });
+    });
+
+    container.querySelectorAll("[data-add-task-project]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const projId = btn.dataset.addTaskProject || null;
+        openNewTaskModal(container, sidebarExtra, projId);
+      });
     });
 
     container.querySelectorAll("[data-proj-stage]").forEach((btn) => {
@@ -193,42 +217,81 @@ export function createTasksController({
     wireTaskCardEvents(container, sidebarExtra);
   }
 
-  function renderListContent(visible) {
-    if (visible.length === 0) {
-      return `<div class="empty-card">No tasks in ${escapeHtml(state.selectedView)}.</div>`;
-    }
-    if (!state.groupByProject || state.selectedProjectId) {
-      return visible.map((t) => renderTaskRow(t)).join("");
-    }
+  function renderTreeContent(visible) {
     const groups = new Map();
+    const projectsToShow = state.selectedProjectId
+      ? state.projects.filter((p) => p.id === state.selectedProjectId)
+      : state.projects;
+
+    // Seed project subtrees so empty projects/ideas still appear in "All" view
+    if (state.selectedView === "all") {
+      for (const p of projectsToShow) {
+        groups.set(p.id, []);
+      }
+    }
     for (const t of visible) {
       const key = t.project_id || "__inbox__";
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(t);
     }
+
+    if (groups.size === 0) {
+      return `<div class="empty-card">No tasks or projects in ${escapeHtml(state.selectedView)}.</div>`;
+    }
+
     const html = [];
     for (const [key, items] of groups.entries()) {
       const proj = key === "__inbox__" ? null : state.projects.find((p) => p.id === key);
       const heading = proj ? proj.name : "Inbox (No Project)";
+      const color = proj?.color || "#94a3b8";
       const stage = proj ? projectStatusLabel(proj.status) : "";
+      const isCollapsed = state.collapsedProjectIds.has(key);
+      const totalSubs = items.reduce((acc, t) => acc + (t.subtasks?.length || 0), 0);
+
       html.push(`
-        <div style="margin-top:8px; margin-bottom:4px;" class="row">
-          <strong>${escapeHtml(heading)}</strong>
-          ${stage ? `<span class="pill pill-muted" style="font-size:11px;">${stage}</span>` : ""}
-          <span class="muted" style="font-size:12px;">(${items.length})</span>
+        <div class="tree-project">
+          <div class="tree-project-header" data-toggle-project-tree="${escapeHtml(key)}">
+            <div class="row" style="gap:8px; align-items:center; flex-wrap:wrap;">
+              <span style="font-size:12px; width:14px; text-align:center;">${isCollapsed ? "▸" : "▾"}</span>
+              <span class="tree-dot" style="background:${escapeHtml(color)};"></span>
+              <strong>${escapeHtml(heading)}</strong>
+              ${stage ? `<span class="pill pill-muted" style="font-size:11px;">${stage}</span>` : ""}
+              <span class="muted" style="font-size:12px;">${items.length} task${items.length === 1 ? "" : "s"}${totalSubs ? ` · ${totalSubs} subtask${totalSubs === 1 ? "" : "s"}` : ""}</span>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" data-add-task-project="${escapeHtml(proj ? proj.id : "")}" title="Add task to ${escapeHtml(heading)}">+ Task</button>
+          </div>
+          ${
+            !isCollapsed
+              ? `
+            <div class="tree-children">
+              ${
+                items.length
+                  ? items.map((t) => renderTaskRow(t, false, true)).join("")
+                  : `<div class="muted" style="font-size:13px; padding:4px 0;">No tasks yet — click + Task to add one.</div>`
+              }
+            </div>
+          `
+              : ""
+          }
         </div>
-        ${items.map((t) => renderTaskRow(t)).join("")}
       `);
     }
     return html.join("");
   }
 
-  function renderTaskRow(t, draggable = false) {
+  function renderListContent(visible) {
+    if (visible.length === 0) {
+      return `<div class="empty-card">No tasks in ${escapeHtml(state.selectedView)}.</div>`;
+    }
+    return visible.map((t) => renderTaskRow(t, false, false)).join("");
+  }
+
+  function renderTaskRow(t, draggable = false, inTree = false) {
     const subs = t.subtasks || [];
     const doneSubs = subs.filter((s) => s.is_completed).length;
     const totalSubs = subs.length;
-    const proj = projectName(t.project_id);
-    const expanded = state.expandedTaskIds.has(t.id);
+    const proj = inTree ? "" : projectName(t.project_id);
+    const expanded = !state.collapsedTaskIds.has(t.id);
     return `
       <div class="task-row" data-task-id="${escapeHtml(t.id)}" ${draggable ? 'draggable="true"' : ""}>
         <button
@@ -251,7 +314,7 @@ export function createTasksController({
           ${
             expanded && totalSubs
               ? `
-            <div class="stack" style="margin-top:8px; padding-left:4px; gap:4px;">
+            <div class="tree-subtasks">
               ${subs
                 .map(
                   (s) => `
@@ -327,8 +390,8 @@ export function createTasksController({
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         const tid = btn.dataset.expandSubs;
-        if (state.expandedTaskIds.has(tid)) state.expandedTaskIds.delete(tid);
-        else state.expandedTaskIds.add(tid);
+        if (state.collapsedTaskIds.has(tid)) state.collapsedTaskIds.delete(tid);
+        else state.collapsedTaskIds.add(tid);
         render(container, sidebarExtra);
       });
     });
@@ -508,8 +571,9 @@ export function createTasksController({
     renderOutlineModal();
   }
 
-  function openNewTaskModal(container, sidebarExtra) {
+  function openNewTaskModal(container, sidebarExtra, preselectedProjectId = undefined) {
     const defPrio = getDefaultPriority ? getDefaultPriority() : 4;
+    const selectedProj = preselectedProjectId !== undefined ? preselectedProjectId : state.selectedProjectId;
     openModal(`
       <h2>New Task</h2>
       <form id="task-form" class="stack">
@@ -533,7 +597,7 @@ export function createTasksController({
           ${state.projects
             .map(
               (p) =>
-                `<option value="${escapeHtml(p.id)}" ${p.id === state.selectedProjectId ? "selected" : ""}>${escapeHtml(p.name)}</option>`,
+                `<option value="${escapeHtml(p.id)}" ${p.id === selectedProj ? "selected" : ""}>${escapeHtml(p.name)}</option>`,
             )
             .join("")}
         </select>
