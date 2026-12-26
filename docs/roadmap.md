@@ -97,6 +97,15 @@ Dedicated reading tracker across FastAPI (`app/modules/books/`), Desktop Web (`s
 
 Cross-entity search (`GET /api/search`) returning grouped instant matches across **Journal**, **Records**, **Books**, **Book Notes**, **Tasks**, and **Habits**, surfaced via `Ctrl+K` / sidebar button on Desktop Web and a 1-tap circular search button beside Android's floating bottom pill bar.
 
+### 5.8 Automatic Journal Location, City Tagging & Geotagged Photo Map *(Planned)*
+
+Upgrade Journal creation, camera/gallery photo uploads, and the Map view so locations and photos are captured and visualized automatically across Backend, Desktop Web, and Android:
+
+- **Backend:** Auto-derive and deduplicate a lowercase city tag (e.g., `#bengaluru`) from `location.place_name` in `JournalService.create_entry`; add `GET /api/journal/reverse-geocode?lat=&lng=` (Nominatim with graceful offline fallback, added to `Smruthi.Caddyfile`); add `latitude`, `longitude`, and `location_name` columns + upload fields to `media_attachments`.
+- **Android:** Add `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` and native `LocationManager` + `Geocoder` + `ExifInterface` helper (`LocationDetector.kt`); auto-detect location & city tag in New Journal Entry (using today's real date & coordinates); geotag camera captures and gallery photos (persisting coords in `PendingCapture`); upgrade `JournalMapTab` with dynamic bounds and circular photo thumbnail pins + cluster photo strip.
+- **Desktop Web:** Auto-detect browser geolocation → `/api/journal/reverse-geocode` in New Journal Entry, pre-fill location & city tag, display location badges, and pass coordinates on photo uploads.
+- **Exit check:** Create a Journal entry and take a camera photo on Android; confirm the city tag is attached automatically and the real photo thumbnail appears at its GPS pin in the Map tab (and matches on Desktop Web).
+
 ### 6 OCI samples and Colab processing
 
 - Add an explicit **Send Sample** action. Preview the files and fields to be transferred, redact personal details where possible, and upload only the selected assets to a private bucket.
