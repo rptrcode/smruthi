@@ -18,4 +18,4 @@ Pros include shared search behavior, lower preview bandwidth, existing location 
 
 City selection stores a city's center rather than a precise address. Later geotagged uploads or a manual photo backfill can override that Journal location. Saving a named city adds its normalized city tag, while existing tags remain under user control. Android can save selected coordinates through its existing offline queue, but searching requires connectivity.
 
-The recommendation is this direct, cached adapter for current use, with manual cross-client acceptance recorded in the roadmap. Real Android map tiles remain pending. Photo formats follow the installed Pillow codecs, and unsupported or corrupt images retain the existing preview-unavailable behavior.
+The recommendation is this direct, cached adapter for current use, with manual cross-client acceptance recorded in the roadmap. Web and Android maps now use OSM tiles and the shared preview contract for entry thumbnails and galleries. Android gesture acceptance remains pending. Photo formats follow the installed Pillow codecs, and unsupported or corrupt images retain the existing preview-unavailable behavior.

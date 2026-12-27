@@ -12,9 +12,16 @@
 ## Architecture & Project Conventions
 
 - **Backend:** Modular FastAPI monolith under `app/modules/<feature>/` (`models.py`, `schemas.py`, `repository.py`, `service.py`, `router.py`, `dependencies.py`) with shared infrastructure in `app/core/`.
-- **Clients:** Native Kotlin + Jetpack Compose Android app (`android/`) and planned desktop web client (`static/js/modules/<feature>/`) sharing the same FastAPI contracts.
+- **Clients:** Native Kotlin + Jetpack Compose Android app (`android/`) and desktop web client (`static/js/modules/<feature>/`) sharing the same FastAPI contracts.
 - **Single-owner personal app:** No multi-tenant or multi-user complexity unless explicitly requested.
 - **Two-tier configuration:** Server/deployment config lives in `config.yaml` (see `config.example.yaml`, loaded via `app/core/config.py` with env overrides). User-facing app preferences live in SQLite via `app/modules/settings/` (`/api/settings`) and are edited in the app's **Settings** UI.
+
+## Android and Desktop Web Parity
+
+- Treat Android and Desktop Web as part of the delivery scope for shared workflows. Before changing a shared feature or FastAPI contract, trace the affected workflow through both clients. Update both in the same delivery slice when it fits the requested scope.
+- Preserve platform-appropriate controls and navigation. For platform-specific capabilities such as Android reminders or camera capture, document what each client can do and how the saved records appear on the other client.
+- If a slice ships on one client first, record the per-client status and remaining work in [the feature catalog](docs/features.md). Add cross-client acceptance to [the roadmap](docs/roadmap.md) when it affects phase delivery. Mark shared parity complete after both clients meet the documented workflow.
+- Follow the user's verification instructions. When acceptance is manual, document the steps and leave confirmation to the user.
 
 ## Key Project Documents
 

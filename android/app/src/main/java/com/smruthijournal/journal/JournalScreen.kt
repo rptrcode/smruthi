@@ -267,6 +267,12 @@ internal fun JournalScreen(
                         clusters = state.mapClusters,
                         totalMappedEntries = state.filteredEntries.count { it.location != null },
                         selectedCluster = state.selectedCluster,
+                        previews = mediaState.previewsByAttachmentId,
+                        attachmentsByEntry = state.filteredEntries.associate { entry ->
+                            entry.id to mediaState.attachmentsFor("journal_entry", entry.id)
+                        },
+                        onLoadAttachments = onLoadCalendarAttachments,
+                        onLoadPreview = onLoadCalendarPreview,
                         onSelectCluster = onSelectCluster,
                         onEntryClick = { onOpenEntry(it.id) },
                     )

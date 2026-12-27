@@ -4,6 +4,15 @@ Record resolved non-trivial bugs, dependency conflicts, Android/device quirks, a
 
 ---
 
+## Android Journal map tiles appear misaligned or flash while panning
+
+- **Symptoms:** OpenStreetMap tiles can appear offset or redraw as the Android map viewport changes during pan or pinch gestures.
+- **Root cause:** Map projection and tile placement used physical canvas pixels, while Compose rendered each 256-pixel OSM tile at 256 density-independent pixels. At higher display densities, the rendered tile and projected tile covered different map areas. Tile requests also restarted on each rapid viewport update.
+- **Fix:** In [JournalMapTab.kt](android/app/src/main/java/com/smruthijournal/journal/JournalMapTab.kt), use the density-scaled tile size consistently for projection, fitting, drawing, and gesture transforms. Zoom continuously around the pinch centroid and draw cached tiles from nearby zoom levels as a scaled underlay until sharper tiles load. Debounce visible-tile requests and retain cached tiles across Fit all and Retry.
+- **Verification:** Android remote build and unit tests pass. An earlier installed build rendered OSM tiles and a photo marker on the connected phone. The final install returned to owner sign-in, so continuous pinch tracking and no-blank-map behavior still need a manual check after unlocking, as recorded in [Phase 5.8](docs/roadmap.md#58-automatic-journal-location-city-tagging--geotagged-photo-map).
+
+---
+
 ## Android Gradle D8 `OutOfMemoryError: Java heap space` during multi-variant builds
 
 - **Symptoms:** `./gradlew assembleDebug assembleRemote` fails in `:app:mergeExtDexDebug` / `:app:mergeExtDexRemote` with `ERROR: D8: java.lang.OutOfMemoryError: Java heap space` and a Gradle daemon warning that max heap is `512 MiB` / max metaspace is `384 MiB`.
