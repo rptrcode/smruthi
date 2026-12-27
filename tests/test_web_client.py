@@ -1,4 +1,4 @@
-"""Smoke tests for Smruthi's Phase 5 Desktop Web Client static assets."""
+"""Smoke tests for Smruthi's React + TypeScript + Vite PWA build artifacts."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import FRONTEND_DIST_DIR, app
 
 
 @pytest.fixture()
@@ -21,32 +21,38 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     "asset_path",
     [
         "/",
-        "/static/css/styles.css",
-        "/static/js/app.js",
-        "/static/js/core/apiClient.js",
-        "/static/js/modules/journal/journalApi.js",
-        "/static/js/modules/journal/journalController.js",
-        "/static/js/modules/journal/journalMapController.js",
-        "/static/js/modules/journal/journalMapView.js",
-        "/static/js/modules/journal/journalCityController.js",
-        "/static/js/modules/journal/journalCityView.js",
-        "/static/js/modules/records/recordsApi.js",
-        "/static/js/modules/records/recordsController.js",
-        "/static/js/modules/books/booksApi.js",
-        "/static/js/modules/books/booksController.js",
-        "/static/js/modules/search/searchApi.js",
-        "/static/js/modules/search/searchModal.js",
-        "/static/js/modules/tasks/tasksApi.js",
-        "/static/js/modules/tasks/tasksController.js",
-        "/static/js/modules/habits/habitsApi.js",
-        "/static/js/modules/habits/habitsController.js",
-        "/static/js/modules/voice/voiceApi.js",
-        "/static/js/modules/voice/voiceController.js",
-        "/static/js/modules/settings/settingsApi.js",
-        "/static/js/modules/settings/settingsController.js",
+        "/manifest.webmanifest",
+        "/sw.js",
+        "/icons/icon.svg",
+        "/icons/icon-192.png",
+        "/icons/icon-512.png",
+        "/icons/icon-maskable-512.png",
     ],
 )
-def test_desktop_web_assets_are_served(client: TestClient, asset_path: str) -> None:
+def test_pwa_shell_and_manifest_assets_are_served(client: TestClient, asset_path: str) -> None:
     resp = client.get(asset_path)
     assert resp.status_code == 200
-    assert resp.text.strip()
+    assert resp.content
+
+
+def test_pwa_manifest_has_standalone_display_and_icons(client: TestClient) -> None:
+    resp = client.get("/manifest.webmanifest")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["display"] == "standalone"
+    assert data["short_name"] == "Smruthi"
+    assert len(data["icons"]) >= 3
+
+
+def test_workbox_runtime_and_hashed_assets_are_served(client: TestClient) -> None:
+    workbox_files = list(FRONTEND_DIST_DIR.glob("workbox-*.js"))
+    assert workbox_files, "Expected generated workbox-*.js in frontend/dist/"
+    resp = client.get(f"/{workbox_files[0].name}")
+    assert resp.status_code == 200
+    assert "workbox" in resp.text.lower() or len(resp.content) > 1000
+
+    js_assets = list((FRONTEND_DIST_DIR / "assets").glob("*.js"))
+    assert js_assets, "Expected hashed JS assets in frontend/dist/assets/"
+    asset_resp = client.get(f"/assets/{js_assets[0].name}")
+    assert asset_resp.status_code == 200
+    assert asset_resp.content

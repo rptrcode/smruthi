@@ -1,0 +1,557 @@
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import {
+  BookOpen,
+  Edit3,
+  ImagePlus,
+  Plus,
+  Quote,
+  Search,
+  Star,
+  Trash2,
+  UserCheck,
+  X,
+} from "lucide-react";
+import { AuthPhoto } from "../../components/AuthPhoto";
+import { apiDelete, apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
+import type {
+  Attachment,
+  BookFormat,
+  BookItem,
+  BookNoteType,
+  BooksSummary,
+  BookStatus,
+} from "../../types/api";
+
+interface BooksViewProps {
+  openBookId?: string | null;
+  onClearOpenBookId?: () => void;
+  showToast: (msg: string) => void;
+}
+
+const SHELVES: { id: string; label: string }[] = [
+  { id: "all", label: "All Books" },
+  { id: "reading", label: "Reading" },
+  { id: "to_read", label: "To Read" },
+  { id: "finished", label: "Finished" },
+  { id: "wishlist", label: "Wishlist" },
+  { id: "paused", label: "Paused" },
+  { id: "dnf", label: "DNF" },
+  { id: "lent", label: "Lent Out" },
+];
+
+export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksViewProps) {
+  const [summary, setSummary] = useState<BooksSummary | null>(null);
+  const [books, setBooks] = useState<BookItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [shelf, setShelf] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [detailBook, setDetailBook] = useState<BookItem | null>(null);
+  const [detailPhotos, setDetailPhotos] = useState<Attachment[]>([]);
+  const [editingBook, setEditingBook] = useState<BookItem | null | undefined>(undefined);
+
+  // Note draft
+  const [noteType, setNoteType] = useState<BookNoteType>("quote");
+  const [notePage, setNotePage] = useState("");
+  const [noteChapter, setNoteChapter] = useState("");
+  const [noteContent, setNoteContent] = useState("");
+
+  // Book editor fields
+  const [fTitle, setFTitle] = useState("");
+  const [fAuthor, setFAuthor] = useState("");
+  const [fFormat, setFFormat] = useState<BookFormat>("physical");
+  const [fStatus, setFStatus] = useState<BookStatus>("reading");
+  const [fLanguage, setFLanguage] = useState("English");
+  const [fTotalPages, setFTotalPages] = useState("");
+  const [fCurrentPage, setFCurrentPage] = useState("0");
+  const [fRating, setFRating] = useState("");
+  const [fLentTo, setFLentTo] = useState("");
+  const [fShelfLoc, setFShelfLoc] = useState("");
+  const [fReview, setFReview] = useState("");
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (shelf === "lent") params.set("lent_only", "true");
+      else if (shelf !== "all") params.set("status", shelf);
+      if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      const qs = params.toString();
+
+      const [sum, list] = await Promise.all([
+        apiGet<BooksSummary>("/api/books/summary"),
+        apiGet<BookItem[]>(`/api/books${qs ? `?${qs}` : ""}`),
+      ]);
+      setSummary(sum);
+      setBooks(list);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to load books");
+    } finally {
+      setLoading(false);
+    }
+  }, [shelf, searchQuery, showToast]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const openBookDetail = useCallback(async (bookId: string) => {
+    try {
+      const [full, photos] = await Promise.all([
+        apiGet<BookItem>(`/api/books/${encodeURIComponent(bookId)}`),
+        apiGet<Attachment[]>(`/api/media?entity_type=book&entity_id=${encodeURIComponent(bookId)}`).catch(() => []),
+      ]);
+      setDetailBook(full);
+      setDetailPhotos(photos);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to load book");
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!openBookId) return;
+    void openBookDetail(openBookId).then(() => onClearOpenBookId?.());
+  }, [openBookId, openBookDetail, onClearOpenBookId]);
+
+  function openEditor(book: BookItem | null) {
+    setEditingBook(book);
+    setFTitle(book?.title || "");
+    setFAuthor(book?.author || "");
+    setFFormat(book?.format || "physical");
+    setFStatus(book?.status || "to_read");
+    setFLanguage(book?.language || "English");
+    setFTotalPages(book?.total_pages ? String(book.total_pages) : "");
+    setFCurrentPage(String(book?.current_page ?? 0));
+    setFRating(book?.rating ? String(book.rating) : "");
+    setFLentTo(book?.lent_to || "");
+    setFShelfLoc(book?.shelf_location || "");
+    setFReview(book?.review || "");
+  }
+
+  async function handleSaveBook(ev: FormEvent) {
+    ev.preventDefault();
+    if (!fTitle.trim()) return;
+    const payload = {
+      title: fTitle.trim(),
+      author: fAuthor.trim(),
+      format: fFormat,
+      status: fStatus,
+      language: fLanguage.trim() || "English",
+      total_pages: fTotalPages ? Number(fTotalPages) : null,
+      current_page: Number(fCurrentPage || 0),
+      rating: fRating ? Number(fRating) : null,
+      lent_to: fLentTo.trim(),
+      shelf_location: fShelfLoc.trim(),
+      review: fReview.trim(),
+    };
+    try {
+      if (editingBook) {
+        await apiPut(`/api/books/${encodeURIComponent(editingBook.id)}`, payload);
+        showToast("Book updated");
+      } else {
+        await apiPost("/api/books", payload);
+        showToast("Book added");
+      }
+      setEditingBook(undefined);
+      await loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Save failed");
+    }
+  }
+
+  async function handleQuickBump(book: BookItem, delta: number) {
+    const next = Math.max(0, book.total_pages ? Math.min(book.total_pages, book.current_page + delta) : book.current_page + delta);
+    try {
+      const updated = await apiPut<BookItem>(`/api/books/${encodeURIComponent(book.id)}`, {
+        current_page: next,
+        status: book.total_pages && next >= book.total_pages ? "finished" : book.status,
+      });
+      setBooks((prev) => prev.map((b) => (b.id === book.id ? updated : b)));
+      if (detailBook?.id === book.id) setDetailBook(updated);
+      showToast(`Progress updated to p.${next}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Progress update failed");
+    }
+  }
+
+  async function handleAddNote(ev: FormEvent) {
+    ev.preventDefault();
+    if (!detailBook || !noteContent.trim()) return;
+    try {
+      await apiPost(`/api/books/${encodeURIComponent(detailBook.id)}/notes`, {
+        note_type: noteType,
+        page_number: notePage ? Number(notePage) : null,
+        chapter: noteChapter.trim(),
+        content: noteContent.trim(),
+      });
+      setNoteContent("");
+      setNotePage("");
+      setNoteChapter("");
+      showToast("Highlight saved");
+      await openBookDetail(detailBook.id);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to save note");
+    }
+  }
+
+  async function handleDeleteNote(bookId: string, noteId: string) {
+    try {
+      await apiDelete(`/api/books/${encodeURIComponent(bookId)}/notes/${encodeURIComponent(noteId)}`);
+      await openBookDetail(bookId);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Delete failed");
+    }
+  }
+
+  async function handleDeleteBook(book: BookItem) {
+    if (!window.confirm(`Delete “${book.title}” from your library?`)) return;
+    try {
+      await apiDelete(`/api/books/${encodeURIComponent(book.id)}`);
+      setDetailBook(null);
+      showToast("Book deleted");
+      await loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Delete failed");
+    }
+  }
+
+  async function handleUploadPhoto(bookId: string, files: FileList | null) {
+    if (!files || files.length === 0) return;
+    try {
+      for (const file of Array.from(files)) {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("entity_type", "book");
+        fd.append("entity_id", bookId);
+        await apiUpload("/api/media/upload", fd);
+      }
+      await openBookDetail(bookId);
+      showToast("Photo added");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Upload failed");
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="surface-card rounded-3xl p-5 sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-semibold text-indigo-600 dark:text-indigo-300">
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>Personal Library</span>
+            </div>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight">Books & Reading</h1>
+          </div>
+          <button
+            type="button"
+            onClick={() => openEditor(null)}
+            className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 hover:brightness-110"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Book</span>
+          </button>
+        </div>
+
+        {/* Reading Stats */}
+        {summary && (
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {[
+              { label: "Reading Now", val: summary.reading_now },
+              { label: "Finished This Year", val: summary.finished_this_year },
+              { label: "Pages Read", val: summary.pages_read.toLocaleString() },
+              { label: "Lent Out", val: summary.lent_out },
+            ].map((s) => (
+              <div key={s.label} className="rounded-2xl bg-[var(--bg-subtle)] px-4 py-3">
+                <div className="text-xs text-[var(--text-muted)]">{s.label}</div>
+                <div className="mt-0.5 text-xl font-bold">{s.val}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Shelf Pills */}
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {SHELVES.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setShelf(s.id)}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                shelf === s.id ? "bg-indigo-600 text-white" : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative mt-4">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by title, author, or tag…"
+            className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 pl-10 pr-4 text-sm outline-none focus:border-indigo-500"
+          />
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="surface-card h-44 animate-pulse rounded-3xl" />
+          ))}
+        </div>
+      ) : books.length === 0 ? (
+        <div className="surface-card flex flex-col items-center justify-center rounded-3xl px-6 py-16 text-center">
+          <BookOpen className="h-10 w-10 text-indigo-400" />
+          <h2 className="mt-3 text-lg font-semibold">No books on this shelf</h2>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">Add your current read or wishlist title to get started.</p>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {books.map((book) => (
+            <article
+              key={book.id}
+              onClick={() => void openBookDetail(book.id)}
+              className="surface-card group flex cursor-pointer flex-col justify-between rounded-3xl p-5 transition hover:-translate-y-0.5 hover:border-indigo-400/60"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 font-semibold capitalize text-indigo-600 dark:text-indigo-300">
+                    {book.status.replace("_", " ")}
+                  </span>
+                  {book.rating && (
+                    <span className="inline-flex items-center gap-0.5 font-semibold text-amber-500">
+                      <Star className="h-3.5 w-3.5 fill-current" />
+                      {book.rating}
+                    </span>
+                  )}
+                </div>
+                <h3 className="mt-2.5 text-base font-bold leading-snug group-hover:text-indigo-500">{book.title}</h3>
+                {book.author && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{book.author}</p>}
+                {book.lent_to && (
+                  <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                    <UserCheck className="h-3 w-3" />
+                    Lent to {book.lent_to}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-4">
+                <div className="mb-1 flex items-center justify-between text-xs text-[var(--text-muted)]">
+                  <span>
+                    {book.current_page}
+                    {book.total_pages ? ` / ${book.total_pages}p` : "p"}
+                  </span>
+                  <span className="font-semibold text-[var(--text-primary)]">{book.progress_percent}%</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"
+                    style={{ width: `${Math.min(100, book.progress_percent)}%` }}
+                  />
+                </div>
+                {book.status === "reading" && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleQuickBump(book, 10);
+                    }}
+                    className="mt-3 w-full rounded-xl bg-[var(--bg-subtle)] py-1.5 text-xs font-semibold hover:bg-[var(--accent-soft)] hover:text-indigo-600 dark:hover:text-indigo-300"
+                  >
+                    +10 pages
+                  </button>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* Book Detail Modal */}
+      {detailBook && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setDetailBook(null)}
+        >
+          <div
+            className="surface-card flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-[var(--border-subtle)] px-6 py-4">
+              <div>
+                <h2 className="text-xl font-bold">{detailBook.title}</h2>
+                <p className="text-sm text-[var(--text-muted)]">
+                  {detailBook.author || "Unknown author"} · {detailBook.format} · {detailBook.language}
+                </p>
+              </div>
+              <button type="button" onClick={() => setDetailBook(null)} className="rounded-xl p-1.5 hover:bg-[var(--bg-subtle)]">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-5 overflow-y-auto px-6 py-5">
+              <div className="flex items-center justify-between gap-4 rounded-2xl bg-[var(--bg-subtle)] p-4">
+                <div>
+                  <div className="text-xs text-[var(--text-muted)]">Reading Progress</div>
+                  <div className="text-lg font-bold">
+                    {detailBook.current_page}
+                    {detailBook.total_pages ? ` / ${detailBook.total_pages} pages` : " pages"} ({detailBook.progress_percent}%)
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleQuickBump(detailBook, 10)}
+                  className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white"
+                >
+                  +10 pages
+                </button>
+              </div>
+
+              {detailBook.review && <p className="whitespace-pre-wrap text-sm text-[var(--text-secondary)]">{detailBook.review}</p>}
+
+              {/* Quotes & Notes */}
+              <div>
+                <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  <Quote className="h-3.5 w-3.5 text-violet-500" />
+                  Quotes & Notes ({detailBook.notes.length})
+                </h3>
+                <form onSubmit={handleAddNote} className="mb-3 space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 p-3.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    <select value={noteType} onChange={(e) => setNoteType(e.target.value as BookNoteType)} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs">
+                      <option value="quote">Quote</option>
+                      <option value="note">Note</option>
+                      <option value="summary">Summary</option>
+                    </select>
+                    <input type="number" value={notePage} onChange={(e) => setNotePage(e.target.value)} placeholder="Page #" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs" />
+                    <input type="text" value={noteChapter} onChange={(e) => setNoteChapter(e.target.value)} placeholder="Chapter" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs" />
+                  </div>
+                  <textarea rows={2} value={noteContent} onChange={(e) => setNoteContent(e.target.value)} placeholder="Save a quote, highlight, or takeaway…" required className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-xs outline-none" />
+                  <div className="flex justify-end">
+                    <button type="submit" className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white">Save Note</button>
+                  </div>
+                </form>
+
+                <div className="space-y-2">
+                  {detailBook.notes.map((n) => (
+                    <div key={n.id} className="rounded-2xl border border-[var(--border-subtle)] p-3.5 text-sm">
+                      <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                        <span className="font-semibold uppercase">
+                          {n.note_type}
+                          {n.page_number ? ` · p.${n.page_number}` : ""}
+                          {n.chapter ? ` · ${n.chapter}` : ""}
+                        </span>
+                        <button type="button" onClick={() => void handleDeleteNote(detailBook.id, n.id)} className="text-red-500 hover:underline">
+                          Delete
+                        </button>
+                      </div>
+                      <p className="mt-1.5 whitespace-pre-wrap text-[var(--text-secondary)]">{n.content}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Cover / Page Photos */}
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Cover & Page Photos ({detailPhotos.length})</h3>
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold">
+                    <ImagePlus className="h-3.5 w-3.5 text-indigo-500" />
+                    <span>Upload</span>
+                    <input type="file" accept="image/*" multiple onChange={(e) => handleUploadPhoto(detailBook.id, e.target.files)} className="hidden" />
+                  </label>
+                </div>
+                {detailPhotos.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {detailPhotos.map((p) => (
+                      <AuthPhoto
+                        key={p.id}
+                        src={`/api/media/${encodeURIComponent(p.id)}/thumbnail?size=256`}
+                        alt={p.original_filename}
+                        className="aspect-square w-full rounded-2xl object-cover"
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-6 py-3.5">
+              <button type="button" onClick={() => handleDeleteBook(detailBook)} className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold text-red-500 hover:bg-red-500/10">
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const b = detailBook;
+                  setDetailBook(null);
+                  openEditor(b);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                Edit Book
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Book Editor Modal */}
+      {editingBook !== undefined && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setEditingBook(undefined)}
+        >
+          <div
+            className="surface-card flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-6 py-4">
+              <h2 className="text-lg font-bold">{editingBook ? "Edit Book" : "Add Book"}</h2>
+              <button type="button" onClick={() => setEditingBook(undefined)} className="rounded-xl p-1.5 hover:bg-[var(--bg-subtle)]">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveBook} className="space-y-3 overflow-y-auto px-6 py-5">
+              <input type="text" value={fTitle} onChange={(e) => setFTitle(e.target.value)} placeholder="Book title" required className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2.5 text-sm font-semibold" />
+              <input type="text" value={fAuthor} onChange={(e) => setFAuthor(e.target.value)} placeholder="Author" className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-2 text-sm" />
+              <div className="grid grid-cols-2 gap-3">
+                <select value={fStatus} onChange={(e) => setFStatus(e.target.value as BookStatus)} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm">
+                  <option value="reading">Reading</option>
+                  <option value="to_read">To Read</option>
+                  <option value="finished">Finished</option>
+                  <option value="wishlist">Wishlist</option>
+                  <option value="paused">Paused</option>
+                  <option value="dnf">DNF</option>
+                </select>
+                <select value={fFormat} onChange={(e) => setFFormat(e.target.value as BookFormat)} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm">
+                  <option value="physical">Physical</option>
+                  <option value="ebook">E-Book</option>
+                  <option value="audiobook">Audiobook</option>
+                </select>
+                <input type="number" value={fCurrentPage} onChange={(e) => setFCurrentPage(e.target.value)} placeholder="Current page" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
+                <input type="number" value={fTotalPages} onChange={(e) => setFTotalPages(e.target.value)} placeholder="Total pages" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
+                <input type="text" value={fLanguage} onChange={(e) => setFLanguage(e.target.value)} placeholder="Language" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
+                <input type="number" min={1} max={5} value={fRating} onChange={(e) => setFRating(e.target.value)} placeholder="Rating (1-5)" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <input type="text" value={fLentTo} onChange={(e) => setFLentTo(e.target.value)} placeholder="Lent to (optional)" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
+                <input type="text" value={fShelfLoc} onChange={(e) => setFShelfLoc(e.target.value)} placeholder="Shelf location" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
+              </div>
+              <textarea rows={3} value={fReview} onChange={(e) => setFReview(e.target.value)} placeholder="Review / impressions" className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2 text-sm" />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditingBook(undefined)} className="rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm">Cancel</button>
+                <button type="submit" className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white">Save Book</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,236 @@
+import { useCallback, useEffect, useState } from "react";
+import { AppShell } from "./components/AppShell";
+import { AuthGate } from "./components/AuthGate";
+import { PwaUpdateBanner } from "./components/PwaUpdateBanner";
+import { UniversalSearchModal } from "./components/UniversalSearchModal";
+import { BooksView } from "./features/books/BooksView";
+import { HabitsView } from "./features/habits/HabitsView";
+import { JournalView } from "./features/journal/JournalView";
+import { RecordsView } from "./features/records/RecordsView";
+import { SettingsView } from "./features/settings/SettingsView";
+import { TasksView, type TaskPrefill } from "./features/tasks/TasksView";
+import { VoiceView } from "./features/voice/VoiceView";
+import { apiGet, apiPost, setOnUnauthorized, setToken } from "./lib/apiClient";
+import type { AppSettings, AuthStatus, NavTab, SearchHit, ThemeType } from "./types/api";
+
+const DEFAULT_SETTINGS: AppSettings = {
+  default_tab: "journal",
+  theme: "system",
+  default_region: "Karnataka",
+  default_journal_book: "daily",
+  default_task_view: "all",
+  default_task_priority: 4,
+  show_completed_tasks: false,
+  task_reminders_enabled: true,
+  default_task_reminder_time: "09:00",
+  habit_reminder_enabled: true,
+  habit_reminder_time: "20:00",
+};
+
+function applyTheme(theme: ThemeType) {
+  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const effective = theme === "system" ? (prefersDark ? "dark" : "light") : theme;
+  document.documentElement.setAttribute("data-theme", effective);
+}
+
+export function App() {
+  const [activeTab, setActiveTab] = useState<NavTab>("journal");
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
+  const [healthOnline, setHealthOnline] = useState(true);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const [openJournalEntryId, setOpenJournalEntryId] = useState<string | null>(null);
+  const [newJournalTrigger, setNewJournalTrigger] = useState(0);
+  const [openRecordId, setOpenRecordId] = useState<string | null>(null);
+  const [openBookId, setOpenBookId] = useState<string | null>(null);
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const [prefillTask, setPrefillTask] = useState<TaskPrefill | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((curr) => (curr === msg ? null : curr));
+    }, 2800);
+  }, []);
+
+  const bootstrap = useCallback(async () => {
+    try {
+      await apiGet("/api/health");
+      setHealthOnline(true);
+    } catch {
+      setHealthOnline(false);
+    }
+
+    try {
+      const status = await apiGet<AuthStatus>("/api/auth/status");
+      setAuthStatus(status);
+      if (status.auth_enforced && !status.authenticated) {
+        return;
+      }
+      const loaded = await apiGet<AppSettings>("/api/settings");
+      setSettings(loaded);
+      applyTheme(loaded.theme);
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const queryTab = urlParams.get("tab") as NavTab | null;
+      const action = urlParams.get("action");
+      if (queryTab && ["journal", "records", "books", "tasks", "habits", "voice", "settings"].includes(queryTab)) {
+        setActiveTab(queryTab);
+        if (queryTab === "journal" && action === "new") {
+          setNewJournalTrigger((n) => n + 1);
+        }
+      } else {
+        setActiveTab(loaded.default_tab || "journal");
+      }
+    } catch {
+      // ignore if offline or locked
+    }
+  }, []);
+
+  useEffect(() => {
+    setOnUnauthorized(() => {
+      setAuthStatus((prev) =>
+        prev ? { ...prev, authenticated: false } : { auth_enforced: true, owner_provisioned: true, authenticated: false },
+      );
+    });
+    void bootstrap();
+    return () => setOnUnauthorized(null);
+  }, [bootstrap]);
+
+  useEffect(() => {
+    function onKeyDown(ev: KeyboardEvent) {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+        ev.preventDefault();
+        setSearchOpen(true);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  async function handleSignOut() {
+    try {
+      await apiPost("/api/auth/sign-out", {});
+    } catch {
+      // ignore
+    }
+    setToken("");
+    setAuthStatus((prev) => (prev ? { ...prev, authenticated: false } : prev));
+    showToast("Signed out");
+  }
+
+  function handleSelectSearchHit(hit: SearchHit) {
+    if (hit.entity_type === "journal") {
+      setActiveTab("journal");
+      setOpenJournalEntryId(hit.id);
+    } else if (hit.entity_type === "habit") {
+      setActiveTab("habits");
+    } else if (hit.entity_type === "record") {
+      setActiveTab("records");
+      setOpenRecordId(hit.id);
+    } else if (hit.entity_type === "book") {
+      setActiveTab("books");
+      setOpenBookId(hit.id);
+    } else if (hit.entity_type === "book_note") {
+      setActiveTab("books");
+      setOpenBookId(hit.parent_id || hit.id);
+    } else if (hit.entity_type === "task") {
+      setActiveTab("tasks");
+      setOpenTaskId(hit.id);
+    }
+  }
+
+  const needsAuth = Boolean(authStatus?.auth_enforced && !authStatus.authenticated);
+
+  return (
+    <>
+      <AppShell
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onOpenSearch={() => setSearchOpen(true)}
+        healthOnline={healthOnline}
+        authEnforced={Boolean(authStatus?.auth_enforced)}
+        onSignOut={handleSignOut}
+        toast={toast}
+      >
+        {activeTab === "journal" && (
+          <JournalView
+            defaultBookId={settings.default_journal_book}
+            openEntryId={openJournalEntryId}
+            openNewTrigger={newJournalTrigger}
+            onClearOpenEntryId={() => setOpenJournalEntryId(null)}
+            onCreateTaskFromEntry={(entry) => {
+              setPrefillTask({
+                title: entry.title || "Follow up on journal note",
+                description: entry.body.slice(0, 300),
+                source_entry_id: entry.id,
+              });
+              setActiveTab("tasks");
+            }}
+            showToast={showToast}
+          />
+        )}
+        {activeTab === "records" && (
+          <RecordsView
+            openRecordId={openRecordId}
+            onClearOpenRecordId={() => setOpenRecordId(null)}
+            onCreateReminderTask={(record) => {
+              setPrefillTask({
+                title: `Follow up: ${record.title}`,
+                description: record.notes || record.subtitle,
+                due_date: record.expiry_or_next_date || null,
+              });
+              setActiveTab("tasks");
+            }}
+            showToast={showToast}
+          />
+        )}
+        {activeTab === "books" && (
+          <BooksView
+            openBookId={openBookId}
+            onClearOpenBookId={() => setOpenBookId(null)}
+            showToast={showToast}
+          />
+        )}
+        {activeTab === "tasks" && (
+          <TasksView
+            defaultPriority={settings.default_task_priority}
+            prefillTask={prefillTask}
+            onClearPrefill={() => setPrefillTask(null)}
+            openTaskId={openTaskId}
+            onClearOpenTaskId={() => setOpenTaskId(null)}
+            onOpenSourceNote={(entryId) => {
+              setOpenJournalEntryId(entryId);
+              setActiveTab("journal");
+            }}
+            showToast={showToast}
+          />
+        )}
+        {activeTab === "habits" && <HabitsView showToast={showToast} />}
+        {activeTab === "voice" && <VoiceView showToast={showToast} />}
+        {activeTab === "settings" && (
+          <SettingsView
+            settings={settings}
+            onSettingsUpdated={(updated) => {
+              setSettings(updated);
+              applyTheme(updated.theme);
+            }}
+            showToast={showToast}
+          />
+        )}
+      </AppShell>
+
+      {needsAuth && <AuthGate onSignedIn={() => void bootstrap()} />}
+
+      <UniversalSearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onSelectHit={handleSelectSearchHit}
+      />
+
+      <PwaUpdateBanner />
+    </>
+  );
+}

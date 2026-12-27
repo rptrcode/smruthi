@@ -1,12 +1,13 @@
 # ಸ್ಮೃತಿ (Smruthi) — Personal Journal, Habits & Daily Tasks
 
-A single-user personal journal, daily habit tracker, task organizer, and voice/photo memory app. Built to pair alongside **ನಿಧಿ (Nidhi)** using the same self-hosted architecture: a Kotlin and Jetpack Compose Android client, a responsive desktop web client, and a desktop-hosted FastAPI and SQLite backend.
+A single-user personal journal, daily habit tracker, task organizer, and voice/photo memory app. Built to pair alongside **ನಿಧಿ (Nidhi)** using the same self-hosted FastAPI and SQLite backend, transitioning to a unified **Progressive Web App (PWA)** for both desktop and mobile (see [ADR 004](docs/adr/004-pwa-primary-client.md); legacy `android/` is retained untouched until PWA phone cutover).
 
 ## Documentation ownership
 
 | Information | Authoritative source |
 |---|---|
 | Local setup and verification commands | This README |
+| System design, module boundaries, and target PWA architecture | [Architecture](docs/architecture.md) |
 | Committed feature status and remaining work | [Feature catalog](docs/features.md) |
 | Delivery order, target architecture, and phase acceptance checks | [Roadmap](docs/roadmap.md) |
 | Uncommitted ideas and open design questions | [Ideas](docs/ideas.md) |
@@ -29,10 +30,11 @@ From the repository root with Python 3.11 or newer:
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
+(cd frontend && npm install && npm run build)
 .venv/bin/python run.py --reload
 ```
 
-Open the [local web app](http://127.0.0.1:9170/) or check [API health](http://127.0.0.1:9170/api/health). Copy [config.example.yaml](config.example.yaml) to `config.yaml` before startup to customize server settings.
+For hot-reloading frontend development, run `cd frontend && npm run dev` alongside the FastAPI backend. Open the [local web app](http://127.0.0.1:9170/) or check [API health](http://127.0.0.1:9170/api/health). Copy [config.example.yaml](config.example.yaml) to `config.yaml` before startup to customize server settings.
 
 ## Verification
 

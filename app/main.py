@@ -5,9 +5,10 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+import re
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -84,15 +85,61 @@ app.include_router(settings.router, dependencies=owner_guard)
 app.include_router(media.router, dependencies=owner_guard)
 app.include_router(backups.router, dependencies=owner_guard)
 
-STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
-if STATIC_DIR.exists():
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+ROOT_DIR = Path(__file__).resolve().parents[1]
+FRONTEND_DIST_DIR = ROOT_DIR / "frontend" / "dist"
+_WORKBOX_FILENAME_RE = re.compile(r"^workbox-[A-Za-z0-9._-]+\.js$")
+
+if (FRONTEND_DIST_DIR / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST_DIR / "assets")), name="pwa-assets")
+if (FRONTEND_DIST_DIR / "icons").exists():
+    app.mount("/icons", StaticFiles(directory=str(FRONTEND_DIST_DIR / "icons")), name="pwa-icons")
 
 
 @app.get("/", include_in_schema=False)
 def serve_web_client() -> FileResponse:
-    """Serve the desktop web client shell."""
-    return FileResponse(STATIC_DIR / "index.html")
+    """Serve the built React + Vite PWA shell."""
+    pwa_index = FRONTEND_DIST_DIR / "index.html"
+    if not pwa_index.exists():
+        raise HTTPException(status_code=503, detail="PWA frontend not built; run `cd frontend && npm run build`")
+    return FileResponse(pwa_index, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def serve_pwa_manifest() -> FileResponse:
+    """Serve the generated PWA web app manifest."""
+    manifest = FRONTEND_DIST_DIR / "manifest.webmanifest"
+    if not manifest.exists():
+        raise HTTPException(status_code=404, detail="PWA manifest not built")
+    return FileResponse(
+        manifest,
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/sw.js", include_in_schema=False)
+def serve_service_worker() -> FileResponse:
+    """Serve the root-scoped Workbox service worker."""
+    sw_file = FRONTEND_DIST_DIR / "sw.js"
+    if not sw_file.exists():
+        raise HTTPException(status_code=404, detail="Service worker not built")
+    return FileResponse(
+        sw_file,
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/workbox-{workbox_hash}.js", include_in_schema=False)
+def serve_workbox_runtime(workbox_hash: str) -> FileResponse:
+    """Serve hashed Workbox runtime bundles generated alongside sw.js."""
+    filename = f"workbox-{workbox_hash}.js"
+    if not _WORKBOX_FILENAME_RE.match(filename):
+        raise HTTPException(status_code=404, detail="Not found")
+    target = FRONTEND_DIST_DIR / filename
+    if not target.exists():
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(target, media_type="application/javascript")
 
 
 class HealthResponse(BaseModel):

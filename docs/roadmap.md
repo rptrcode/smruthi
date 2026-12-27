@@ -1,6 +1,6 @@
 # ಸ್ಮೃತಿ (Smruthi) Project Roadmap
 
-**ಸ್ಮೃತಿ (Smruthi)** is a single-user personal journal, habit tracker, daily task organizer, and memory capture app, with a desktop web interface and one Android app. Both clients view and organize the same person's records. Android adds native photo capture, voice notes, device reminders, and calendar actions. The desktop hosts FastAPI, SQLite, attachments, and in-process transcription and host-run backups. OCI provides remote HTTPS access. Private OCI staging for Colab and encrypted Google Drive recovery are planned.
+**ಸ್ಮೃತಿ (Smruthi)** is a single-user personal journal, habit tracker, daily task organizer, and memory capture app. It is transitioning from a dual Android + Desktop Web setup to a single full-fledged **Progressive Web App (PWA)** serving both desktop and mobile from the same codebase (see [ADR 004](adr/004-pwa-primary-client.md)). The existing `android/` app remains frozen and untouched as a fallback until the PWA passes on-phone acceptance. The desktop hosts FastAPI, SQLite, attachments, in-process transcription, Web Push reminder dispatch, and host-run backups. OCI provides remote HTTPS access. Private OCI staging for Colab and encrypted Google Drive recovery are planned.
 
 Finance, bank/card SMS import, bill/renewal tracking, and money management live in the sibling **ನಿಧಿ (Nidhi)** app (`nidhi-wealth`).
 
@@ -10,8 +10,8 @@ Finance, bank/card SMS import, bill/renewal tracking, and money management live 
 
 | Component | Responsibility |
 |---|---|
-| Desktop web | View and organize journal entries, item records, personal tasks, habits, and attachments. Record voice notes through the browser over HTTPS. |
-| Android | Native Kotlin and Jetpack Compose for daily journaling, one-tap habit check-ins, personal tasks, native item photos, voice recording, and local reminder notifications. Uses the same FastAPI endpoints for reads and edits. |
+| Web PWA (Desktop & Mobile) | Primary installable client under `static/` for journaling, unified records, books, personal tasks, habits, photo/camera uploads, HTTPS voice recording, offline `IndexedDB` cache/sync, Web Push reminders, `.ics` calendar export, and Android Share Target capture. |
+| Android (legacy, frozen) | Existing Kotlin and Jetpack Compose client retained untouched during Phase 5.9 until PWA phone cutover acceptance passes, then retired. |
 | Local desktop | Run FastAPI and SQLite on a dedicated loopback port, load host/storage/worker config from server-side `config.yaml` (see `config.example.yaml`), store photo/audio attachments, and run background work such as local transcription and encrypted backups. The server is the source of truth for shared records and UI-configurable `/api/settings`. |
 | OCI VM | Serve the public HTTPS hostname through Caddy. Forward traffic to a loopback-bound reverse SSH port opened by the desktop. Run the desktop app and tunnel as restartable services. |
 | OCI Object Storage and Colab | Stage selected samples privately, give notebooks short-lived access, and bring results back as drafts for review. |
@@ -154,6 +154,38 @@ Manual map acceptance is pending on both clients. Sync located entries, confirm 
 - **Photos:** Persist individual photo coordinates and preserve GPS during Android camera compression. Embedded GPS on gallery/web uploads already updates the Journal location.
 - **Map:** Android and Web provide OSM tiles, dynamic bounds, photo thumbnail pins, and galleries at saved Journal coordinates. Manual gesture, filtering, and photo GPS acceptance remains pending.
 - **Phase exit check:** Create a located Journal entry and take a geotagged camera photo on Android. Confirm that the city tag and location match on Desktop Web and that the thumbnail appears at its GPS pin in the Android Map tab. Confirm that desktop-created entries and photo uploads persist their location metadata.
+
+### 5.9 Full-Fledged PWA (Replacing Android Client)
+
+Consolidate Smruthi onto one installable, offline-capable, mobile-first PWA (`static/`) across desktop and phone, retiring `android/` once phone acceptance passes. See [ADR 004](adr/004-pwa-primary-client.md) for trade-offs and design rationale.
+
+#### 5.9A Installable Mobile-First React PWA Shell & Persistent Auth
+
+- Scaffold `frontend/` with **React + TypeScript + Vite + Tailwind CSS + `lucide-react` + `vite-plugin-pwa` (Workbox)** and bundled `leaflet` (no runtime CDN dependency).
+- Generate `manifest.webmanifest` (`display: "standalone"`, `192×192` / `512×512` maskable icons, long-press `shortcuts`) and root `/sw.js` with Workbox precaching and update banner.
+- Serve `frontend/dist/` from `app/main.py` (`/`, `/assets/*`, `/icons/*`, `/manifest.webmanifest`, `/sw.js`, `/workbox-*.js`) and update `deploy/oci/Smruthi.Caddyfile` + `tests/test_caddy_routes.py`.
+- Build a rich visual responsive shell (desktop sidebar, mobile bottom nav, touch-sized sheets, safe-area insets, `Ctrl+K` search) with `localStorage` session persistence and migrate all 7 feature modules (`Journal`, `Records`, `Books`, `Tasks`, `Habits`, `Voice`, `Settings`), retiring legacy `static/`.
+- **Exit check:** Install `https://smruthi.siritech.cc` on an Android phone from Chrome, launch standalone from the home screen, relaunch without re-entering the password, and navigate all 7 modules comfortably one-handed.
+
+#### 5.9B Offline-First IndexedDB Cache & Sync Outbox
+
+- Build `static/js/core/offlineStore.js` using `IndexedDB` (`entity_cache`, FIFO `sync_outbox`, and pending photo/voice blob queue) reusing the existing idempotent FastAPI UUID contracts.
+- Support offline reads, offline Universal Search over cached data, live pending-sync status badge, and automatic queue flush on reconnect / app focus (plus Background Sync API where supported).
+- **Exit check:** Enable airplane mode on the installed phone PWA, read existing entries, create a journal note with a photo, check in to a habit, and complete a task. Reconnect and confirm all queued mutations and attachments sync cleanly without duplicates.
+
+#### 5.9C Web Push Reminders, Mobile Capture, `.ics` Calendar & Share Target
+
+- **Web Push Reminders (VAPID):** Store browser push subscriptions on the server, add a FastAPI reminder dispatcher, and handle Service Worker `push` + `notificationclick` actions (`1h` / `Tomorrow` snooze).
+- **Mobile Camera & Location:** Add mobile camera capture (`accept="image/*" capture`) and browser `navigator.geolocation` + Nominatim reverse-geocode fallback when mobile browsers strip EXIF GPS.
+- **Add to Calendar (`.ics`):** Export downloadable `.ics` files from Tasks and Records so Android opens them directly in the system Calendar app.
+- **Web Share Target:** Register `share_target` in `manifest.webmanifest` so Android's Share Sheet can send text or photos directly into a new Journal entry or Record.
+- **Exit check:** Receive a scheduled task reminder as a phone notification and snooze it; capture a camera photo with location; export a task to Calendar via `.ics`; share an image from the phone gallery into Smruthi via the Android Share Sheet.
+
+#### 5.9D Phone Cutover & `android/` Retirement
+
+- Run end-to-end daily-driver verification on the installed phone PWA across Journal (List/Calendar/Map/Trash), Records, Books, Tasks, Habits, Voice Notes, Universal Search, Offline Sync, and Push Reminders.
+- Remove `android/` and update `README.md`, `AGENTS.md`, `docs/roadmap.md`, and `docs/features.md` to PWA-only.
+- **Exit check:** Confirmed daily use on phone via the installed PWA with `android/` cleanly removed and `pytest` passing.
 
 ### 6 OCI samples and Colab processing
 

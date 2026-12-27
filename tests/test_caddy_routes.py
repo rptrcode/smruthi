@@ -53,9 +53,12 @@ def test_caddy_allowlist_covers_every_registered_api_route() -> None:
     "allowed_web_path",
     [
         "/",
-        "/static/css/styles.css",
-        "/static/js/app.js",
-        "/static/js/modules/journal/journalController.js",
+        "/manifest.webmanifest",
+        "/sw.js",
+        "/workbox-1234abcd.js",
+        "/assets/index-abc123.js",
+        "/assets/index-abc123.css",
+        "/icons/icon-192.png",
     ],
 )
 def test_caddy_allowlist_permits_web_shell_and_static_assets(allowed_web_path: str) -> None:

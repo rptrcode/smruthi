@@ -16,3 +16,7 @@ __pycache__/
 .pytest_cache/
 data/
 config.yaml
+
+# Frontend (React + TypeScript + Vite)
+frontend/node_modules/
+frontend/dist/

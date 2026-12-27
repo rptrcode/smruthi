@@ -1,6 +1,6 @@
 smruthi.siritech.cc {
     @smruthi {
-        path / /static/* /api/health /api/auth/status /api/auth/sign-in /api/auth/sign-out /api/journal/books /api/journal/cities /api/journal/entries /api/journal/entries/* /api/task-projects /api/task-projects/* /api/task-labels /api/task-labels/* /api/tasks /api/tasks/* /api/habits /api/habits/* /api/records /api/records/* /api/books /api/books/* /api/search /api/settings /api/settings/* /api/media /api/media/* /api/voice-notes /api/voice-notes/* /api/backups/status
+        path / /assets/* /icons/* /manifest.webmanifest /sw.js /workbox-*.js /api/health /api/auth/status /api/auth/sign-in /api/auth/sign-out /api/journal/books /api/journal/cities /api/journal/entries /api/journal/entries/* /api/task-projects /api/task-projects/* /api/task-labels /api/task-labels/* /api/tasks /api/tasks/* /api/habits /api/habits/* /api/records /api/records/* /api/books /api/books/* /api/search /api/settings /api/settings/* /api/media /api/media/* /api/voice-notes /api/voice-notes/* /api/backups/status
     }
 
     handle @smruthi {

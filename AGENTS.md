@@ -12,15 +12,15 @@
 ## Architecture & Project Conventions
 
 - **Backend:** Modular FastAPI monolith under `app/modules/<feature>/` (`models.py`, `schemas.py`, `repository.py`, `service.py`, `router.py`, `dependencies.py`) with shared infrastructure in `app/core/`.
-- **Clients:** Native Kotlin + Jetpack Compose Android app (`android/`) and desktop web client (`static/js/modules/<feature>/`) sharing the same FastAPI contracts.
+- **Client (Unified React + TypeScript + Vite PWA):** Responsive Web PWA built with React, TypeScript, Vite, Tailwind CSS, `lucide-react`, and `vite-plugin-pwa` (Workbox) under `frontend/` (`frontend/dist/` served by FastAPI) is the primary client for both desktop and mobile (see [ADR 004](docs/adr/004-pwa-primary-client.md)). The legacy Kotlin + Jetpack Compose Android app (`android/`) is **frozen** and retained untouched until Phase 5.9D phone cutover acceptance passes.
 - **Single-owner personal app:** No multi-tenant or multi-user complexity unless explicitly requested.
 - **Two-tier configuration:** Server/deployment config lives in `config.yaml` (see `config.example.yaml`, loaded via `app/core/config.py` with env overrides). User-facing app preferences live in SQLite via `app/modules/settings/` (`/api/settings`) and are edited in the app's **Settings** UI.
 
-## Android and Desktop Web Parity
+## Desktop & Mobile PWA Parity (Android Frozen)
 
-- Treat Android and Desktop Web as part of the delivery scope for shared workflows. Before changing a shared feature or FastAPI contract, trace the affected workflow through both clients. Update both in the same delivery slice when it fits the requested scope.
-- Preserve platform-appropriate controls and navigation. For platform-specific capabilities such as Android reminders or camera capture, document what each client can do and how the saved records appear on the other client.
-- If a slice ships on one client first, record the per-client status and remaining work in [the feature catalog](docs/features.md). Add cross-client acceptance to [the roadmap](docs/roadmap.md) when it affects phase delivery. Mark shared parity complete after both clients meet the documented workflow.
+- Target the responsive **Web PWA** across both desktop and narrow mobile viewports for all new features and fixes. Do **not** add new feature work to `android/` during the Phase 5.9 PWA transition unless explicitly requested.
+- Preserve responsive, platform-appropriate UX across desktop (sidebar + keyboard shortcuts) and mobile (bottom navigation, touch targets, camera capture, Web Push, Share Target, `.ics` export).
+- Track PWA replacement progress in [the feature catalog](docs/features.md) and [the roadmap](docs/roadmap.md#59-full-fledged-pwa-replacing-android-client).
 - Follow the user's verification instructions. When acceptance is manual, document the steps and leave confirmation to the user.
 
 ## Key Project Documents
@@ -28,6 +28,7 @@
 Use the [documentation ownership table](README.md#documentation-ownership) to find the authoritative source for each change.
 
 - [README.md](README.md) — Project overview and documentation index
+- [docs/architecture.md](docs/architecture.md) — Living system design, module boundaries, and unified PWA architecture
 - [docs/roadmap.md](docs/roadmap.md) — Delivery phases, target architecture, and acceptance checks
 - [docs/features.md](docs/features.md) — Committed feature status catalog
 - [docs/ideas.md](docs/ideas.md) — Uncommitted ideas and open design decisions
