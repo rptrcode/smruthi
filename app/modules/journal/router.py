@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from app.modules.journal.dependencies import get_journal_service, get_city_search_service
 from app.modules.journal.city_search import CitySearchService
+from app.modules.journal.geocoding import NominatimCitySearch
 from app.modules.journal.models import EntryStatus, JournalEntry
 from app.modules.journal.schemas import (
     EntryLocationSchema,
@@ -28,6 +29,23 @@ def search_cities(q: Annotated[str, Query(min_length=2, max_length=160)],
     """Find cities for an explicit Journal location selection."""
     return [EntryLocationSchema(place_name=item.place_name, region=item.region,
                                 latitude=item.latitude, longitude=item.longitude) for item in service.search(q)]
+
+
+@router.get("/reverse-geocode", response_model=EntryLocationSchema)
+def reverse_geocode_location(
+    request: Request,
+    lat: Annotated[float, Query(ge=-90.0, le=90.0)],
+    lon: Annotated[float, Query(ge=-180.0, le=180.0)],
+) -> EntryLocationSchema:
+    """Resolve browser geolocation coordinates to a city/region."""
+    provider = NominatimCitySearch(request.app.state.database_path, request.app.state.config.geocoding_url)
+    loc = provider.reverse(lat, lon)
+    return EntryLocationSchema(
+        place_name=loc.place_name,
+        region=loc.region,
+        latitude=loc.latitude,
+        longitude=loc.longitude,
+    )
 
 
 def _serialize_entry(entry: JournalEntry) -> JournalEntryOut:

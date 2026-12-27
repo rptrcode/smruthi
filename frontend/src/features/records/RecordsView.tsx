@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Archive,
   BellPlus,
+  CalendarPlus,
   Edit3,
   FileText,
   HeartPulse,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
 import { apiDelete, apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
+import { downloadIcsEvent } from "../../lib/icsExport";
 import type { Attachment, RecordItem, RecordsSummary, RecordType } from "../../types/api";
 
 interface RecordsViewProps {
@@ -435,6 +437,24 @@ export function RecordsView({
                 Delete
               </button>
               <div className="flex items-center gap-2">
+                {(detailRecord.expiry_or_next_date || detailRecord.primary_date) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      downloadIcsEvent({
+                        uid: `record-${detailRecord.id}`,
+                        title: `${detailRecord.title} (${RECORD_META[detailRecord.record_type].label})`,
+                        description: detailRecord.notes || detailRecord.subtitle,
+                        date: (detailRecord.expiry_or_next_date || detailRecord.primary_date)!,
+                      });
+                      showToast("Calendar invite (.ics) downloaded");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] px-3 py-2 text-xs font-semibold"
+                  >
+                    <CalendarPlus className="h-3.5 w-3.5 text-indigo-500" />
+                    .ics
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

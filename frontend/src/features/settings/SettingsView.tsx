@@ -15,6 +15,15 @@ import {
 } from "lucide-react";
 import { apiGet, apiPost, apiPut } from "../../lib/apiClient";
 import { getCacheStats } from "../../lib/offlineDb";
+import {
+  getCurrentBrowserSubscription,
+  getPushConfig,
+  isPushSupported,
+  sendTestPush,
+  subscribeBrowserPush,
+  unsubscribeBrowserPush,
+  type PushConfigResponse,
+} from "../../lib/pushClient";
 import { clearOfflineCacheAndRefresh, flushOutbox, useSyncStatus } from "../../lib/syncEngine";
 import type {
   AppSettings,
@@ -46,11 +55,21 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
   const [backup, setBackup] = useState<BackupStatus | null>(null);
   const [saving, setSaving] = useState(false);
   const [cachedCount, setCachedCount] = useState(0);
+  const [pushCfg, setPushCfg] = useState<PushConfigResponse | null>(null);
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
   const syncStatus = useSyncStatus();
 
   useEffect(() => {
     setDraft(settings);
   }, [settings]);
+
+  useEffect(() => {
+    getPushConfig().then(setPushCfg).catch(() => {});
+    getCurrentBrowserSubscription()
+      .then((sub) => setPushSubscribed(Boolean(sub)))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     getCacheStats()
@@ -301,6 +320,76 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
               />
             </div>
           </div>
+        </div>
+
+        {/* Web Push Device Subscription */}
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="text-sm font-semibold">Phone / Browser Push Notifications (VAPID)</div>
+            <div className="text-xs text-[var(--text-muted)]">
+              {!isPushSupported()
+                ? "Not supported in this browser."
+                : !pushCfg?.enabled
+                  ? "Configure VAPID keys in server config.yaml (`python -m app.modules.push --generate-vapid`)."
+                  : pushSubscribed
+                    ? `Enabled on this device (${pushCfg.subscription_count} subscribed device(s)).`
+                    : "Enable to receive task & habit reminders in your notification shade."}
+            </div>
+          </div>
+          {isPushSupported() && pushCfg?.enabled && pushCfg.vapid_public_key && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={pushBusy}
+                onClick={async () => {
+                  setPushBusy(true);
+                  try {
+                    if (pushSubscribed) {
+                      await unsubscribeBrowserPush();
+                      setPushSubscribed(false);
+                      showToast("Push notifications disabled on this device");
+                    } else {
+                      await subscribeBrowserPush(pushCfg.vapid_public_key!);
+                      setPushSubscribed(true);
+                      showToast("Push notifications enabled!");
+                    }
+                    setPushCfg(await getPushConfig());
+                  } catch (err) {
+                    showToast(err instanceof Error ? err.message : "Push setup failed");
+                  } finally {
+                    setPushBusy(false);
+                  }
+                }}
+                className={`rounded-xl px-3.5 py-2 text-xs font-semibold ${
+                  pushSubscribed
+                    ? "border border-[var(--border-strong)] bg-[var(--bg-surface)]"
+                    : "bg-indigo-600 text-white"
+                }`}
+              >
+                {pushSubscribed ? "Disable" : "Enable Push"}
+              </button>
+              {pushSubscribed && (
+                <button
+                  type="button"
+                  disabled={pushBusy}
+                  onClick={async () => {
+                    setPushBusy(true);
+                    try {
+                      const res = await sendTestPush();
+                      showToast(`Sent test push to ${res.sent} device(s)`);
+                    } catch (err) {
+                      showToast(err instanceof Error ? err.message : "Test push failed");
+                    } finally {
+                      setPushBusy(false);
+                    }
+                  }}
+                  className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold"
+                >
+                  Send Test
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </section>
 

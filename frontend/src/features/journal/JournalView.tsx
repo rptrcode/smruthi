@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
 import { apiGet } from "../../lib/apiClient";
+import { consumeSharedDraft, type SharedDraft } from "../../lib/shareTarget";
 import type { Attachment, JournalBook, JournalEntry } from "../../types/api";
 import { JournalCalendar } from "./JournalCalendar";
 import { JournalDetailModal } from "./JournalDetailModal";
@@ -46,6 +47,21 @@ export function JournalView({
   const [loading, setLoading] = useState(true);
   const [detailEntry, setDetailEntry] = useState<JournalEntry | null>(null);
   const [editingEntry, setEditingEntry] = useState<JournalEntry | null | undefined>(undefined);
+  const [sharedDraft, setSharedDraft] = useState<SharedDraft | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("shared") === "1") {
+      consumeSharedDraft().then((draft) => {
+        if (draft) {
+          setSharedDraft(draft);
+          setEditingEntry(null);
+          showToast("Loaded shared content into new entry");
+        }
+        window.history.replaceState({}, "", "/?tab=journal");
+      });
+    }
+  }, [showToast]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -318,8 +334,13 @@ export function JournalView({
           books={books}
           defaultBookId={selectedBook !== "all" ? selectedBook : defaultBookId}
           entry={editingEntry}
-          onClose={() => setEditingEntry(undefined)}
+          sharedDraft={editingEntry === null ? sharedDraft : null}
+          onClose={() => {
+            setSharedDraft(null);
+            setEditingEntry(undefined);
+          }}
           onSaved={() => {
+            setSharedDraft(null);
             setEditingEntry(undefined);
             void loadData();
           }}

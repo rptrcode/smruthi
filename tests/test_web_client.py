@@ -42,14 +42,13 @@ def test_pwa_manifest_has_standalone_display_and_icons(client: TestClient) -> No
     assert data["display"] == "standalone"
     assert data["short_name"] == "Smruthi"
     assert len(data["icons"]) >= 3
+    assert data["share_target"]["action"] == "/share-target"
 
 
-def test_workbox_runtime_and_hashed_assets_are_served(client: TestClient) -> None:
-    workbox_files = list(FRONTEND_DIST_DIR.glob("workbox-*.js"))
-    assert workbox_files, "Expected generated workbox-*.js in frontend/dist/"
-    resp = client.get(f"/{workbox_files[0].name}")
-    assert resp.status_code == 200
-    assert "workbox" in resp.text.lower() or len(resp.content) > 1000
+def test_service_worker_and_hashed_assets_are_served(client: TestClient) -> None:
+    sw_resp = client.get("/sw.js")
+    assert sw_resp.status_code == 200
+    assert len(sw_resp.content) > 500
 
     js_assets = list((FRONTEND_DIST_DIR / "assets").glob("*.js"))
     assert js_assets, "Expected hashed JS assets in frontend/dist/assets/"

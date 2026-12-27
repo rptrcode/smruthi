@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 import re
 from typing import Literal
@@ -23,7 +24,17 @@ from app.core.exceptions import (
     NotFoundError,
     SignInThrottledError,
 )
-from app.modules import auth, backups, books, habits, journal, media, records, search, settings, tasks
+from app.modules import auth, backups, books, habits, journal, media, push, records, search, settings, tasks
+from app.modules.push.service import dispatch_due_reminders
+
+
+async def _push_reminder_loop(db_path: Path, config) -> None:
+    while True:
+        try:
+            dispatch_due_reminders(db_path, config.push)
+        except Exception:
+            pass
+        await asyncio.sleep(60)
 
 
 @asynccontextmanager
@@ -40,6 +51,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     books.initialize_schema(path)
     settings.initialize_schema(path)
     media.initialize_schema(path)
+    push.initialize_schema(path)
     application.state.config = config
     application.state.database_path = path
     application.state.auth = auth.configure_auth(
@@ -47,7 +59,16 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         enabled=config.auth.enabled,
         session_seconds=config.auth.session_hours * 3600,
     )
-    yield
+    reminder_task = None
+    if config.push.vapid_public_key and config.push.vapid_private_key:
+        reminder_task = asyncio.create_task(_push_reminder_loop(path, config))
+    try:
+        yield
+    finally:
+        if reminder_task is not None:
+            reminder_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await reminder_task
 
 
 _startup_config = load_config()
@@ -83,6 +104,7 @@ app.include_router(books.router, dependencies=owner_guard)
 app.include_router(search.router, dependencies=owner_guard)
 app.include_router(settings.router, dependencies=owner_guard)
 app.include_router(media.router, dependencies=owner_guard)
+app.include_router(push.router, dependencies=owner_guard)
 app.include_router(backups.router, dependencies=owner_guard)
 
 ROOT_DIR = Path(__file__).resolve().parents[1]

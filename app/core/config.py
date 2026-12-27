@@ -53,6 +53,13 @@ class BackupSettings:
 
 
 @dataclass(frozen=True)
+class PushSettings:
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    vapid_subject: str = "mailto:owner@smruthi.local"
+
+
+@dataclass(frozen=True)
 class DevSettings:
     seed_starter_data: bool = True
 
@@ -64,6 +71,7 @@ class AppConfig:
     transcription: TranscriptionSettings = field(default_factory=TranscriptionSettings)
     auth: AuthSettings = field(default_factory=AuthSettings)
     backup: BackupSettings = field(default_factory=BackupSettings)
+    push: PushSettings = field(default_factory=PushSettings)
     dev: DevSettings = field(default_factory=DevSettings)
     geocoding_url: str = "https://nominatim.openstreetmap.org/search"
 
@@ -104,6 +112,7 @@ def load_config(config_path: Path | None = None) -> AppConfig:
     )
     auth_raw = data.get("auth") if isinstance(data.get("auth"), dict) else {}
     backup_raw = data.get("backup") if isinstance(data.get("backup"), dict) else {}
+    push_raw = data.get("push") if isinstance(data.get("push"), dict) else {}
     dev_raw = data.get("dev") if isinstance(data.get("dev"), dict) else {}
 
     host = str(os.environ.get("SMRUTHI_HOST") or server_raw.get("host") or "127.0.0.1")
@@ -164,6 +173,14 @@ def load_config(config_path: Path | None = None) -> AppConfig:
     else:
         seed_starter_data = True
 
+    vapid_public = os.environ.get("SMRUTHI_VAPID_PUBLIC_KEY") or push_raw.get("vapid_public_key")
+    vapid_private = os.environ.get("SMRUTHI_VAPID_PRIVATE_KEY") or push_raw.get("vapid_private_key")
+    vapid_subject = str(
+        os.environ.get("SMRUTHI_VAPID_SUBJECT")
+        or push_raw.get("vapid_subject")
+        or "mailto:owner@smruthi.local"
+    )
+
     return AppConfig(
         geocoding_url=str(os.environ.get("SMRUTHI_GEOCODING_URL") or data.get("geocoding_url") or "https://nominatim.openstreetmap.org/search"),
         server=ServerSettings(host=host, port=port, cors_origins=cors_origins),
@@ -175,5 +192,10 @@ def load_config(config_path: Path | None = None) -> AppConfig:
         ),
         auth=AuthSettings(enabled=auth_enabled, session_hours=session_hours),
         backup=BackupSettings(dir=backup_dir, age_recipient=age_recipient),
+        push=PushSettings(
+            vapid_public_key=str(vapid_public).strip() if vapid_public else None,
+            vapid_private_key=str(vapid_private).strip() if vapid_private else None,
+            vapid_subject=vapid_subject,
+        ),
         dev=DevSettings(seed_starter_data=seed_starter_data),
     )

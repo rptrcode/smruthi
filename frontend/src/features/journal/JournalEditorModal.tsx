@@ -1,12 +1,14 @@
 import { FormEvent, useState } from "react";
-import { ImagePlus, MapPin, Search, X } from "lucide-react";
+import { Camera, Crosshair, ImagePlus, MapPin, Search, X } from "lucide-react";
 import { apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
+import type { SharedDraft } from "../../lib/shareTarget";
 import type { EntryLocation, JournalBook, JournalEntry } from "../../types/api";
 
 interface JournalEditorModalProps {
   books: JournalBook[];
   defaultBookId: string;
   entry?: JournalEntry | null;
+  sharedDraft?: SharedDraft | null;
   onClose: () => void;
   onSaved: (entry: JournalEntry) => void;
   showToast: (msg: string) => void;
@@ -26,24 +28,64 @@ export function JournalEditorModal({
   books,
   defaultBookId,
   entry,
+  sharedDraft,
   onClose,
   onSaved,
   showToast,
 }: JournalEditorModalProps) {
   const isEdit = Boolean(entry);
+  const sharedBody = [sharedDraft?.text, sharedDraft?.url].filter(Boolean).join("\n");
   const [journalId, setJournalId] = useState(entry?.journal_id || defaultBookId || "daily");
-  const [title, setTitle] = useState(entry?.title || "");
+  const [title, setTitle] = useState(entry?.title || sharedDraft?.title || "");
   const [entryDate, setEntryDate] = useState(entry?.entry_date || localTodayIso());
   const [timeLabel, setTimeLabel] = useState(entry?.time_label || localNowTime());
-  const [body, setBody] = useState(entry?.body || "");
+  const [body, setBody] = useState(entry?.body || sharedBody);
   const [tagsInput, setTagsInput] = useState((entry?.tags || []).join(", "));
   const [location, setLocation] = useState<EntryLocation | null>(entry?.location || null);
   const [cityQuery, setCityQuery] = useState("");
   const [cityResults, setCityResults] = useState<EntryLocation[]>([]);
   const [searchingCity, setSearchingCity] = useState(false);
+  const [locatingGps, setLocatingGps] = useState(false);
   const [cityError, setCityError] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>(sharedDraft?.files || []);
   const [saving, setSaving] = useState(false);
+
+  function handleDetectLocation() {
+    if (!navigator.geolocation) {
+      setCityError("Browser geolocation is not supported on this device.");
+      return;
+    }
+    setCityError("");
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        try {
+          const resolved = await apiGet<EntryLocation>(
+            `/api/journal/reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`,
+          );
+          setLocation(resolved);
+          showToast(`Location detected: ${resolved.place_name}`);
+        } catch {
+          setLocation({
+            place_name: `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+            region: "",
+            latitude: lat,
+            longitude: lon,
+          });
+          showToast("Saved GPS coordinates (reverse-geocode unavailable)");
+        } finally {
+          setLocatingGps(false);
+        }
+      },
+      (err) => {
+        setCityError(err.message || "Could not detect current location.");
+        setLocatingGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  }
 
   async function handleCitySearch() {
     const q = cityQuery.trim();
@@ -186,20 +228,31 @@ export function JournalEditorModal({
 
           {/* City Location Selector */}
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 p-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 <MapPin className="h-3.5 w-3.5 text-amber-500" />
                 Location
               </span>
-              {location && (
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setLocation(null)}
-                  className="text-xs font-medium text-red-500 hover:underline"
+                  disabled={locatingGps}
+                  onClick={handleDetectLocation}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-indigo-600 border border-[var(--border-subtle)] hover:bg-[var(--accent-soft)] dark:text-indigo-300"
                 >
-                  Clear location
+                  <Crosshair className="h-3 w-3" />
+                  <span>{locatingGps ? "Locating…" : "Use Current"}</span>
                 </button>
-              )}
+                {location && (
+                  <button
+                    type="button"
+                    onClick={() => setLocation(null)}
+                    className="text-xs font-medium text-red-500 hover:underline"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
             </div>
             {location && (
               <div className="mt-2 rounded-xl bg-amber-500/15 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">
@@ -247,23 +300,31 @@ export function JournalEditorModal({
             <p className="mt-2 text-[11px] text-[var(--text-muted)]">City search powered by OpenStreetMap Nominatim.</p>
           </div>
 
-          {/* Photo Attach */}
-          <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/40 px-4 py-3 text-sm transition hover:border-indigo-500">
-            <span className="inline-flex items-center gap-2 font-medium text-[var(--text-secondary)]">
+          {/* Photo Attach (Camera + Gallery) */}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/40 px-4 py-3 text-xs font-semibold transition hover:border-indigo-500">
+              <Camera className="h-4 w-4 text-amber-500" />
+              <span>Take Photo (Camera)</span>
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => setFiles((prev) => [...prev, ...Array.from(e.target.files || [])])}
+                className="hidden"
+              />
+            </label>
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/40 px-4 py-3 text-xs font-semibold transition hover:border-indigo-500">
               <ImagePlus className="h-4 w-4 text-indigo-500" />
-              <span>{files.length > 0 ? `${files.length} photo(s) ready to upload` : "Attach photos (camera or gallery)"}</span>
-            </span>
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={(e) => setFiles(Array.from(e.target.files || []))}
-              className="hidden"
-            />
-            <span className="rounded-lg bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold border border-[var(--border-subtle)]">
-              Choose
-            </span>
-          </label>
+              <span>{files.length > 0 ? `${files.length} photo(s) selected` : "Choose from Gallery"}</span>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={(e) => setFiles((prev) => [...prev, ...Array.from(e.target.files || [])])}
+                className="hidden"
+              />
+            </label>
+          </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <button

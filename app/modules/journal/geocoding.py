@@ -62,3 +62,64 @@ class NominatimCitySearch:
                     if response is not None and 400 <= response.status_code < 500:
                         break
             raise ExternalServiceError("City search is unavailable. Please try again later.")
+
+    def reverse(self, latitude: float, longitude: float) -> EntryLocation:
+        """Reverse-geocode coordinates into a normalized city/region with 24h caching."""
+        global _last_request
+        reverse_url = (
+            self._url[:-7] + "/reverse"
+            if self._url.endswith("/search")
+            else self._url.rstrip("/") + "/reverse"
+        )
+        key = f"{reverse_url}|{latitude:.3f},{longitude:.3f}"
+        with _request_gate:
+            with connect(self._path) as database:
+                database.execute(
+                    "CREATE TABLE IF NOT EXISTS journal_city_cache (query TEXT PRIMARY KEY, results TEXT NOT NULL, expires REAL NOT NULL)"
+                )
+                row = database.execute(
+                    "SELECT results FROM journal_city_cache WHERE query=? AND expires>?",
+                    (key, time.time()),
+                ).fetchone()
+            if row:
+                data = json.loads(row[0])
+                return EntryLocation(**data)
+            for attempt in range(2):
+                response = None
+                time.sleep(max(0, 1.1 - (time.monotonic() - _last_request)))
+                _last_request = time.monotonic()
+                try:
+                    with httpx.Client(
+                        timeout=5,
+                        transport=self._transport,
+                        headers={"User-Agent": "SmruthiJournal/0.1 (+https://smruthi.siritech.cc)"},
+                    ) as client:
+                        response = client.get(
+                            reverse_url,
+                            params={"lat": latitude, "lon": longitude, "format": "jsonv2", "addressdetails": 1},
+                        )
+                        response.raise_for_status()
+                        item = response.json()
+                        address = item.get("address", {}) if isinstance(item, dict) else {}
+                        name = (
+                            address.get("city")
+                            or address.get("town")
+                            or address.get("village")
+                            or address.get("suburb")
+                            or address.get("county")
+                            or (item.get("name") if isinstance(item, dict) else None)
+                            or f"{latitude:.4f}, {longitude:.4f}"
+                        )
+                        region = ", ".join(filter(None, [address.get("state"), address.get("country")]))
+                        loc = EntryLocation(str(name)[:160], region[:120], latitude, longitude)
+                    with connect(self._path) as database:
+                        database.execute(
+                            "INSERT OR REPLACE INTO journal_city_cache VALUES (?, ?, ?)",
+                            (key, json.dumps(asdict(loc)), time.time() + 86400),
+                        )
+                    return loc
+                except (httpx.HTTPError, ValueError, TypeError, KeyError):
+                    logger.warning("Reverse geocode failed attempt=%s", attempt + 1, exc_info=True)
+                    if response is not None and 400 <= response.status_code < 500:
+                        break
+            raise ExternalServiceError("Reverse geocoding is unavailable. Please try again later.")

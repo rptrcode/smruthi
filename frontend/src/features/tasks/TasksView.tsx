@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bell,
   Calendar,
+  CalendarPlus,
   Check,
   CheckSquare,
   ChevronDown,
@@ -17,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { apiDelete, apiGet, apiPost, apiPut } from "../../lib/apiClient";
+import { downloadIcsEvent } from "../../lib/icsExport";
 import type { ProjectStatus, RecurrenceType, TaskItem, TaskProject } from "../../types/api";
 
 export interface TaskPrefill {
@@ -382,14 +384,36 @@ export function TasksView({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => handleDeleteTask(task)}
-            aria-label="Delete task"
-            className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-500"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex items-center gap-1">
+            {task.due_date && (
+              <button
+                type="button"
+                onClick={() => {
+                  downloadIcsEvent({
+                    uid: `task-${task.id}`,
+                    title: task.title,
+                    description: task.description,
+                    date: task.due_date!,
+                    time: task.reminder_time,
+                  });
+                  showToast("Calendar invite (.ics) downloaded");
+                }}
+                title="Add to Calendar (.ics)"
+                aria-label="Add to Calendar"
+                className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-indigo-500/10 hover:text-indigo-500"
+              >
+                <CalendarPlus className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleDeleteTask(task)}
+              aria-label="Delete task"
+              className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-500"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
     );

@@ -35,5 +35,11 @@ backup:
   dir: "data/backups"
   age_recipient: null
 
+push:
+  # Generate with: .venv/bin/python -m app.modules.push --generate-vapid
+  vapid_public_key: null
+  vapid_private_key: null
+  vapid_subject: "mailto:owner@smruthi.local"
+
 dev:
   seed_starter_data: true
