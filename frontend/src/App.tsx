@@ -11,6 +11,8 @@ import { SettingsView } from "./features/settings/SettingsView";
 import { TasksView, type TaskPrefill } from "./features/tasks/TasksView";
 import { VoiceView } from "./features/voice/VoiceView";
 import { apiGet, apiPost, setOnUnauthorized, setToken } from "./lib/apiClient";
+import { requestPersistentStorage } from "./lib/offlineDb";
+import { flushOutbox, startAutoSync, useSyncStatus } from "./lib/syncEngine";
 import type { AppSettings, AuthStatus, NavTab, SearchHit, ThemeType } from "./types/api";
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -47,6 +49,7 @@ export function App() {
   const [openBookId, setOpenBookId] = useState<string | null>(null);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [prefillTask, setPrefillTask] = useState<TaskPrefill | null>(null);
+  const syncStatus = useSyncStatus();
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -54,6 +57,13 @@ export function App() {
       setToast((curr) => (curr === msg ? null : curr));
     }, 2800);
   }, []);
+
+  useEffect(() => {
+    void requestPersistentStorage();
+    startAutoSync((syncedCount) => {
+      showToast(`Synced ${syncedCount} offline change${syncedCount === 1 ? "" : "s"}`);
+    });
+  }, [showToast]);
 
   const bootstrap = useCallback(async () => {
     try {
@@ -150,7 +160,13 @@ export function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenSearch={() => setSearchOpen(true)}
-        healthOnline={healthOnline}
+        healthOnline={healthOnline && syncStatus.isOnline}
+        pendingSyncCount={syncStatus.pendingCount}
+        isSyncing={syncStatus.isSyncing}
+        onSyncNow={async () => {
+          const res = await flushOutbox();
+          showToast(res.synced > 0 ? `Synced ${res.synced} queued item(s)` : "Sync up to date");
+        }}
         authEnforced={Boolean(authStatus?.auth_enforced)}
         onSignOut={handleSignOut}
         toast={toast}

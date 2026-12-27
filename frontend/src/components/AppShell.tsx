@@ -3,10 +3,12 @@ import {
   Archive,
   BookOpen,
   CheckSquare,
+  CloudUpload,
   Flame,
   LogOut,
   Mic,
   NotebookPen,
+  RefreshCw,
   Search,
   Settings,
   Wifi,
@@ -19,6 +21,9 @@ interface AppShellProps {
   onSelectTab: (tab: NavTab) => void;
   onOpenSearch: () => void;
   healthOnline: boolean;
+  pendingSyncCount: number;
+  isSyncing: boolean;
+  onSyncNow: () => void;
   authEnforced: boolean;
   onSignOut: () => void;
   toast: string | null;
@@ -40,6 +45,9 @@ export function AppShell({
   onSelectTab,
   onOpenSearch,
   healthOnline,
+  pendingSyncCount,
+  isSyncing,
+  onSyncNow,
   authEnforced,
   onSignOut,
   toast,
@@ -95,28 +103,44 @@ export function AppShell({
           })}
         </nav>
 
-        <div className="mt-4 flex items-center justify-between border-t border-[var(--border-subtle)] pt-4">
-          <div
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-              healthOnline
-                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-            }`}
-          >
-            {healthOnline ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-            <span>{healthOnline ? "Connected" : "Offline"}</span>
-          </div>
-          {authEnforced && (
+        <div className="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-4">
+          {pendingSyncCount > 0 && (
             <button
               type="button"
-              onClick={onSignOut}
-              title="Sign out"
-              className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              onClick={onSyncNow}
+              disabled={isSyncing}
+              className="flex w-full items-center justify-between rounded-2xl bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-500/25 dark:text-amber-300"
             >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>Sign out</span>
+              <span className="inline-flex items-center gap-1.5">
+                <CloudUpload className="h-3.5 w-3.5" />
+                <span>{pendingSyncCount} pending sync</span>
+              </span>
+              <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`} />
             </button>
           )}
+          <div className="flex items-center justify-between">
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+                healthOnline
+                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                  : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+              }`}
+            >
+              {healthOnline ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+              <span>{healthOnline ? "Connected" : "Offline"}</span>
+            </div>
+            {authEnforced && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                title="Sign out"
+                className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Sign out</span>
+              </button>
+            )}
+          </div>
         </div>
       </aside>
 
@@ -131,6 +155,17 @@ export function AppShell({
             <span className="text-base font-bold tracking-tight">Smruthi</span>
           </div>
           <div className="flex items-center gap-1.5">
+            {pendingSyncCount > 0 && (
+              <button
+                type="button"
+                onClick={onSyncNow}
+                aria-label="Sync pending offline changes"
+                className="inline-flex h-9 items-center gap-1 rounded-xl bg-amber-500/15 px-2.5 text-xs font-bold text-amber-600 dark:text-amber-400"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`} />
+                <span>{pendingSyncCount}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenSearch}

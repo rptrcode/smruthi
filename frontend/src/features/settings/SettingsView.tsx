@@ -1,16 +1,21 @@
 import { useEffect, useState } from "react";
 import {
   Bell,
+  CloudUpload,
   Database,
   HardDrive,
   Monitor,
   Moon,
+  RefreshCw,
   RotateCcw,
   Save,
   Server,
   Sun,
+  Trash2,
 } from "lucide-react";
 import { apiGet, apiPost, apiPut } from "../../lib/apiClient";
+import { getCacheStats } from "../../lib/offlineDb";
+import { clearOfflineCacheAndRefresh, flushOutbox, useSyncStatus } from "../../lib/syncEngine";
 import type {
   AppSettings,
   BackupStatus,
@@ -40,10 +45,18 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
   const [sysInfo, setSysInfo] = useState<SystemInfo | null>(null);
   const [backup, setBackup] = useState<BackupStatus | null>(null);
   const [saving, setSaving] = useState(false);
+  const [cachedCount, setCachedCount] = useState(0);
+  const syncStatus = useSyncStatus();
 
   useEffect(() => {
     setDraft(settings);
   }, [settings]);
+
+  useEffect(() => {
+    getCacheStats()
+      .then((s) => setCachedCount(s.cachedEntries))
+      .catch(() => {});
+  }, [syncStatus.pendingCount, syncStatus.lastSyncedAt]);
 
   useEffect(() => {
     Promise.all([
@@ -292,7 +305,60 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
       </section>
 
       {/* Diagnostics & Backups */}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-3">
+        <section className="surface-card rounded-3xl p-6">
+          <div className="flex items-center gap-2">
+            <CloudUpload className="h-4 w-4 text-amber-500" />
+            <h2 className="text-base font-semibold">Offline Cache & Sync</h2>
+          </div>
+          <dl className="mt-4 space-y-2 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-[var(--text-muted)]">Connection</dt>
+              <dd className="font-semibold">{syncStatus.isOnline ? "Online" : "Offline"}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-[var(--text-muted)]">Pending Outbox</dt>
+              <dd className="font-semibold">{syncStatus.pendingCount}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-[var(--text-muted)]">Cached Collections</dt>
+              <dd>{cachedCount}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-[var(--text-muted)]">Last Synced</dt>
+              <dd className="text-xs">
+                {syncStatus.lastSyncedAt ? new Date(syncStatus.lastSyncedAt).toLocaleTimeString() : "—"}
+              </dd>
+            </div>
+          </dl>
+          <div className="mt-4 flex gap-2">
+            <button
+              type="button"
+              disabled={syncStatus.isSyncing}
+              onClick={async () => {
+                const res = await flushOutbox();
+                showToast(res.synced > 0 ? `Synced ${res.synced} queued item(s)` : "Already up to date");
+              }}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${syncStatus.isSyncing ? "animate-spin" : ""}`} />
+              <span>Sync Now</span>
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await clearOfflineCacheAndRefresh();
+                setCachedCount(0);
+                showToast("Offline read cache cleared");
+              }}
+              title="Clear local read cache"
+              className="inline-flex items-center justify-center rounded-xl border border-[var(--border-strong)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </section>
+
         <section className="surface-card rounded-3xl p-6">
           <div className="flex items-center gap-2">
             <HardDrive className="h-4 w-4 text-emerald-500" />
