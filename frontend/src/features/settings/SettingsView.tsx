@@ -13,6 +13,7 @@ import {
   Sun,
   Trash2,
 } from "lucide-react";
+import { IconTile } from "../../components/IconTile";
 import { apiGet, apiPost, apiPut } from "../../lib/apiClient";
 import { getCacheStats } from "../../lib/offlineDb";
 import {
@@ -25,6 +26,8 @@ import {
   type PushConfigResponse,
 } from "../../lib/pushClient";
 import { clearOfflineCacheAndRefresh, flushOutbox, useSyncStatus } from "../../lib/syncEngine";
+import { applyLanguage, useI18n } from "../../lib/i18n";
+import { applyTheme, THEME_STYLES } from "../../lib/theme";
 import type {
   AppSettings,
   BackupStatus,
@@ -37,6 +40,7 @@ import type {
 
 interface SettingsViewProps {
   settings: AppSettings;
+  onPreviewUiPrefs?: (preview: { language?: AppSettings["language"]; show_icon_labels?: boolean }) => void;
   onSettingsUpdated: (updated: AppSettings) => void;
   showToast: (msg: string) => void;
 }
@@ -48,7 +52,8 @@ function formatBytes(bytes?: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export function SettingsView({ settings, onSettingsUpdated, showToast }: SettingsViewProps) {
+export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, showToast }: SettingsViewProps) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState<AppSettings>(settings);
   const [books, setBooks] = useState<JournalBook[]>([]);
   const [sysInfo, setSysInfo] = useState<SystemInfo | null>(null);
@@ -63,6 +68,23 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
   useEffect(() => {
     setDraft(settings);
   }, [settings]);
+
+  useEffect(() => {
+    applyTheme(draft.theme, draft.theme_style, false);
+    applyLanguage(draft.language, false);
+    onPreviewUiPrefs?.({
+      language: draft.language,
+      show_icon_labels: draft.show_icon_labels,
+    });
+  }, [draft.theme, draft.theme_style, draft.language, draft.show_icon_labels, onPreviewUiPrefs]);
+
+  useEffect(() => {
+    return () => {
+      applyTheme(settings.theme, settings.theme_style, false);
+      applyLanguage(settings.language, false);
+      onPreviewUiPrefs?.({});
+    };
+  }, [settings.theme, settings.theme_style, settings.language, onPreviewUiPrefs]);
 
   useEffect(() => {
     getPushConfig().then(setPushCfg).catch(() => {});
@@ -95,6 +117,9 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
       const updated = await apiPut<AppSettings>("/api/settings", {
         default_tab: draft.default_tab,
         theme: draft.theme,
+        theme_style: draft.theme_style,
+        language: draft.language,
+        show_icon_labels: draft.show_icon_labels,
         default_region: draft.default_region,
         default_journal_book: draft.default_journal_book,
         default_task_view: draft.default_task_view,
@@ -127,71 +152,148 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
   }
 
   const themeOptions: { id: ThemeType; label: string; icon: typeof Sun }[] = [
-    { id: "system", label: "System", icon: Monitor },
-    { id: "light", label: "Light", icon: Sun },
-    { id: "dark", label: "Dark", icon: Moon },
+    { id: "system", label: t("settings_mode_system"), icon: Monitor },
+    { id: "light", label: t("settings_mode_light"), icon: Sun },
+    { id: "dark", label: t("settings_mode_dark"), icon: Moon },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Synced user preferences (SQLite) & read-only server diagnostics (`config.yaml`).
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-bold tracking-tight sm:text-2xl">{t("settings_title")}</h1>
+          <p className="hidden text-sm text-[var(--text-muted)] sm:block">
+            {t("settings_subtitle")}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--border-strong)] px-3.5 py-2 text-sm font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)]"
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span>Reset</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-50"
-          >
-            <Save className="h-4 w-4" />
-            <span>{saving ? "Saving…" : "Save Changes"}</span>
-          </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <IconTile icon={RotateCcw} label={t("settings_reset")} showLabel={false} onClick={handleReset} />
+          <IconTile icon={Save} label={t("settings_save")} tone="accent" showLabel={false} disabled={saving} onClick={handleSave} />
         </div>
       </div>
 
-      {/* Appearance */}
-      <section className="surface-card rounded-3xl p-6">
-        <h2 className="text-base font-semibold">Appearance</h2>
-        <p className="mt-0.5 text-xs text-[var(--text-muted)]">Choose your preferred color theme across devices.</p>
-        <div className="mt-4 grid grid-cols-3 gap-3">
-          {themeOptions.map((opt) => {
-            const Icon = opt.icon;
-            const active = draft.theme === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setDraft((d) => ({ ...d, theme: opt.id }))}
-                className={`flex flex-col items-center gap-2 rounded-2xl border p-4 text-sm font-medium transition ${
-                  active
-                    ? "border-indigo-500 bg-[var(--accent-soft)] text-indigo-600 dark:text-indigo-300"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span>{opt.label}</span>
-              </button>
-            );
-          })}
+      {/* Appearance & Language */}
+      <section className="surface-card rounded-2xl p-4 sm:rounded-3xl sm:p-6">
+        <h2 className="text-base font-semibold">{t("settings_appearance")}</h2>
+        <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+          {t("settings_appearance_desc")}
+        </p>
+
+        <div className="mt-4">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            {t("settings_language")}
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:max-w-xs">
+            {(
+              [
+                { id: "kn", label: "ಕನ್ನಡ" },
+                { id: "en", label: "English" },
+              ] as const
+            ).map((opt) => {
+              const active = draft.language === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setDraft((d) => ({ ...d, language: opt.id }))}
+                  className={`rounded-2xl border px-3 py-2.5 text-sm font-semibold transition ${
+                    active
+                      ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <label className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-subtle)] px-4 py-3">
+          <div>
+            <div className="text-sm font-semibold">{t("settings_show_icon_labels")}</div>
+            <div className="text-xs text-[var(--text-muted)]">{t("settings_show_icon_labels_desc")}</div>
+          </div>
+          <input
+            type="checkbox"
+            checked={draft.show_icon_labels}
+            onChange={(e) => setDraft((d) => ({ ...d, show_icon_labels: e.target.checked }))}
+            className="h-4 w-4 shrink-0 accent-[var(--accent-primary)]"
+          />
+        </label>
+
+        <div className="mt-4">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            {t("settings_color_mode")}
+          </div>
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+            {themeOptions.map((opt) => {
+              const Icon = opt.icon;
+              const active = draft.theme === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setDraft((d) => ({ ...d, theme: opt.id }))}
+                  className={`flex flex-col items-center gap-1.5 rounded-2xl border p-3 text-xs font-medium transition sm:gap-2 sm:p-4 sm:text-sm ${
+                    active
+                      ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
+                  }`}
+                >
+                  <Icon className="h-5 w-5" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-5">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            {t("settings_theme_style")}
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+            {THEME_STYLES.map((style) => {
+              const active = draft.theme_style === style.id;
+              return (
+                <button
+                  key={style.id}
+                  type="button"
+                  onClick={() => setDraft((d) => ({ ...d, theme_style: style.id }))}
+                  className={`flex items-center gap-3 rounded-2xl border p-3.5 text-left transition ${
+                    active
+                      ? "border-[var(--accent-primary)] bg-[var(--accent-soft)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 hover:border-[var(--border-strong)]"
+                  }`}
+                >
+                  <span
+                    className="h-9 w-9 shrink-0 rounded-xl border border-black/15 shadow-inner dark:border-white/20"
+                    style={{ background: style.swatch }}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0">
+                    <span
+                      className={`block truncate text-sm font-semibold ${
+                        active ? "text-[var(--accent-primary)]" : "text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {style.label}
+                    </span>
+                    <span className="block truncate text-[11px] text-[var(--text-muted)]">
+                      {style.description}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
       {/* Workspace Defaults */}
-      <section className="surface-card rounded-3xl p-6">
-        <h2 className="text-base font-semibold">Defaults</h2>
+      <section className="surface-card rounded-2xl p-4 sm:rounded-3xl sm:p-6">
+        <h2 className="text-base font-semibold">{t("settings_defaults")}</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Default Tab</span>
@@ -269,14 +371,24 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
               className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none"
             />
           </label>
+
+          <label className="flex items-center justify-between rounded-2xl bg-[var(--bg-subtle)] px-4 py-3 sm:col-span-2">
+            <span className="text-sm font-medium">{t("settings_show_completed_tasks")}</span>
+            <input
+              type="checkbox"
+              checked={draft.show_completed_tasks}
+              onChange={(e) => setDraft((d) => ({ ...d, show_completed_tasks: e.target.checked }))}
+              className="h-4 w-4 accent-[var(--accent-primary)]"
+            />
+          </label>
         </div>
       </section>
 
       {/* Reminders */}
-      <section className="surface-card rounded-3xl p-6">
+      <section className="surface-card rounded-2xl p-4 sm:rounded-3xl sm:p-6">
         <div className="flex items-center gap-2">
           <Bell className="h-4 w-4 text-amber-500" />
-          <h2 className="text-base font-semibold">Reminders</h2>
+          <h2 className="text-base font-semibold">{t("settings_reminders")}</h2>
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-subtle)] p-4">
@@ -295,7 +407,7 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
                 type="checkbox"
                 checked={draft.task_reminders_enabled}
                 onChange={(e) => setDraft((d) => ({ ...d, task_reminders_enabled: e.target.checked }))}
-                className="h-4 w-4 accent-indigo-600"
+                className="h-4 w-4 accent-[var(--accent-primary)]"
               />
             </div>
           </div>
@@ -316,7 +428,7 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
                 type="checkbox"
                 checked={draft.habit_reminder_enabled}
                 onChange={(e) => setDraft((d) => ({ ...d, habit_reminder_enabled: e.target.checked }))}
-                className="h-4 w-4 accent-indigo-600"
+                className="h-4 w-4 accent-[var(--accent-primary)]"
               />
             </div>
           </div>
@@ -363,7 +475,7 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
                 className={`rounded-xl px-3.5 py-2 text-xs font-semibold ${
                   pushSubscribed
                     ? "border border-[var(--border-strong)] bg-[var(--bg-surface)]"
-                    : "bg-indigo-600 text-white"
+                    : "btn-accent"
                 }`}
               >
                 {pushSubscribed ? "Disable" : "Enable Push"}
@@ -428,7 +540,7 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
                 const res = await flushOutbox();
                 showToast(res.synced > 0 ? `Synced ${res.synced} queued item(s)` : "Already up to date");
               }}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+              className="btn-accent inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${syncStatus.isSyncing ? "animate-spin" : ""}`} />
               <span>Sync Now</span>
@@ -479,7 +591,7 @@ export function SettingsView({ settings, onSettingsUpdated, showToast }: Setting
 
         <section className="surface-card rounded-3xl p-6">
           <div className="flex items-center gap-2">
-            <Server className="h-4 w-4 text-indigo-500" />
+            <Server className="h-4 w-4 text-[var(--accent-primary)]" />
             <h2 className="text-base font-semibold">Server Diagnostics</h2>
           </div>
           {sysInfo ? (

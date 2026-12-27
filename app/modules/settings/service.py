@@ -37,6 +37,11 @@ class SettingsService:
         return AppSettings(
             default_tab=str(stored.get("default_tab", DEFAULT_SETTINGS.default_tab)),
             theme=str(stored.get("theme", DEFAULT_SETTINGS.theme)),
+            theme_style=str(stored.get("theme_style", DEFAULT_SETTINGS.theme_style)),
+            language=str(stored.get("language", DEFAULT_SETTINGS.language)),
+            show_icon_labels=bool(
+                stored.get("show_icon_labels", DEFAULT_SETTINGS.show_icon_labels)
+            ),
             default_region=str(stored.get("default_region", DEFAULT_SETTINGS.default_region)),
             default_journal_book=str(
                 stored.get("default_journal_book", DEFAULT_SETTINGS.default_journal_book)

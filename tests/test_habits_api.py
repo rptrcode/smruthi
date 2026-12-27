@@ -80,3 +80,56 @@ def test_habit_checkin_is_idempotent_and_undoable(
     assert undone.status_code == 200
     assert undone.json()["checked_today"] is False
     assert undone.json()["days"][-1] == {"date": today_iso, "completed": False}
+
+
+def test_habits_custom_date_ranges_and_checked_today_accuracy(
+    db_and_client: tuple[Path, TestClient],
+) -> None:
+    _, client = db_and_client
+    today = date.today()
+    today_iso = today.isoformat()
+    habit_id = client.post("/api/habits", json={"name": "Stretch"}).json()["id"]
+
+    # Check in today and on a historical date in a past month
+    past_start = date(2025, 1, 1)
+    past_end = date(2025, 12, 31)
+    past_day = "2025-06-15"
+    assert client.post(f"/api/habits/{habit_id}/checkins").status_code == 200
+    res_past_checkin = client.post(
+        f"/api/habits/{habit_id}/checkins?start_date={past_start.isoformat()}&end_date={past_end.isoformat()}",
+        json={"check_date": past_day},
+    )
+    assert res_past_checkin.status_code == 200
+    habit_year = res_past_checkin.json()
+    assert len(habit_year["days"]) == 365
+    assert habit_year["days"][0]["date"] == "2025-01-01"
+    assert habit_year["days"][-1]["date"] == "2025-12-31"
+    # checked_today must reflect today even though 2025 does not include today
+    if today.year != 2025:
+        assert habit_year["checked_today"] is True
+    by_date = {d["date"]: d["completed"] for d in habit_year["days"]}
+    assert by_date[past_day] is True
+    assert by_date["2025-06-14"] is False
+
+    # GET with custom quarterly range
+    q2 = client.get("/api/habits?start_date=2025-04-01&end_date=2025-06-30")
+    assert q2.status_code == 200
+    q2_habit = q2.json()[0]
+    assert len(q2_habit["days"]) == 91
+    assert {d["date"]: d["completed"] for d in q2_habit["days"]}[past_day] is True
+    assert q2_habit["checked_today"] is True
+
+    # Undo historical check-in while preserving custom range
+    undone = client.delete(
+        f"/api/habits/{habit_id}/checkins/{past_day}?start_date=2025-06-01&end_date=2025-06-30"
+    )
+    assert undone.status_code == 200
+    assert len(undone.json()["days"]) == 30
+    assert {d["date"]: d["completed"] for d in undone.json()["days"]}[past_day] is False
+    assert undone.json()["checked_today"] is True
+
+    # Invalid range validation
+    assert client.get("/api/habits?start_date=2025-01-01").status_code == 422
+    assert client.get("/api/habits?start_date=2025-02-01&end_date=2025-01-01").status_code == 422
+    assert client.get("/api/habits?start_date=2024-01-01&end_date=2025-12-31").status_code == 422
+    assert today_iso  # keep unused check clean

@@ -1,23 +1,30 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertCircle,
   Bell,
   Calendar,
+  CalendarClock,
   CalendarPlus,
   Check,
+  CheckCircle2,
   CheckSquare,
   ChevronDown,
   ChevronRight,
+  Clock,
   FolderKanban,
-  LayoutGrid,
+  Layers,
   Lightbulb,
   Link2,
-  List,
   Plus,
   Repeat,
+  Sun,
   Trash2,
   X,
 } from "lucide-react";
+import { FanOutControls, TopBarAction, useFanOut } from "../../components/FanOutContext";
+import { IconTile } from "../../components/IconTile";
 import { apiDelete, apiGet, apiPost, apiPut } from "../../lib/apiClient";
+import { useI18n } from "../../lib/i18n";
 import { downloadIcsEvent } from "../../lib/icsExport";
 import type { ProjectStatus, RecurrenceType, TaskItem, TaskProject } from "../../types/api";
 
@@ -62,12 +69,14 @@ export function TasksView({
   onOpenSourceNote,
   showToast,
 }: TasksViewProps) {
+  const { t } = useI18n();
+  const { closeFanOut } = useFanOut();
   const [projects, setProjects] = useState<TaskProject[]>([]);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterView, setFilterView] = useState<FilterView>("all");
   const [selectedProjectId, setSelectedProjectId] = useState<string>("all");
-  const [layoutMode, setLayoutMode] = useState<LayoutMode>("tree");
+  const layoutMode = "tree" as LayoutMode;
   const [collapsedProjects, setCollapsedProjects] = useState<Record<string, boolean>>({});
   const [expandedTasks, setExpandedTasks] = useState<Record<string, boolean>>({});
   const [subtaskDrafts, setSubtaskDrafts] = useState<Record<string, string>>({});
@@ -332,7 +341,7 @@ export function TasksView({
                 <button
                   type="button"
                   onClick={() => onOpenSourceNote(task.source_entry_id!)}
-                  className="inline-flex items-center gap-1 font-medium text-indigo-500 hover:underline"
+                  className="inline-flex items-center gap-1 font-medium text-[var(--accent-primary)] hover:underline"
                 >
                   <Link2 className="h-3 w-3" />
                   Source Journal note
@@ -352,7 +361,7 @@ export function TasksView({
                         type="checkbox"
                         checked={sub.is_completed}
                         onChange={() => handleToggleSubtask(task.id, sub.id, sub.is_completed)}
-                        className="h-3.5 w-3.5 accent-indigo-600"
+                        className="h-3.5 w-3.5 accent-[var(--accent-primary)]"
                       />
                       <span className={sub.is_completed ? "line-through text-[var(--text-muted)]" : ""}>{sub.title}</span>
                     </label>
@@ -400,7 +409,7 @@ export function TasksView({
                 }}
                 title="Add to Calendar (.ics)"
                 aria-label="Add to Calendar"
-                className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-indigo-500/10 hover:text-indigo-500"
+                className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)]"
               >
                 <CalendarPlus className="h-3.5 w-3.5" />
               </button>
@@ -437,129 +446,106 @@ export function TasksView({
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="surface-card rounded-3xl p-5 sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-600 dark:text-sky-400">
-              <CheckSquare className="h-3.5 w-3.5" />
-              <span>Projects & Execution</span>
-            </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight">Tasks</h1>
-          </div>
+      <TopBarAction>
+        <IconTile
+          icon={Plus}
+          label={t("tasks_new")}
+          tone="accent"
+          showLabel={false}
+          className="!h-10 !w-10"
+          onClick={() => {
+            closeFanOut();
+            setShowNewTask(true);
+          }}
+        />
+      </TopBarAction>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowOutlineModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs font-semibold transition hover:border-indigo-400"
-            >
-              <Lightbulb className="h-4 w-4 text-amber-500" />
-              <span>+ Idea / Project</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowNewTask(true)}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 hover:brightness-110"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Add Task</span>
-            </button>
-          </div>
-        </div>
-
-        {/* View Filters + Layout Toggle */}
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-1.5">
+      <FanOutControls>
+        <div className="space-y-3">
+          <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5">
             {(
               [
-                { id: "all", label: `All (${counts.all})` },
-                { id: "today", label: `Today (${counts.today})` },
-                { id: "overdue", label: `Overdue (${counts.overdue})` },
-                { id: "upcoming", label: `Upcoming (${counts.upcoming})` },
-                { id: "someday", label: `Someday (${counts.someday})` },
-                { id: "completed", label: `Done (${counts.completed})` },
+                { id: "all", icon: Layers, label: t("tasks_filter_all"), count: counts.all },
+                { id: "today", icon: Sun, label: t("tasks_filter_today"), count: counts.today },
+                { id: "overdue", icon: AlertCircle, label: t("tasks_filter_overdue"), count: counts.overdue, tone: "warm" as const },
+                { id: "upcoming", icon: CalendarClock, label: t("tasks_filter_upcoming"), count: counts.upcoming },
+                { id: "someday", icon: Clock, label: t("tasks_filter_someday"), count: counts.someday },
+                { id: "completed", icon: CheckCircle2, label: t("tasks_filter_done"), count: counts.completed },
               ] as const
             ).map((f) => (
-              <button
+              <IconTile
                 key={f.id}
-                type="button"
-                onClick={() => setFilterView(f.id)}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  filterView === f.id
-                    ? "bg-indigo-600 text-white"
-                    : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {f.label}
-              </button>
+                icon={f.icon}
+                label={f.label}
+                tone={"tone" in f ? f.tone : "default"}
+                active={filterView === f.id}
+                badge={f.count}
+                onClick={() => {
+                  setFilterView(f.id);
+                  closeFanOut();
+                }}
+              />
             ))}
+            <IconTile
+              icon={Lightbulb}
+              label={t("tasks_new_project")}
+              tone="warm"
+              onClick={() => {
+                closeFanOut();
+                setShowOutlineModal(true);
+              }}
+            />
           </div>
 
-          <div className="inline-flex rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1">
-            <button
-              type="button"
-              onClick={() => setLayoutMode("tree")}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold ${
-                layoutMode === "tree" ? "bg-[var(--bg-surface)] shadow-sm" : "text-[var(--text-muted)]"
-              }`}
-            >
-              <List className="h-3.5 w-3.5" />
-              <span>Tree</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setLayoutMode("board")}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold ${
-                layoutMode === "board" ? "bg-[var(--bg-surface)] shadow-sm" : "text-[var(--text-muted)]"
-              }`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              <span>Board</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Project Pills */}
-        {projects.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-3">
-            <FolderKanban className="mr-1 h-3.5 w-3.5 text-[var(--text-muted)]" />
-            <button
-              type="button"
-              onClick={() => setSelectedProjectId("all")}
-              className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                selectedProjectId === "all" ? "bg-[var(--accent-soft)] text-indigo-600 dark:text-indigo-300" : "text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
-              }`}
-            >
-              All Projects
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedProjectId("inbox")}
-              className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                selectedProjectId === "inbox" ? "bg-[var(--accent-soft)] text-indigo-600 dark:text-indigo-300" : "text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
-              }`}
-            >
-              Inbox
-            </button>
-            {projects.map((p) => (
+          {projects.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[var(--border-subtle)] pt-2.5">
+              <FolderKanban className="mr-1 h-4 w-4 shrink-0 text-[var(--text-muted)]" />
               <button
-                key={p.id}
                 type="button"
-                onClick={() => setSelectedProjectId(p.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-                  selectedProjectId === p.id
-                    ? "bg-[var(--accent-soft)] font-semibold text-indigo-600 dark:text-indigo-300"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                onClick={() => {
+                  setSelectedProjectId("all");
+                  closeFanOut();
+                }}
+                className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                  selectedProjectId === "all" ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]" : "text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
                 }`}
               >
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
-                <span>{p.name}</span>
+                {t("tasks_all_projects")}
               </button>
-            ))}
-          </div>
-        )}
-      </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedProjectId("inbox");
+                  closeFanOut();
+                }}
+                className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                  selectedProjectId === "inbox" ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]" : "text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                }`}
+              >
+                {t("tasks_inbox")}
+              </button>
+              {projects.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedProjectId(p.id);
+                    closeFanOut();
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+                    selectedProjectId === p.id
+                      ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-primary)]"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  }`}
+                >
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
+                  <span>{p.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </FanOutControls>
 
       {/* Body */}
       {loading ? (
@@ -653,7 +639,7 @@ export function TasksView({
                 placeholder="What needs to be done?"
                 required
                 autoFocus
-                className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2.5 text-sm font-semibold outline-none focus:border-indigo-500"
+                className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2.5 text-sm font-semibold outline-none focus:border-[var(--accent-primary)]"
               />
               <textarea
                 rows={2}
@@ -734,7 +720,7 @@ export function TasksView({
                 <button type="button" onClick={() => setShowNewTask(false)} className="rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm">
                   Cancel
                 </button>
-                <button type="submit" className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-500">
+                <button type="submit" className="btn-accent rounded-xl px-5 py-2 text-sm font-semibold">
                   Create Task
                 </button>
               </div>
@@ -803,7 +789,7 @@ export function TasksView({
                 <button type="button" onClick={() => setShowOutlineModal(false)} className="rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm">
                   Cancel
                 </button>
-                <button type="submit" className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-500">
+                <button type="submit" className="btn-accent rounded-xl px-5 py-2 text-sm font-semibold">
                   Save Outline
                 </button>
               </div>

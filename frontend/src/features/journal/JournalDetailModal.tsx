@@ -117,7 +117,7 @@ export function JournalDetailModal({
       >
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-6 py-4">
           <div>
-            <span className="inline-flex rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs font-semibold text-indigo-600 dark:text-indigo-300">
+            <span className="inline-flex rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-primary)]">
               {bookName}
             </span>
             <h2 className="mt-1.5 text-xl font-bold leading-snug">{entry.title || "(Untitled Entry)"}</h2>
@@ -177,7 +177,7 @@ export function JournalDetailModal({
               </h3>
               {!isTrashed && (
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--accent-soft)]">
-                  <ImagePlus className="h-3.5 w-3.5 text-indigo-500" />
+                  <ImagePlus className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
                   <span>{uploading ? "Uploading…" : "Add Photo"}</span>
                   <input
                     type="file"
@@ -253,7 +253,7 @@ export function JournalDetailModal({
               <button
                 type="button"
                 onClick={() => onEdit(entry)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+                className="btn-accent inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 <span>Edit Entry</span>

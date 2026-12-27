@@ -164,6 +164,48 @@ def test_voice_note_keeps_audio_on_transcription_failure_and_recovers_on_retry(
     with TestClient(app) as client:
         retried = client.post(f"/api/voice-notes/{vn_id}/retry")
         assert retried.status_code == 200
-        assert retried.json()["status"] == "ready"
+        assert retried.json()["status"] == "pending"
         assert retried.json()["error_message"] is None
-        assert retried.json()["transcript"]
+
+        # BackgroundTasks run inside TestClient before returning, so transcript is ready on GET
+        recovered = client.get(f"/api/voice-notes/{vn_id}").json()
+        assert recovered["status"] == "ready"
+        assert recovered["error_message"] is None
+        assert recovered["transcript"]
+
+
+def test_faster_whisper_transcriber_caches_loaded_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+    import types
+
+    from app.modules.media import transcriber as tx_mod
+
+    tx_mod._MODEL_CACHE.clear()
+    load_calls: list[tuple[str, str, str]] = []
+
+    class _FakeSeg:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+    class _FakeWhisperModel:
+        def __init__(self, model_name: str, device: str = "auto", compute_type: str = "int8") -> None:
+            load_calls.append((model_name, device, compute_type))
+
+        def transcribe(self, path: str, language: str | None = None):
+            return [_FakeSeg("hello"), _FakeSeg("world")], None
+
+    fake_module = types.ModuleType("faster_whisper")
+    fake_module.WhisperModel = _FakeWhisperModel  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "faster_whisper", fake_module)
+
+    audio = tmp_path / "sample.wav"
+    audio.write_bytes(b"RIFF")
+
+    first = tx_mod.FasterWhisperTranscriber(model="base")
+    second = tx_mod.FasterWhisperTranscriber(model="base")
+    assert first.transcribe(audio) == "hello world"
+    assert second.transcribe(audio) == "hello world"
+    assert load_calls == [("base", "auto", "int8")]
+    tx_mod._MODEL_CACHE.clear()

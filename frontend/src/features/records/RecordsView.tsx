@@ -8,19 +8,20 @@ import {
   FileText,
   HeartPulse,
   ImagePlus,
-  LayoutGrid,
+  Layers,
   MapPin,
   Package,
   Plus,
-  Search,
-  Table2,
   Trash2,
   User,
   Wrench,
   X,
 } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
+import { FanOutControls, TopBarAction, useFanOut } from "../../components/FanOutContext";
+import { IconTile } from "../../components/IconTile";
 import { apiDelete, apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
+import { useI18n, type MessageKey } from "../../lib/i18n";
 import { downloadIcsEvent } from "../../lib/icsExport";
 import type { Attachment, RecordItem, RecordsSummary, RecordType } from "../../types/api";
 
@@ -46,12 +47,13 @@ export function RecordsView({
   onCreateReminderTask,
   showToast,
 }: RecordsViewProps) {
+  const { t } = useI18n();
+  const { closeFanOut } = useFanOut();
   const [summary, setSummary] = useState<RecordsSummary | null>(null);
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedType, setSelectedType] = useState<string>("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const viewMode = "grid" as "grid" | "table";
   const [detailRecord, setDetailRecord] = useState<RecordItem | null>(null);
   const [detailPhotos, setDetailPhotos] = useState<Attachment[]>([]);
   const [editingRecord, setEditingRecord] = useState<RecordItem | null | undefined>(undefined);
@@ -77,7 +79,6 @@ export function RecordsView({
       } else if (selectedType !== "all") {
         params.set("record_type", selectedType);
       }
-      if (searchQuery.trim()) params.set("q", searchQuery.trim());
       const qs = params.toString();
 
       const [sum, list] = await Promise.all([
@@ -91,7 +92,7 @@ export function RecordsView({
     } finally {
       setLoading(false);
     }
-  }, [selectedType, searchQuery, showToast]);
+  }, [selectedType, showToast]);
 
   useEffect(() => {
     void loadData();
@@ -190,105 +191,72 @@ export function RecordsView({
     }
   }
 
+  const recordTypeLabel = (type: RecordType): string => {
+    const map: Record<RecordType, MessageKey> = {
+      item: "records_type_item",
+      document: "records_type_document",
+      maintenance: "records_type_maintenance",
+      health: "records_type_health",
+      person: "records_type_person",
+      place: "records_type_place",
+    };
+    return t(map[type]);
+  };
+
   return (
-    <div className="space-y-5">
-      <div className="surface-card rounded-3xl p-5 sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              <Archive className="h-3.5 w-3.5" />
-              <span>Personal Memory Vault</span>
-            </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight">Records</h1>
-          </div>
-          <button
-            type="button"
-            onClick={() => openEditor(null)}
-            className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 hover:brightness-110"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Record</span>
-          </button>
-        </div>
+    <div className="space-y-3.5 sm:space-y-5">
+      <TopBarAction>
+        <IconTile
+          icon={Plus}
+          label={t("records_new")}
+          tone="accent"
+          showLabel={false}
+          className="!h-10 !w-10"
+          onClick={() => {
+            closeFanOut();
+            openEditor(null);
+          }}
+        />
+      </TopBarAction>
 
-        {/* Collection Chips */}
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSelectedType("all")}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
-              selectedType === "all" ? "bg-indigo-600 text-white" : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
-            }`}
-          >
-            All ({summary?.total ?? 0})
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedType("expiring")}
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold ${
-              selectedType === "expiring"
-                ? "bg-amber-500 text-slate-950"
-                : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-            }`}
-          >
-            <AlertTriangle className="h-3 w-3" />
-            <span>Expiring Soon ({summary?.expiring_soon ?? 0})</span>
-          </button>
-          {(Object.entries(RECORD_META) as [RecordType, (typeof RECORD_META)[RecordType]][]).map(([type, meta]) => {
-            const Icon = meta.icon;
-            return (
-              <button
-                key={type}
-                type="button"
-                onClick={() => setSelectedType(type)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                  selectedType === type ? "bg-indigo-600 text-white" : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>
-                  {meta.label} ({summary?.by_type?.[type] ?? 0})
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search items, documents, serial numbers, locations…"
-              className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 pl-10 pr-4 text-sm outline-none focus:border-indigo-500"
+      <FanOutControls>
+        <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5">
+          <IconTile
+            icon={Layers}
+            label={t("records_all")}
+            active={selectedType === "all"}
+            badge={summary?.total}
+            onClick={() => {
+              setSelectedType("all");
+              closeFanOut();
+            }}
+          />
+          <IconTile
+            icon={AlertTriangle}
+            label={t("records_expiring")}
+            tone="warm"
+            active={selectedType === "expiring"}
+            badge={summary?.expiring_soon}
+            onClick={() => {
+              setSelectedType("expiring");
+              closeFanOut();
+            }}
+          />
+          {(Object.entries(RECORD_META) as [RecordType, (typeof RECORD_META)[RecordType]][]).map(([type, meta]) => (
+            <IconTile
+              key={type}
+              icon={meta.icon}
+              label={recordTypeLabel(type)}
+              active={selectedType === type}
+              badge={summary?.by_type?.[type]}
+              onClick={() => {
+                setSelectedType(type);
+                closeFanOut();
+              }}
             />
-          </div>
-          <div className="inline-flex rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode("grid")}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold ${
-                viewMode === "grid" ? "bg-[var(--bg-surface)] shadow-sm" : "text-[var(--text-muted)]"
-              }`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              Grid
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("table")}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold ${
-                viewMode === "table" ? "bg-[var(--bg-surface)] shadow-sm" : "text-[var(--text-muted)]"
-              }`}
-            >
-              <Table2 className="h-3.5 w-3.5" />
-              Table
-            </button>
-          </div>
+          ))}
         </div>
-      </div>
+      </FanOutControls>
 
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -336,7 +304,7 @@ export function RecordsView({
               <article
                 key={rec.id}
                 onClick={() => setDetailRecord(rec)}
-                className="surface-card group cursor-pointer rounded-3xl p-5 transition hover:-translate-y-0.5 hover:border-indigo-400/60"
+                className="surface-card group cursor-pointer rounded-3xl p-5 transition hover:-translate-y-0.5 hover:border-[var(--accent-primary)]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${meta.color}`}>
@@ -347,7 +315,7 @@ export function RecordsView({
                     {rec.status}
                   </span>
                 </div>
-                <h3 className="mt-3 text-base font-bold group-hover:text-indigo-500">{rec.title}</h3>
+                <h3 className="mt-3 text-base font-bold group-hover:text-[var(--accent-primary)]">{rec.title}</h3>
                 {rec.subtitle && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{rec.subtitle}</p>}
                 <div className="mt-3 space-y-1 text-xs text-[var(--text-secondary)]">
                   {rec.location_or_storage && <div>Storage: {rec.location_or_storage}</div>}
@@ -408,7 +376,7 @@ export function RecordsView({
                 <div className="mb-2 flex items-center justify-between">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Scans & Photos ({detailPhotos.length})</h3>
                   <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold">
-                    <ImagePlus className="h-3.5 w-3.5 text-indigo-500" />
+                    <ImagePlus className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
                     <span>Upload</span>
                     <input type="file" accept="image/*" multiple onChange={(e) => handleUploadPhoto(detailRecord.id, e.target.files)} className="hidden" />
                   </label>
@@ -451,7 +419,7 @@ export function RecordsView({
                     }}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] px-3 py-2 text-xs font-semibold"
                   >
-                    <CalendarPlus className="h-3.5 w-3.5 text-indigo-500" />
+                    <CalendarPlus className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
                     .ics
                   </button>
                 )}
@@ -473,7 +441,7 @@ export function RecordsView({
                     setDetailRecord(null);
                     openEditor(r);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white"
+                  className="btn-accent inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
                   Edit
@@ -581,7 +549,7 @@ export function RecordsView({
               />
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setEditingRecord(undefined)} className="rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm">Cancel</button>
-                <button type="submit" className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white">Save</button>
+                <button type="submit" className="btn-accent rounded-xl px-5 py-2 text-sm font-semibold">Save</button>
               </div>
             </form>
           </div>

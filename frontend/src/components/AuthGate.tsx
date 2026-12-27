@@ -33,9 +33,11 @@ export function AuthGate({ onSignedIn }: AuthGateProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md">
       <div className="surface-card w-full max-w-md overflow-hidden rounded-3xl p-8">
         <div className="mb-6 flex items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 via-slate-900 to-amber-500 text-xl font-bold text-amber-100 shadow-lg">
-            ಸ್ಮೃ
-          </div>
+          <img
+            src="/icons/icon.svg"
+            alt="Smruthi"
+            className="h-14 w-14 rounded-2xl shadow-lg"
+          />
           <div>
             <h1 className="text-xl font-bold tracking-tight">ಸ್ಮೃತಿ (Smruthi)</h1>
             <p className="text-sm text-[var(--text-muted)]">Personal Journal, Vault & Daily Rhythm</p>
@@ -57,7 +59,7 @@ export function AuthGate({ onSignedIn }: AuthGateProps) {
                 autoComplete="current-password"
                 autoFocus
                 required
-                className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] py-3 pl-10 pr-4 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-soft)]"
               />
             </div>
           </div>
@@ -71,7 +73,7 @@ export function AuthGate({ onSignedIn }: AuthGateProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 transition hover:brightness-110 disabled:opacity-60"
+            className="btn-accent flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold shadow-md disabled:opacity-60"
           >
             <span>{submitting ? "Unlocking..." : "Unlock Smruthi"}</span>
             <ArrowRight className="h-4 w-4" />

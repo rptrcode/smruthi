@@ -46,15 +46,22 @@ def initialize_schema(path: Path) -> None:
 
 class HabitsRepository(Protocol):
     def list_habits(
-        self, *, window_dates: list[str], include_archived: bool = False
+        self,
+        *,
+        window_dates: list[str],
+        today_iso: str | None = None,
+        include_archived: bool = False,
     ) -> list[Habit]: ...
-    def get_habit(self, habit_id: str, *, window_dates: list[str]) -> Habit | None: ...
+    def get_habit(
+        self, habit_id: str, *, window_dates: list[str], today_iso: str | None = None
+    ) -> Habit | None: ...
     def create_habit(
         self,
         *,
         name: str,
         color: str,
         window_dates: list[str],
+        today_iso: str | None = None,
         habit_id: str | None = None,
     ) -> Habit: ...
     def update_habit(
@@ -62,6 +69,7 @@ class HabitsRepository(Protocol):
         habit_id: str,
         *,
         window_dates: list[str],
+        today_iso: str | None = None,
         name: str | None = None,
         color: str | None = None,
         sort_order: int | None = None,
@@ -69,10 +77,20 @@ class HabitsRepository(Protocol):
     ) -> Habit | None: ...
     def delete_habit(self, habit_id: str) -> bool: ...
     def record_checkin(
-        self, habit_id: str, check_date: str, *, window_dates: list[str]
+        self,
+        habit_id: str,
+        check_date: str,
+        *,
+        window_dates: list[str],
+        today_iso: str | None = None,
     ) -> Habit | None: ...
     def delete_checkin(
-        self, habit_id: str, check_date: str, *, window_dates: list[str]
+        self,
+        habit_id: str,
+        check_date: str,
+        *,
+        window_dates: list[str],
+        today_iso: str | None = None,
     ) -> Habit | None: ...
     def count_checkins(self, habit_id: str, check_date: str) -> int: ...
 
@@ -84,7 +102,11 @@ class SqliteHabitsRepository:
         self._path = path
 
     def list_habits(
-        self, *, window_dates: list[str], include_archived: bool = False
+        self,
+        *,
+        window_dates: list[str],
+        today_iso: str | None = None,
+        include_archived: bool = False,
     ) -> list[Habit]:
         where_sql = "" if include_archived else "WHERE is_archived = 0"
         with connect(self._path) as conn:
@@ -96,9 +118,11 @@ class SqliteHabitsRepository:
                 ORDER BY sort_order ASC, name COLLATE NOCASE ASC
                 """
             ).fetchall()
-            return self._hydrate_habits(conn, rows, window_dates)
+            return self._hydrate_habits(conn, rows, window_dates, today_iso=today_iso)
 
-    def get_habit(self, habit_id: str, *, window_dates: list[str]) -> Habit | None:
+    def get_habit(
+        self, habit_id: str, *, window_dates: list[str], today_iso: str | None = None
+    ) -> Habit | None:
         with connect(self._path) as conn:
             row = conn.execute(
                 """
@@ -110,7 +134,7 @@ class SqliteHabitsRepository:
             ).fetchone()
             if not row:
                 return None
-            return self._hydrate_habits(conn, [row], window_dates)[0]
+            return self._hydrate_habits(conn, [row], window_dates, today_iso=today_iso)[0]
 
     def create_habit(
         self,
@@ -118,6 +142,7 @@ class SqliteHabitsRepository:
         name: str,
         color: str,
         window_dates: list[str],
+        today_iso: str | None = None,
         habit_id: str | None = None,
     ) -> Habit:
         resolved_id = habit_id or f"hab-{uuid.uuid4().hex[:10]}"
@@ -136,7 +161,7 @@ class SqliteHabitsRepository:
                 )
             except sqlite3.IntegrityError as exc:
                 raise ConflictError(f"Habit '{name}' already exists.") from exc
-        habit = self.get_habit(resolved_id, window_dates=window_dates)
+        habit = self.get_habit(resolved_id, window_dates=window_dates, today_iso=today_iso)
         assert habit is not None
         return habit
 
@@ -145,6 +170,7 @@ class SqliteHabitsRepository:
         habit_id: str,
         *,
         window_dates: list[str],
+        today_iso: str | None = None,
         name: str | None = None,
         color: str | None = None,
         sort_order: int | None = None,
@@ -178,7 +204,7 @@ class SqliteHabitsRepository:
                     )
                 except sqlite3.IntegrityError as exc:
                     raise ConflictError(f"Habit '{name}' already exists.") from exc
-        return self.get_habit(habit_id, window_dates=window_dates)
+        return self.get_habit(habit_id, window_dates=window_dates, today_iso=today_iso)
 
     def delete_habit(self, habit_id: str) -> bool:
         with connect(self._path) as conn:
@@ -186,7 +212,12 @@ class SqliteHabitsRepository:
         return cursor.rowcount > 0
 
     def record_checkin(
-        self, habit_id: str, check_date: str, *, window_dates: list[str]
+        self,
+        habit_id: str,
+        check_date: str,
+        *,
+        window_dates: list[str],
+        today_iso: str | None = None,
     ) -> Habit | None:
         now = _utc_now_iso()
         with connect(self._path) as conn:
@@ -200,10 +231,15 @@ class SqliteHabitsRepository:
                 """,
                 (habit_id, check_date, now),
             )
-        return self.get_habit(habit_id, window_dates=window_dates)
+        return self.get_habit(habit_id, window_dates=window_dates, today_iso=today_iso)
 
     def delete_checkin(
-        self, habit_id: str, check_date: str, *, window_dates: list[str]
+        self,
+        habit_id: str,
+        check_date: str,
+        *,
+        window_dates: list[str],
+        today_iso: str | None = None,
     ) -> Habit | None:
         with connect(self._path) as conn:
             exists = conn.execute("SELECT 1 FROM habits WHERE id = ?", (habit_id,)).fetchone()
@@ -213,7 +249,7 @@ class SqliteHabitsRepository:
                 "DELETE FROM habit_checkins WHERE habit_id = ? AND check_date = ?",
                 (habit_id, check_date),
             )
-        return self.get_habit(habit_id, window_dates=window_dates)
+        return self.get_habit(habit_id, window_dates=window_dates, today_iso=today_iso)
 
     def count_checkins(self, habit_id: str, check_date: str) -> int:
         with connect(self._path) as conn:
@@ -228,26 +264,53 @@ class SqliteHabitsRepository:
         conn: sqlite3.Connection,
         rows: list[sqlite3.Row],
         window_dates: list[str],
+        *,
+        today_iso: str | None = None,
     ) -> list[Habit]:
         if not rows:
             return []
         habit_ids = [row["id"] for row in rows]
         id_placeholders = ",".join("?" for _ in habit_ids)
-        date_placeholders = ",".join("?" for _ in window_dates)
-        checkin_rows = conn.execute(
-            f"""
-            SELECT habit_id, check_date
-            FROM habit_checkins
-            WHERE habit_id IN ({id_placeholders})
-              AND check_date IN ({date_placeholders})
-            """,
-            [*habit_ids, *window_dates],
-        ).fetchall()
+        resolved_today = today_iso or (window_dates[-1] if window_dates else "")
+
+        checkin_rows: list[sqlite3.Row] = []
+        if window_dates:
+            start_iso, end_iso = window_dates[0], window_dates[-1]
+            if resolved_today and (resolved_today < start_iso or resolved_today > end_iso):
+                checkin_rows = conn.execute(
+                    f"""
+                    SELECT habit_id, check_date
+                    FROM habit_checkins
+                    WHERE habit_id IN ({id_placeholders})
+                      AND ((check_date BETWEEN ? AND ?) OR check_date = ?)
+                    """,
+                    [*habit_ids, start_iso, end_iso, resolved_today],
+                ).fetchall()
+            else:
+                checkin_rows = conn.execute(
+                    f"""
+                    SELECT habit_id, check_date
+                    FROM habit_checkins
+                    WHERE habit_id IN ({id_placeholders})
+                      AND check_date BETWEEN ? AND ?
+                    """,
+                    [*habit_ids, start_iso, end_iso],
+                ).fetchall()
+        elif resolved_today:
+            checkin_rows = conn.execute(
+                f"""
+                SELECT habit_id, check_date
+                FROM habit_checkins
+                WHERE habit_id IN ({id_placeholders})
+                  AND check_date = ?
+                """,
+                [*habit_ids, resolved_today],
+            ).fetchall()
+
         completed_by_habit: dict[str, set[str]] = {}
         for cr in checkin_rows:
             completed_by_habit.setdefault(cr["habit_id"], set()).add(cr["check_date"])
 
-        today_iso = window_dates[-1] if window_dates else ""
         result: list[Habit] = []
         for row in rows:
             done_dates = completed_by_habit.get(row["id"], set())
@@ -261,7 +324,7 @@ class SqliteHabitsRepository:
                     is_archived=bool(row["is_archived"]),
                     created_at=row["created_at"],
                     days=days,
-                    checked_today=(today_iso in done_dates),
+                    checked_today=(resolved_today in done_dates),
                 )
             )
         return result

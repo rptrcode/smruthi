@@ -45,7 +45,7 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry }: Journ
       <div className="surface-card rounded-3xl p-4 sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <CalendarIcon className="h-5 w-5 text-indigo-500" />
+            <CalendarIcon className="h-5 w-5 text-[var(--accent-primary)]" />
             <h2 className="text-lg font-bold tracking-tight">{monthTitle}</h2>
           </div>
           <div className="flex items-center gap-1.5">
@@ -106,9 +106,9 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry }: Journ
                 }}
                 className={`group relative aspect-square overflow-hidden rounded-2xl border p-1.5 text-left transition ${
                   isToday
-                    ? "border-indigo-500 ring-2 ring-indigo-500/25"
+                    ? "border-[var(--accent-primary)] ring-2 ring-[var(--accent-soft)]"
                     : dayEntries.length > 0
-                      ? "border-[var(--border-strong)] hover:border-indigo-400"
+                      ? "border-[var(--border-strong)] hover:border-[var(--accent-primary)]"
                       : "border-[var(--border-subtle)]/70 bg-[var(--bg-subtle)]/40 opacity-60"
                 }`}
               >
@@ -125,7 +125,7 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry }: Journ
                   <span
                     className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
                       isToday
-                        ? "bg-indigo-600 text-white"
+                        ? "btn-accent"
                         : firstPhoto
                           ? "bg-slate-950/60 text-white"
                           : "text-[var(--text-primary)]"
@@ -177,7 +177,7 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry }: Journ
                     setChooserDate(null);
                     onOpenEntry(entry);
                   }}
-                  className="flex w-full items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 px-3.5 py-3 text-left transition hover:border-indigo-400"
+                  className="flex w-full items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 px-3.5 py-3 text-left transition hover:border-[var(--accent-primary)]"
                 >
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold">{entry.title || "(Untitled)"}</div>

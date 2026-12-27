@@ -1,18 +1,26 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
+  Bookmark,
   BookOpen,
+  CheckCircle2,
   Edit3,
+  Heart,
   ImagePlus,
+  Library,
+  PauseCircle,
   Plus,
   Quote,
-  Search,
   Star,
   Trash2,
   UserCheck,
   X,
+  XCircle,
 } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
+import { FanOutControls, TopBarAction, useFanOut } from "../../components/FanOutContext";
+import { IconTile } from "../../components/IconTile";
 import { apiDelete, apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
+import { useI18n, type MessageKey } from "../../lib/i18n";
 import type {
   Attachment,
   BookFormat,
@@ -40,11 +48,12 @@ const SHELVES: { id: string; label: string }[] = [
 ];
 
 export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksViewProps) {
+  const { t } = useI18n();
+  const { closeFanOut } = useFanOut();
   const [summary, setSummary] = useState<BooksSummary | null>(null);
   const [books, setBooks] = useState<BookItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [shelf, setShelf] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
   const [detailBook, setDetailBook] = useState<BookItem | null>(null);
   const [detailPhotos, setDetailPhotos] = useState<Attachment[]>([]);
   const [editingBook, setEditingBook] = useState<BookItem | null | undefined>(undefined);
@@ -74,7 +83,6 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
       const params = new URLSearchParams();
       if (shelf === "lent") params.set("lent_only", "true");
       else if (shelf !== "all") params.set("status", shelf);
-      if (searchQuery.trim()) params.set("q", searchQuery.trim());
       const qs = params.toString();
 
       const [sum, list] = await Promise.all([
@@ -88,7 +96,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
     } finally {
       setLoading(false);
     }
-  }, [shelf, searchQuery, showToast]);
+  }, [shelf, showToast]);
 
   useEffect(() => {
     void loadData();
@@ -231,71 +239,67 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
     }
   }
 
+  const shelfLabel = (id: string): string => {
+    const map: Record<string, MessageKey> = {
+      all: "books_shelf_all",
+      reading: "books_shelf_reading",
+      to_read: "books_shelf_to_read",
+      finished: "books_shelf_finished",
+      wishlist: "books_shelf_wishlist",
+      paused: "books_shelf_paused",
+      dnf: "books_shelf_dnf",
+      lent: "books_stat_lent",
+    };
+    return map[id] ? t(map[id]) : id;
+  };
+
+  const shelfMeta: Record<string, { icon: typeof Library; count?: number }> = {
+    all: { icon: Library, count: summary?.total },
+    reading: { icon: BookOpen, count: summary?.by_status?.reading },
+    to_read: { icon: Bookmark, count: summary?.by_status?.to_read },
+    finished: { icon: CheckCircle2, count: summary?.by_status?.finished },
+    wishlist: { icon: Heart, count: summary?.by_status?.wishlist },
+    paused: { icon: PauseCircle, count: summary?.by_status?.paused },
+    dnf: { icon: XCircle, count: summary?.by_status?.dnf },
+    lent: { icon: UserCheck, count: summary?.lent_out },
+  };
+
   return (
-    <div className="space-y-5">
-      <div className="surface-card rounded-3xl p-5 sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-semibold text-indigo-600 dark:text-indigo-300">
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Personal Library</span>
-            </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight">Books & Reading</h1>
-          </div>
-          <button
-            type="button"
-            onClick={() => openEditor(null)}
-            className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 hover:brightness-110"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Book</span>
-          </button>
-        </div>
+    <div className="space-y-3.5 sm:space-y-5">
+      <TopBarAction>
+        <IconTile
+          icon={Plus}
+          label={t("books_new")}
+          tone="accent"
+          showLabel={false}
+          className="!h-10 !w-10"
+          onClick={() => {
+            closeFanOut();
+            openEditor(null);
+          }}
+        />
+      </TopBarAction>
 
-        {/* Reading Stats */}
-        {summary && (
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {[
-              { label: "Reading Now", val: summary.reading_now },
-              { label: "Finished This Year", val: summary.finished_this_year },
-              { label: "Pages Read", val: summary.pages_read.toLocaleString() },
-              { label: "Lent Out", val: summary.lent_out },
-            ].map((s) => (
-              <div key={s.label} className="rounded-2xl bg-[var(--bg-subtle)] px-4 py-3">
-                <div className="text-xs text-[var(--text-muted)]">{s.label}</div>
-                <div className="mt-0.5 text-xl font-bold">{s.val}</div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Shelf Pills */}
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          {SHELVES.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setShelf(s.id)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
-                shelf === s.id ? "bg-indigo-600 text-white" : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
+      <FanOutControls>
+        <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5">
+          {SHELVES.map((s) => {
+            const meta = shelfMeta[s.id] ?? { icon: BookOpen };
+            return (
+              <IconTile
+                key={s.id}
+                icon={meta.icon}
+                label={shelfLabel(s.id)}
+                active={shelf === s.id}
+                badge={meta.count}
+                onClick={() => {
+                  setShelf(s.id);
+                  closeFanOut();
+                }}
+              />
+            );
+          })}
         </div>
-
-        <div className="relative mt-4">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by title, author, or tag…"
-            className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2 pl-10 pr-4 text-sm outline-none focus:border-indigo-500"
-          />
-        </div>
-      </div>
+      </FanOutControls>
 
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -305,7 +309,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
         </div>
       ) : books.length === 0 ? (
         <div className="surface-card flex flex-col items-center justify-center rounded-3xl px-6 py-16 text-center">
-          <BookOpen className="h-10 w-10 text-indigo-400" />
+          <BookOpen className="h-10 w-10 text-[var(--accent-primary)]" />
           <h2 className="mt-3 text-lg font-semibold">No books on this shelf</h2>
           <p className="mt-1 text-sm text-[var(--text-muted)]">Add your current read or wishlist title to get started.</p>
         </div>
@@ -315,11 +319,11 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
             <article
               key={book.id}
               onClick={() => void openBookDetail(book.id)}
-              className="surface-card group flex cursor-pointer flex-col justify-between rounded-3xl p-5 transition hover:-translate-y-0.5 hover:border-indigo-400/60"
+              className="surface-card group flex cursor-pointer flex-col justify-between rounded-3xl p-5 transition hover:-translate-y-0.5 hover:border-[var(--accent-primary)]"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 font-semibold capitalize text-indigo-600 dark:text-indigo-300">
+                  <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-semibold capitalize text-[var(--accent-primary)]">
                     {book.status.replace("_", " ")}
                   </span>
                   {book.rating && (
@@ -329,7 +333,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                     </span>
                   )}
                 </div>
-                <h3 className="mt-2.5 text-base font-bold leading-snug group-hover:text-indigo-500">{book.title}</h3>
+                <h3 className="mt-2.5 text-base font-bold leading-snug group-hover:text-[var(--accent-primary)]">{book.title}</h3>
                 {book.author && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{book.author}</p>}
                 {book.lent_to && (
                   <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
@@ -349,7 +353,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"
+                    className="h-full rounded-full bg-[var(--accent-primary)]"
                     style={{ width: `${Math.min(100, book.progress_percent)}%` }}
                   />
                 </div>
@@ -360,7 +364,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                       e.stopPropagation();
                       void handleQuickBump(book, 10);
                     }}
-                    className="mt-3 w-full rounded-xl bg-[var(--bg-subtle)] py-1.5 text-xs font-semibold hover:bg-[var(--accent-soft)] hover:text-indigo-600 dark:hover:text-indigo-300"
+                    className="mt-3 w-full rounded-xl bg-[var(--bg-subtle)] py-1.5 text-xs font-semibold hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)]"
                   >
                     +10 pages
                   </button>
@@ -405,7 +409,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                 <button
                   type="button"
                   onClick={() => void handleQuickBump(detailBook, 10)}
-                  className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white"
+                  className="btn-accent rounded-xl px-3.5 py-2 text-xs font-semibold"
                 >
                   +10 pages
                 </button>
@@ -431,7 +435,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                   </div>
                   <textarea rows={2} value={noteContent} onChange={(e) => setNoteContent(e.target.value)} placeholder="Save a quote, highlight, or takeaway…" required className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-xs outline-none" />
                   <div className="flex justify-end">
-                    <button type="submit" className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white">Save Note</button>
+                    <button type="submit" className="btn-accent rounded-xl px-3.5 py-1.5 text-xs font-semibold">Save Note</button>
                   </div>
                 </form>
 
@@ -459,7 +463,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                 <div className="mb-2 flex items-center justify-between">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Cover & Page Photos ({detailPhotos.length})</h3>
                   <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold">
-                    <ImagePlus className="h-3.5 w-3.5 text-indigo-500" />
+                    <ImagePlus className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
                     <span>Upload</span>
                     <input type="file" accept="image/*" multiple onChange={(e) => handleUploadPhoto(detailBook.id, e.target.files)} className="hidden" />
                   </label>
@@ -491,7 +495,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                   setDetailBook(null);
                   openEditor(b);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white"
+                className="btn-accent inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 Edit Book
@@ -546,7 +550,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
               <textarea rows={3} value={fReview} onChange={(e) => setFReview(e.target.value)} placeholder="Review / impressions" className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2 text-sm" />
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setEditingBook(undefined)} className="rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm">Cancel</button>
-                <button type="submit" className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white">Save Book</button>
+                <button type="submit" className="btn-accent rounded-xl px-5 py-2 text-sm font-semibold">Save Book</button>
               </div>
             </form>
           </div>

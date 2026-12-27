@@ -15,9 +15,9 @@ export function PwaUpdateBanner() {
 
   return (
     <div className="fixed bottom-20 left-4 right-4 z-50 mx-auto max-w-md lg:bottom-6 lg:left-auto lg:right-6">
-      <div className="surface-card flex items-center justify-between gap-3 rounded-2xl border-indigo-500/40 p-3.5 shadow-xl">
+      <div className="surface-card flex items-center justify-between gap-3 rounded-2xl border-[var(--accent-primary)] p-3.5 shadow-xl">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-500">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
             <RefreshCw className="h-4 w-4" />
           </div>
           <div>
@@ -29,7 +29,7 @@ export function PwaUpdateBanner() {
           <button
             type="button"
             onClick={() => updateServiceWorker(true)}
-            className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500"
+            className="btn-accent rounded-xl px-3 py-1.5 text-xs font-semibold"
           >
             Reload
           </button>

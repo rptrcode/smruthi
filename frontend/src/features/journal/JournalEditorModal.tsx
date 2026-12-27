@@ -207,7 +207,7 @@ export function JournalEditorModal({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title your memory…"
-            className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 text-base font-semibold outline-none focus:border-indigo-500"
+            className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 text-base font-semibold outline-none focus:border-[var(--accent-primary)]"
           />
 
           <textarea
@@ -215,7 +215,7 @@ export function JournalEditorModal({
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Write your thoughts, reflections, or story…"
-            className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 text-sm leading-relaxed outline-none focus:border-indigo-500"
+            className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 text-sm leading-relaxed outline-none focus:border-[var(--accent-primary)]"
           />
 
           <input
@@ -238,7 +238,7 @@ export function JournalEditorModal({
                   type="button"
                   disabled={locatingGps}
                   onClick={handleDetectLocation}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-indigo-600 border border-[var(--border-subtle)] hover:bg-[var(--accent-soft)] dark:text-indigo-300"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-soft)]"
                 >
                   <Crosshair className="h-3 w-3" />
                   <span>{locatingGps ? "Locating…" : "Use Current"}</span>
@@ -302,7 +302,7 @@ export function JournalEditorModal({
 
           {/* Photo Attach (Camera + Gallery) */}
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/40 px-4 py-3 text-xs font-semibold transition hover:border-indigo-500">
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/40 px-4 py-3 text-xs font-semibold transition hover:border-[var(--accent-primary)]">
               <Camera className="h-4 w-4 text-amber-500" />
               <span>Take Photo (Camera)</span>
               <input
@@ -313,8 +313,8 @@ export function JournalEditorModal({
                 className="hidden"
               />
             </label>
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/40 px-4 py-3 text-xs font-semibold transition hover:border-indigo-500">
-              <ImagePlus className="h-4 w-4 text-indigo-500" />
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/40 px-4 py-3 text-xs font-semibold transition hover:border-[var(--accent-primary)]">
+              <ImagePlus className="h-4 w-4 text-[var(--accent-primary)]" />
               <span>{files.length > 0 ? `${files.length} photo(s) selected` : "Choose from Gallery"}</span>
               <input
                 type="file"
@@ -337,7 +337,7 @@ export function JournalEditorModal({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50"
+              className="btn-accent rounded-xl px-5 py-2 text-sm font-semibold shadow-sm disabled:opacity-50"
             >
               {saving ? "Saving…" : isEdit ? "Save Changes" : "Create Entry"}
             </button>

@@ -10,7 +10,10 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { FanOutControls, TopBarAction, useFanOut } from "../../components/FanOutContext";
+import { IconTile } from "../../components/IconTile";
 import { apiDelete, apiFetchBlobUrl, apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
+import { useI18n } from "../../lib/i18n";
 import type { VoiceNote } from "../../types/api";
 
 interface VoiceViewProps {
@@ -18,6 +21,8 @@ interface VoiceViewProps {
 }
 
 export function VoiceView({ showToast }: VoiceViewProps) {
+  const { t, showIconLabels } = useI18n();
+  const { closeFanOut } = useFanOut();
   const [notes, setNotes] = useState<VoiceNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [recording, setRecording] = useState(false);
@@ -35,13 +40,6 @@ export function VoiceView({ showToast }: VoiceViewProps) {
     try {
       const list = await apiGet<VoiceNote[]>("/api/voice-notes");
       setNotes(list);
-      setDrafts((prev) => {
-        const next = { ...prev };
-        for (const n of list) {
-          if (next[n.id] === undefined) next[n.id] = n.effective_transcript || "";
-        }
-        return next;
-      });
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to load voice notes");
     } finally {
@@ -55,6 +53,18 @@ export function VoiceView({ showToast }: VoiceViewProps) {
       if (timerRef.current) window.clearInterval(timerRef.current);
     };
   }, [loadNotes]);
+
+  const hasActiveTranscription = notes.some(
+    (n) => n.status === "pending" || n.status === "processing"
+  );
+
+  useEffect(() => {
+    if (!hasActiveTranscription) return;
+    const pollId = window.setInterval(() => {
+      void loadNotes();
+    }, 2500);
+    return () => window.clearInterval(pollId);
+  }, [hasActiveTranscription, loadNotes]);
 
   async function uploadAudioFile(file: File | Blob, filename: string, durationSec?: number) {
     setUploading(true);
@@ -93,8 +103,14 @@ export function VoiceView({ showToast }: VoiceViewProps) {
           window.clearInterval(timerRef.current);
           timerRef.current = null;
         }
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
-        void uploadAudioFile(blob, `voice-${Date.now()}.webm`, secondsRef.current);
+        const mimeType = recorder.mimeType || "audio/webm";
+        const ext = mimeType.includes("mp4")
+          ? "mp4"
+          : mimeType.includes("ogg")
+            ? "ogg"
+            : "webm";
+        const blob = new Blob(chunksRef.current, { type: mimeType });
+        void uploadAudioFile(blob, `voice-${Date.now()}.${ext}`, secondsRef.current);
       };
 
       recorder.start();
@@ -123,10 +139,16 @@ export function VoiceView({ showToast }: VoiceViewProps) {
     else showToast("Could not load audio stream");
   }
 
-  async function handleSaveTranscript(noteId: string) {
+  async function handleSaveTranscript(note: VoiceNote) {
     try {
-      await apiPut(`/api/voice-notes/${encodeURIComponent(noteId)}`, {
-        edited_transcript: drafts[noteId] || "",
+      const value = drafts[note.id] ?? note.effective_transcript;
+      await apiPut(`/api/voice-notes/${encodeURIComponent(note.id)}`, {
+        edited_transcript: value,
+      });
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[note.id];
+        return next;
       });
       showToast("Transcript saved");
       await loadNotes();
@@ -178,60 +200,95 @@ export function VoiceView({ showToast }: VoiceViewProps) {
   const ss = String(seconds % 60).padStart(2, "0");
 
   return (
-    <div className="space-y-5">
-      {/* Studio Recorder Card */}
-      <div className="surface-card rounded-3xl p-6">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-3 py-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
-              <Mic className="h-3.5 w-3.5" />
-              <span>Local Transcription Studio</span>
-            </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight">Voice Notes</h1>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              Record over HTTPS, edit local transcripts, and promote into Journal entries or Tasks.
-            </p>
-          </div>
+    <div className="space-y-3.5 sm:space-y-5">
+      <TopBarAction>
+        {recording ? (
+          <button
+            type="button"
+            onClick={stopRecording}
+            aria-label={t("voice_stop")}
+            title={t("voice_stop")}
+            className="inline-flex h-10 items-center gap-1 rounded-xl bg-rose-600 px-2.5 text-xs font-bold text-white shadow-md animate-pulse"
+          >
+            <Square className="h-4 w-4 fill-current" />
+            <span>{mm}:{ss}</span>
+          </button>
+        ) : (
+          <IconTile
+            icon={Mic}
+            label={t("voice_record")}
+            tone="danger"
+            showLabel={false}
+            className="!h-10 !w-10"
+            disabled={uploading}
+            onClick={() => {
+              closeFanOut();
+              void startRecording();
+            }}
+          />
+        )}
+      </TopBarAction>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {recording ? (
-              <button
-                type="button"
-                onClick={stopRecording}
-                className="inline-flex items-center gap-2 rounded-2xl bg-rose-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-rose-500/30 animate-pulse"
-              >
-                <Square className="h-4 w-4 fill-current" />
-                <span>Stop ({mm}:{ss})</span>
-              </button>
+      <FanOutControls>
+        <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:justify-center">
+          {recording ? (
+            <button
+              type="button"
+              onClick={() => {
+                stopRecording();
+                closeFanOut();
+              }}
+              aria-label={t("voice_stop")}
+              title={t("voice_stop")}
+              className="inline-flex min-h-[3.35rem] items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3.5 text-sm font-semibold text-white shadow-lg shadow-rose-500/30 animate-pulse"
+            >
+              <Square className="h-5 w-5 fill-current" />
+              <span>{mm}:{ss}</span>
+            </button>
+          ) : (
+            <IconTile
+              icon={Mic}
+              label={t("voice_record")}
+              tone="danger"
+              disabled={uploading}
+              onClick={() => {
+                closeFanOut();
+                void startRecording();
+              }}
+            />
+          )}
+
+          <label
+            title={t("voice_upload")}
+            aria-label={t("voice_upload")}
+            className={`inline-flex cursor-pointer flex-col items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/80 text-[var(--text-secondary)] transition hover:border-[var(--accent-primary)] active:scale-95 ${
+              showIconLabels ? "min-h-[3.35rem] gap-0.5 px-3 py-1.5 sm:min-w-[4.5rem]" : "h-11 w-11"
+            }`}
+          >
+            <Upload className={showIconLabels ? "h-5 w-5" : "h-[22px] w-[22px]"} />
+            {showIconLabels ? (
+              <span className="max-w-full truncate text-[10px] font-semibold leading-tight">
+                {t("voice_upload")}
+              </span>
             ) : (
-              <button
-                type="button"
-                disabled={uploading}
-                onClick={() => void startRecording()}
-                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-rose-600 to-amber-500 px-5 py-3 text-sm font-semibold text-white shadow-md hover:brightness-110 disabled:opacity-50"
-              >
-                <Mic className="h-4 w-4" />
-                <span>{uploading ? "Uploading…" : "Record Voice Note"}</span>
-              </button>
+              <span className="sr-only">{t("voice_upload")}</span>
             )}
-
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 text-sm font-semibold hover:border-indigo-400">
-              <Upload className="h-4 w-4" />
-              <span>Upload Audio</span>
-              <input
-                type="file"
-                accept="audio/*"
-                disabled={uploading}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void uploadAudioFile(f, f.name);
-                }}
-                className="hidden"
-              />
-            </label>
-          </div>
+            <input
+              type="file"
+              accept="audio/*"
+              disabled={uploading}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) {
+                  closeFanOut();
+                  void uploadAudioFile(f, f.name);
+                }
+              }}
+              className="hidden"
+            />
+          </label>
         </div>
-      </div>
+      </FanOutControls>
 
       {/* Voice Note Cards */}
       {loading ? (
@@ -310,13 +367,13 @@ export function VoiceView({ showToast }: VoiceViewProps) {
                 value={drafts[note.id] ?? note.effective_transcript}
                 onChange={(e) => setDrafts((prev) => ({ ...prev, [note.id]: e.target.value }))}
                 placeholder="Transcript appears here once ready…"
-                className="mt-3 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                className="mt-3 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]"
               />
 
               <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => void handleSaveTranscript(note.id)}
+                  onClick={() => void handleSaveTranscript(note)}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] px-3.5 py-1.5 text-xs font-semibold"
                 >
                   <Save className="h-3.5 w-3.5" />
@@ -333,7 +390,7 @@ export function VoiceView({ showToast }: VoiceViewProps) {
                 <button
                   type="button"
                   onClick={() => void handlePromote(note.id, "task")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+                  className="btn-accent inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold"
                 >
                   <CheckSquare className="h-3.5 w-3.5" />
                   To Task

@@ -2,6 +2,8 @@ export type NavTab = "journal" | "records" | "books" | "tasks" | "habits" | "voi
 
 export type DefaultTabType = "journal" | "records" | "books" | "tasks" | "habits";
 export type ThemeType = "system" | "light" | "dark";
+export type ThemeStyleType = "aurora" | "editorial" | "retro" | "midnight" | "vivid" | "minimal";
+export type LanguageType = "kn" | "en";
 export type TaskViewDefaultType = "all" | "today" | "upcoming" | "someday";
 
 export interface AuthStatus {
@@ -19,6 +21,9 @@ export interface SessionResponse {
 export interface AppSettings {
   default_tab: DefaultTabType;
   theme: ThemeType;
+  theme_style: ThemeStyleType;
+  language: LanguageType;
+  show_icon_labels: boolean;
   default_region: string;
   default_journal_book: string;
   default_task_view: TaskViewDefaultType;

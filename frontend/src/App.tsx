@@ -10,14 +10,31 @@ import { RecordsView } from "./features/records/RecordsView";
 import { SettingsView } from "./features/settings/SettingsView";
 import { TasksView, type TaskPrefill } from "./features/tasks/TasksView";
 import { VoiceView } from "./features/voice/VoiceView";
-import { apiGet, apiPost, setOnUnauthorized, setToken } from "./lib/apiClient";
+import { apiGet, apiPost, apiPut, setOnUnauthorized, setToken } from "./lib/apiClient";
+import {
+  applyLanguage,
+  I18nProvider,
+  loadCachedIconLabels,
+  loadCachedLanguage,
+  saveCachedIconLabels,
+} from "./lib/i18n";
 import { requestPersistentStorage } from "./lib/offlineDb";
 import { flushOutbox, startAutoSync, useSyncStatus } from "./lib/syncEngine";
-import type { AppSettings, AuthStatus, NavTab, SearchHit, ThemeType } from "./types/api";
+import { applyTheme, loadCachedTheme } from "./lib/theme";
+import type { AppSettings, AuthStatus, LanguageType, NavTab, SearchHit } from "./types/api";
+
+const CACHED_THEME = loadCachedTheme();
+const CACHED_LANG = loadCachedLanguage();
+const CACHED_ICON_LABELS = loadCachedIconLabels();
+applyTheme(CACHED_THEME.theme, CACHED_THEME.theme_style, false);
+applyLanguage(CACHED_LANG, false);
 
 const DEFAULT_SETTINGS: AppSettings = {
   default_tab: "journal",
-  theme: "system",
+  theme: CACHED_THEME.theme,
+  theme_style: CACHED_THEME.theme_style,
+  language: CACHED_LANG,
+  show_icon_labels: CACHED_ICON_LABELS,
   default_region: "Karnataka",
   default_journal_book: "daily",
   default_task_view: "all",
@@ -29,15 +46,13 @@ const DEFAULT_SETTINGS: AppSettings = {
   habit_reminder_time: "20:00",
 };
 
-function applyTheme(theme: ThemeType) {
-  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const effective = theme === "system" ? (prefersDark ? "dark" : "light") : theme;
-  document.documentElement.setAttribute("data-theme", effective);
-}
-
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("journal");
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [previewPrefs, setPreviewPrefs] = useState<{
+    language?: LanguageType;
+    show_icon_labels?: boolean;
+  }>({});
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [healthOnline, setHealthOnline] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -81,7 +96,9 @@ export function App() {
       }
       const loaded = await apiGet<AppSettings>("/api/settings");
       setSettings(loaded);
-      applyTheme(loaded.theme);
+      applyTheme(loaded.theme, loaded.theme_style);
+      applyLanguage(loaded.language);
+      saveCachedIconLabels(loaded.show_icon_labels);
 
       const urlParams = new URLSearchParams(window.location.search);
       const queryTab = urlParams.get("tab") as NavTab | null;
@@ -110,6 +127,14 @@ export function App() {
   }, [bootstrap]);
 
   useEffect(() => {
+    if (settings.theme !== "system" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applyTheme(settings.theme, settings.theme_style, false);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [settings.theme, settings.theme_style]);
+
+  useEffect(() => {
     function onKeyDown(ev: KeyboardEvent) {
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
         ev.preventDefault();
@@ -118,6 +143,15 @@ export function App() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const handleToggleLanguage = useCallback(() => {
+    setSettings((prev) => {
+      const nextLang: LanguageType = prev.language === "kn" ? "en" : "kn";
+      applyLanguage(nextLang);
+      void apiPut<AppSettings>("/api/settings", { language: nextLang }).catch(() => {});
+      return { ...prev, language: nextLang };
+    });
   }, []);
 
   async function handleSignOut() {
@@ -154,8 +188,15 @@ export function App() {
 
   const needsAuth = Boolean(authStatus?.auth_enforced && !authStatus.authenticated);
 
+  const effectiveLang = previewPrefs.language ?? settings.language;
+  const effectiveShowIconLabels = previewPrefs.show_icon_labels ?? settings.show_icon_labels;
+
   return (
-    <>
+    <I18nProvider
+      lang={effectiveLang}
+      showIconLabels={effectiveShowIconLabels}
+      onToggleLanguage={handleToggleLanguage}
+    >
       <AppShell
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -229,9 +270,13 @@ export function App() {
         {activeTab === "settings" && (
           <SettingsView
             settings={settings}
+            onPreviewUiPrefs={setPreviewPrefs}
             onSettingsUpdated={(updated) => {
               setSettings(updated);
-              applyTheme(updated.theme);
+              setPreviewPrefs({});
+              applyTheme(updated.theme, updated.theme_style);
+              applyLanguage(updated.language);
+              saveCachedIconLabels(updated.show_icon_labels);
             }}
             showToast={showToast}
           />
@@ -247,6 +292,6 @@ export function App() {
       />
 
       <PwaUpdateBanner />
-    </>
+    </I18nProvider>
   );
 }

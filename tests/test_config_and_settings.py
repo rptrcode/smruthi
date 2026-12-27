@@ -75,6 +75,9 @@ def test_app_settings_get_update_reset_and_validation(
         assert defaults.json() == {
             "default_tab": "journal",
             "theme": "system",
+            "theme_style": "aurora",
+            "language": "kn",
+            "show_icon_labels": True,
             "default_region": "Karnataka",
             "default_journal_book": "daily",
             "default_task_view": "today",
@@ -92,6 +95,9 @@ def test_app_settings_get_update_reset_and_validation(
             json={
                 "default_tab": "books",
                 "theme": "dark",
+                "theme_style": "editorial",
+                "language": "en",
+                "show_icon_labels": False,
                 "default_journal_book": "ideas",
                 "default_task_view": "all",
                 "default_task_priority": 2,
@@ -106,6 +112,9 @@ def test_app_settings_get_update_reset_and_validation(
         data = updated.json()
         assert data["default_tab"] == "books"
         assert data["theme"] == "dark"
+        assert data["theme_style"] == "editorial"
+        assert data["language"] == "en"
+        assert data["show_icon_labels"] is False
         assert data["default_journal_book"] == "ideas"
         assert data["default_task_view"] == "all"
         assert data["default_task_priority"] == 2
@@ -127,6 +136,12 @@ def test_app_settings_get_update_reset_and_validation(
         bad = client.put("/api/settings", json={"default_tab": "unknown"})
         assert bad.status_code == 422
 
+        bad_style = client.put("/api/settings", json={"theme_style": "neon-9000"})
+        assert bad_style.status_code == 422
+
+        bad_lang = client.put("/api/settings", json={"language": "fr"})
+        assert bad_lang.status_code == 422
+
         bad_time = client.put("/api/settings", json={"habit_reminder_time": "25:99"})
         assert bad_time.status_code == 422
 
@@ -134,6 +149,9 @@ def test_app_settings_get_update_reset_and_validation(
         assert reset.status_code == 200
         assert reset.json()["default_tab"] == "journal"
         assert reset.json()["theme"] == "system"
+        assert reset.json()["theme_style"] == "aurora"
+        assert reset.json()["language"] == "kn"
+        assert reset.json()["show_icon_labels"] is True
         assert reset.json()["task_reminders_enabled"] is True
         assert reset.json()["habit_reminder_time"] == "20:00"
         assert reset.json()["updated_at"] is None

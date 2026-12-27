@@ -1,0 +1,134 @@
+import type { ThemeStyleType, ThemeType } from "../types/api";
+
+export interface ThemeStyleOption {
+  id: ThemeStyleType;
+  label: string;
+  description: string;
+  swatch: string;
+  lightMetaColor: string;
+  darkMetaColor: string;
+}
+
+export const THEME_STYLES: readonly ThemeStyleOption[] = [
+  {
+    id: "aurora",
+    label: "Aurora",
+    description: "Ocean teal & frosted glass",
+    swatch: "linear-gradient(135deg, #061318 45%, #14b8a6 55%)",
+    lightMetaColor: "#eef6f8",
+    darkMetaColor: "#061318",
+  },
+  {
+    id: "editorial",
+    label: "Editorial",
+    description: "Literary paper & serif headings",
+    swatch: "linear-gradient(135deg, #f8f3ea 45%, #ea580c 55%)",
+    lightMetaColor: "#f8f3ea",
+    darkMetaColor: "#171310",
+  },
+  {
+    id: "retro",
+    label: "Retro",
+    description: "Warm walnut & vintage amber",
+    swatch: "linear-gradient(135deg, #281912 45%, #f59e0b 55%)",
+    lightMetaColor: "#f5ebd9",
+    darkMetaColor: "#1c120d",
+  },
+  {
+    id: "midnight",
+    label: "Midnight",
+    description: "Obsidian & electric violet",
+    swatch: "linear-gradient(135deg, #070614 45%, #8b5cf6 55%)",
+    lightMetaColor: "#eef0ff",
+    darkMetaColor: "#070614",
+  },
+  {
+    id: "vivid",
+    label: "Vivid",
+    description: "Crisp slate & vibrant teal",
+    swatch: "linear-gradient(135deg, #0c121b 45%, #14b8a6 55%)",
+    lightMetaColor: "#f1f5f9",
+    darkMetaColor: "#0c121b",
+  },
+  {
+    id: "minimal",
+    label: "Minimal",
+    description: "Pure monochrome ink",
+    swatch: "linear-gradient(135deg, #0c0c0e 45%, #fafafa 55%)",
+    lightMetaColor: "#ffffff",
+    darkMetaColor: "#0c0c0e",
+  },
+] as const;
+
+const VALID_THEME_STYLES = new Set<string>(THEME_STYLES.map((t) => t.id));
+const VALID_THEME_MODES = new Set<string>(["system", "light", "dark"]);
+const THEME_CACHE_KEY = "smruthi_theme_prefs_v1";
+
+export function normalizeThemeStyle(raw: unknown): ThemeStyleType {
+  const value = String(raw || "aurora").trim().toLowerCase();
+  return VALID_THEME_STYLES.has(value) ? (value as ThemeStyleType) : "aurora";
+}
+
+export function normalizeThemeMode(raw: unknown): ThemeType {
+  const value = String(raw || "system").trim().toLowerCase();
+  return VALID_THEME_MODES.has(value) ? (value as ThemeType) : "system";
+}
+
+export function resolveThemeMode(mode: ThemeType): "light" | "dark" {
+  if (mode === "light" || mode === "dark") return mode;
+  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
+    return "dark";
+  }
+  return "light";
+}
+
+export function loadCachedTheme(): { theme: ThemeType; theme_style: ThemeStyleType } {
+  if (typeof window === "undefined") {
+    return { theme: "system", theme_style: "aurora" };
+  }
+  try {
+    const raw = window.localStorage.getItem(THEME_CACHE_KEY);
+    if (!raw) return { theme: "system", theme_style: "aurora" };
+    const parsed = JSON.parse(raw) as { theme?: unknown; theme_style?: unknown };
+    return {
+      theme: normalizeThemeMode(parsed.theme),
+      theme_style: normalizeThemeStyle(parsed.theme_style),
+    };
+  } catch {
+    return { theme: "system", theme_style: "aurora" };
+  }
+}
+
+export function saveCachedTheme(theme: ThemeType, themeStyle: ThemeStyleType): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      THEME_CACHE_KEY,
+      JSON.stringify({
+        theme: normalizeThemeMode(theme),
+        theme_style: normalizeThemeStyle(themeStyle),
+      }),
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function applyTheme(theme: ThemeType, themeStyle: ThemeStyleType, persistCache = true): void {
+  if (typeof document === "undefined") return;
+  const resolvedMode = resolveThemeMode(theme);
+  const normalizedStyle = normalizeThemeStyle(themeStyle);
+  const root = document.documentElement;
+  root.setAttribute("data-theme", resolvedMode);
+  root.setAttribute("data-theme-style", normalizedStyle);
+
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const styleMeta = THEME_STYLES.find((t) => t.id === normalizedStyle) ?? THEME_STYLES[0];
+  if (meta) {
+    meta.setAttribute("content", resolvedMode === "dark" ? styleMeta.darkMetaColor : styleMeta.lightMetaColor);
+  }
+
+  if (persistCache) {
+    saveCachedTheme(theme, normalizedStyle);
+  }
+}

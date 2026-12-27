@@ -9,6 +9,9 @@ from dataclasses import dataclass
 class AppSettings:
     default_tab: str = "journal"
     theme: str = "system"
+    theme_style: str = "aurora"
+    language: str = "kn"
+    show_icon_labels: bool = True
     default_region: str = "Karnataka"
     default_journal_book: str = "daily"
     default_task_view: str = "today"

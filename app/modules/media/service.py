@@ -172,6 +172,18 @@ class MediaService:
         )
         return note, True
 
+    def queue_retry_transcription(self, voice_note_id: str) -> VoiceNote:
+        """Reset a voice note to pending so background transcription can retry cleanly."""
+        note = self._repository.get_voice_note(voice_note_id)
+        if not note:
+            raise NotFoundError(f"Voice note '{voice_note_id}' not found.")
+        updated = self._repository.update_voice_note(
+            voice_note_id,
+            fields={"status": "pending", "error_message": None},
+        )
+        assert updated is not None
+        return updated
+
     def transcribe_voice_note(self, voice_note_id: str) -> VoiceNote:
         """Run local transcription; keep audio intact on failure."""
         note = self._repository.get_voice_note(voice_note_id)

@@ -1,10 +1,10 @@
-"""Thin FastAPI router for habits and 7-day daily check-ins."""
+"""Thin FastAPI router for habits and daily check-ins across flexible date ranges."""
 
 from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.modules.habits.dependencies import get_habits_service
 from app.modules.habits.models import Habit
@@ -37,27 +37,51 @@ def _serialize_habit(habit: Habit) -> HabitOut:
 def list_habits(
     include_archived: bool = Query(default=False),
     as_of: date | None = Query(default=None),
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
     service: HabitsService = Depends(get_habits_service),
 ) -> list[HabitOut]:
-    habits = service.list_habits(anchor_date=as_of, include_archived=include_archived)
+    try:
+        habits = service.list_habits(
+            anchor_date=as_of,
+            start_date=start_date,
+            end_date=end_date,
+            include_archived=include_archived,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     return [_serialize_habit(h) for h in habits]
 
 
 @router.post("", response_model=HabitOut, status_code=status.HTTP_201_CREATED)
 def create_habit(
     payload: HabitCreate,
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
     service: HabitsService = Depends(get_habits_service),
 ) -> HabitOut:
-    return _serialize_habit(service.create_habit(payload))
+    try:
+        habit = service.create_habit(payload, start_date=start_date, end_date=end_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    return _serialize_habit(habit)
 
 
 @router.put("/{habit_id}", response_model=HabitOut)
 def update_habit(
     habit_id: str,
     payload: HabitUpdate,
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
     service: HabitsService = Depends(get_habits_service),
 ) -> HabitOut:
-    return _serialize_habit(service.update_habit(habit_id, payload))
+    try:
+        habit = service.update_habit(
+            habit_id, payload, start_date=start_date, end_date=end_date
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    return _serialize_habit(habit)
 
 
 @router.delete("/{habit_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -73,16 +97,38 @@ def delete_habit(
 def record_checkin(
     habit_id: str,
     payload: HabitCheckInRequest | None = None,
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
     service: HabitsService = Depends(get_habits_service),
 ) -> HabitOut:
     check_date = payload.check_date if payload else None
-    return _serialize_habit(service.check_in(habit_id, check_date=check_date))
+    try:
+        habit = service.check_in(
+            habit_id,
+            check_date=check_date,
+            start_date=start_date,
+            end_date=end_date,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    return _serialize_habit(habit)
 
 
 @router.delete("/{habit_id}/checkins/{check_date}", response_model=HabitOut)
 def delete_checkin(
     habit_id: str,
     check_date: date,
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
     service: HabitsService = Depends(get_habits_service),
 ) -> HabitOut:
-    return _serialize_habit(service.undo_check_in(habit_id, check_date.isoformat()))
+    try:
+        habit = service.undo_check_in(
+            habit_id,
+            check_date.isoformat(),
+            start_date=start_date,
+            end_date=end_date,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    return _serialize_habit(habit)

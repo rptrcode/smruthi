@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field, field_validator
 
 DefaultTabType = Literal["journal", "records", "books", "tasks", "habits"]
 ThemeType = Literal["system", "light", "dark"]
+ThemeStyleType = Literal["aurora", "editorial", "retro", "midnight", "vivid", "minimal"]
+LanguageType = Literal["kn", "en"]
 TaskViewDefaultType = Literal["all", "today", "upcoming", "someday"]
 
 
@@ -27,6 +29,9 @@ def _validate_hhmm(value: str | None, field_name: str) -> str | None:
 class AppSettingsUpdate(BaseModel):
     default_tab: DefaultTabType | None = None
     theme: ThemeType | None = None
+    theme_style: ThemeStyleType | None = None
+    language: LanguageType | None = None
+    show_icon_labels: bool | None = None
     default_region: str | None = Field(default=None, min_length=1, max_length=120)
     default_journal_book: str | None = Field(default=None, min_length=1, max_length=64)
     default_task_view: TaskViewDefaultType | None = None
@@ -61,6 +66,9 @@ class AppSettingsUpdate(BaseModel):
 class AppSettingsOut(BaseModel):
     default_tab: DefaultTabType
     theme: ThemeType
+    theme_style: ThemeStyleType
+    language: LanguageType
+    show_icon_labels: bool
     default_region: str
     default_journal_book: str
     default_task_view: TaskViewDefaultType

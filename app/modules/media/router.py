@@ -211,9 +211,12 @@ def update_voice_note_transcript(
 @router.post("/voice-notes/{voice_note_id}/retry", response_model=VoiceNoteOut)
 def retry_voice_note_transcription(
     voice_note_id: str,
+    background_tasks: BackgroundTasks,
     service: MediaService = Depends(get_media_service),
 ) -> VoiceNoteOut:
-    return _serialize_voice_note(service.transcribe_voice_note(voice_note_id))
+    queued = service.queue_retry_transcription(voice_note_id)
+    background_tasks.add_task(service.transcribe_voice_note, queued.id)
+    return _serialize_voice_note(queued)
 
 
 @router.post("/voice-notes/{voice_note_id}/to-journal", response_model=VoiceNotePromotionOut)

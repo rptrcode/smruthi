@@ -18,6 +18,9 @@ def _serialize(settings: AppSettings) -> AppSettingsOut:
     return AppSettingsOut(
         default_tab=settings.default_tab,  # type: ignore[arg-type]
         theme=settings.theme,  # type: ignore[arg-type]
+        theme_style=settings.theme_style,  # type: ignore[arg-type]
+        language=settings.language,  # type: ignore[arg-type]
+        show_icon_labels=settings.show_icon_labels,
         default_region=settings.default_region,
         default_journal_book=settings.default_journal_book,
         default_task_view=settings.default_task_view,  # type: ignore[arg-type]
