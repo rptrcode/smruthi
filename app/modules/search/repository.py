@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Protocol
 
 from app.core.database import connect
+from app.modules.journal import search_entries
 from app.modules.search.models import SearchHit
 
 
@@ -25,35 +26,21 @@ class SqliteSearchRepository:
         self._path = path
 
     def search_group(self, entity_type: str, query: str, limit: int) -> list[SearchHit]:
+        if entity_type == "journal":
+            return [
+                SearchHit(
+                    id=entry.id,
+                    entity_type="journal",
+                    title=entry.title or "(Untitled entry)",
+                    subtitle=entry.location.place_name if entry.location else "",
+                    snippet=_snippet(entry.body),
+                    badge=entry.entry_date,
+                )
+                for entry in search_entries(self._path, query, limit)
+            ]
+
         like = f"%{query.lower()}%"
         with connect(self._path) as conn:
-            if entity_type == "journal":
-                rows = conn.execute(
-                    """
-                    SELECT id, title, body, entry_date, location_place
-                    FROM journal_entries
-                    WHERE LOWER(title) LIKE ?
-                       OR LOWER(body) LIKE ?
-                       OR LOWER(tags_json) LIKE ?
-                       OR LOWER(COALESCE(location_place, '')) LIKE ?
-                       OR LOWER(COALESCE(location_region, '')) LIKE ?
-                    ORDER BY entry_date DESC, created_seq DESC
-                    LIMIT ?
-                    """,
-                    (like, like, like, like, like, limit),
-                ).fetchall()
-                return [
-                    SearchHit(
-                        id=r["id"],
-                        entity_type="journal",
-                        title=r["title"] or "(Untitled entry)",
-                        subtitle=r["location_place"] or "",
-                        snippet=_snippet(r["body"]),
-                        badge=r["entry_date"],
-                    )
-                    for r in rows
-                ]
-
             if entity_type == "record":
                 rows = conn.execute(
                     """

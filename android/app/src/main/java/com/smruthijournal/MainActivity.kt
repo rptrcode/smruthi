@@ -35,6 +35,7 @@ import com.smruthijournal.journal.InMemoryJournalRepository
 import com.smruthijournal.journal.JournalApi
 import com.smruthijournal.journal.JournalRepository
 import com.smruthijournal.journal.JournalViewModel
+import com.smruthijournal.journal.LocationDetector
 import com.smruthijournal.journal.RemoteJournalRepository
 import com.smruthijournal.media.MediaApi
 import com.smruthijournal.media.MediaViewModel
@@ -171,7 +172,14 @@ class MainActivity : FragmentActivity() {
     }
 
     private val journalViewModel by viewModels<JournalViewModel> {
-        viewModelFactory { initializer { JournalViewModel(journalRepo) } }
+        viewModelFactory {
+            initializer {
+                JournalViewModel(journalRepo, LocationDetector(applicationContext)::detect) { query ->
+                    val client = sharedApiClient ?: error("Server connection unavailable")
+                    JournalApi(client).searchCities(query)
+                }
+            }
+        }
     }
 
     private val tasksViewModel by viewModels<TasksViewModel> {
@@ -194,7 +202,7 @@ class MainActivity : FragmentActivity() {
         viewModelFactory {
             initializer {
                 val localSearcher = LocalUniversalSearcher(
-                    getJournalEntries = { journalRepo.entries.value },
+                    getJournalEntries = { journalRepo.entries.value.filter { it.trashedAtMs == null } },
                     getRecords = { recordsRepo.records.value },
                     getBooks = { booksRepo.books.value },
                     getTasks = { tasksRepo.tasks.value },
@@ -220,6 +228,7 @@ class MainActivity : FragmentActivity() {
                     api = mediaApi,
                     pendingStore = pendingCaptureStore,
                     onMediaQueued = { syncCoordinator.notifyLocalChange() },
+                    onJournalPhotoSaved = { journalViewModel.refreshFromBackend() },
                 )
             }
         }

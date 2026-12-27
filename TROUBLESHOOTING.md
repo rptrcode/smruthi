@@ -28,3 +28,23 @@ Record resolved non-trivial bugs, dependency conflicts, Android/device quirks, a
 - **Root Cause:** `EntityPhotosSection` used `ActivityResultContracts.TakePicturePreview()`, which omits `MediaStore.EXTRA_OUTPUT` (`FileProvider` URI) and relies on the Camera app returning an inline `Bitmap` extra. On modern Android devices/OEMs, Camera apps frequently return `null` for `TakePicturePreview()` or lose non-saved state when the background activity is recreated.
 - **Fix:** Registered `androidx.core.content.FileProvider` in [AndroidManifest.xml](android/app/src/main/AndroidManifest.xml) with [file_paths.xml](android/app/src/main/res/xml/file_paths.xml) (`cacheDir/camera/`), switched `EntityPhotosSection` in [VoiceNotesSheet.kt](android/app/src/main/java/com/smruthijournal/media/VoiceNotesSheet.kt) to `ActivityResultContracts.TakePicture()` with `rememberSaveable` output path tracking, downscaled/compressed to JPEG (max 2048px, quality 85), and surfaced capture errors inline.
 - **Prevention / Verification:** Always use `FileProvider` + `ActivityResultContracts.TakePicture()` (never `TakePicturePreview()`) for Android camera captures; run the [Android build checks](docs/operations.md#android-build-verification), then capture and attach a photo on a device.
+
+## Android photos appear sideways or upside down
+
+- **Symptoms:** A camera or gallery photo appears rotated in an Android attachment preview, calendar tile, or after upload.
+- **Root cause:** JPEG files can store the intended rotation in EXIF metadata. Android's `BitmapFactory` decodes the pixel matrix without applying that orientation, and camera re-encoding could discard the metadata.
+- **Fix:** The Android media module applies EXIF orientation before camera JPEG re-encoding and attachment thumbnail rendering via `PhotoOrientation`.
+- **Verification:** Upload portrait and landscape photos from both Camera and Gallery, then check Android previews and the same attachments in Desktop Web.
+
+## Android Journal Calendar omits newly dated entries
+
+- **Symptoms:** A new entry appears in Journal List, but Calendar shows only months from 2024.
+- **Root cause:** Calendar used fixed demo months even after Journal began saving new entries with the device date.
+- **Fix:** [Journal view state](android/app/src/main/java/com/smruthijournal/journal/JournalViewModel.kt) puts the current month first and includes the months represented in the current Journal results.
+- **Manual check:** Open the Calendar tab with the entry’s journal selected or with all journals shown. Confirm the current month appears and tap the entry’s date to open the entry or see that day’s entries.
+
+## Attached photos appear in Journal detail but not on Android Calendar
+
+- **Root cause:** Calendar rendered the entry’s built-in artwork. Uploaded photos came from the separate attachment endpoint, and today’s tile suppressed the built-in artwork.
+- **Fix:** Calendar loads journal attachment metadata and displays one uploaded photo preview per day. Today’s tile keeps a highlighted border over the preview.
+- **Manual check:** Attach a photo to a journal entry dated today. Return to Calendar and confirm the photo and date are both visible on today’s tile. Tap the tile to confirm it still opens that day’s entry or entry list. Repeat for a past entry with a photo.

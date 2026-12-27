@@ -1,6 +1,7 @@
 """Thin FastAPI router for media attachments and voice notes."""
 
 from __future__ import annotations
+from typing import Annotated
 
 from fastapi import (
     APIRouter,
@@ -15,8 +16,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 
-from app.modules.journal.dependencies import get_journal_service
-from app.modules.journal.service import JournalService
+from app.modules.journal import get_journal_service, JournalService
 from app.modules.media.dependencies import get_media_service
 from app.modules.media.models import StoredAttachment, VoiceNote
 from app.modules.media.schemas import (
@@ -30,8 +30,7 @@ from app.modules.media.schemas import (
     VoiceNoteTranscriptUpdate,
 )
 from app.modules.media.service import MediaService
-from app.modules.tasks.dependencies import get_tasks_service
-from app.modules.tasks.service import TasksService
+from app.modules.tasks import get_tasks_service, TasksService
 
 router = APIRouter(prefix="/api", tags=["media"])
 
@@ -74,6 +73,15 @@ def _serialize_voice_note(note: VoiceNote) -> VoiceNoteOut:
 
 
 # ---- Attachments ----
+
+
+@router.get("/media/{attachment_id}/thumbnail")
+def download_thumbnail(attachment_id: str,
+                       service: Annotated[MediaService, Depends(get_media_service)],
+                       size: Annotated[int, Query(ge=128, le=256)] = 128) -> FileResponse:
+    """Serve a small cached JPEG through the same owner authentication as originals."""
+    return FileResponse(service.get_thumbnail(attachment_id, size), media_type="image/jpeg",
+                        headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.post("/media/upload", response_model=AttachmentOut, status_code=status.HTTP_201_CREATED)

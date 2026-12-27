@@ -2,23 +2,44 @@
 
 from __future__ import annotations
 
+import re
+import math
+from dataclasses import replace
+
 from app.core.exceptions import ConflictError, NotFoundError
+from app.modules.journal.interfaces import JournalRepositoryProtocol
 from app.modules.journal.models import (
     EntryLocation,
+    EntryStatus,
     JournalBook,
     JournalEntry,
     MediaAttachment,
 )
-from app.modules.journal.repository import JournalRepositoryProtocol
 from app.modules.journal.schemas import JournalEntryCreate, JournalEntryUpdate
 
 
 class JournalService:
+    """Manage journal entries and their lifecycle."""
+
     def __init__(self, repository: JournalRepositoryProtocol) -> None:
         self._repo = repository
 
     def list_books(self) -> list[JournalBook]:
         return self._repo.list_books()
+
+    def apply_photo_location(self, entry_id: str, latitude: float, longitude: float) -> bool:
+        """Set an active entry's location from photo GPS without altering its date/time."""
+        if not math.isfinite(latitude) or not math.isfinite(longitude) or abs(latitude) > 90 or abs(longitude) > 180:
+            raise ConflictError("Invalid photo coordinates")
+        entry = self._repo.get_entry(entry_id)
+        if entry is None or entry.trashed_at_ms is not None:
+            return False
+        if entry.location and (entry.location.latitude, entry.location.longitude) == (latitude, longitude):
+            return False
+        location = EntryLocation(f"{latitude:.6f}, {longitude:.6f}", "", latitude, longitude)
+        if self._repo.update_entry(replace(entry, location=location)) is None:
+            raise NotFoundError(f"Journal entry '{entry_id}' not found")
+        return True
 
     def list_entries(
         self,
@@ -26,12 +47,13 @@ class JournalService:
         book_id: str | None = None,
         query: str | None = None,
         media_type: str | None = None,
+        status: EntryStatus = "active",
     ) -> list[JournalEntry]:
-        return self._repo.list_entries(book_id=book_id, query=query, media_type=media_type)
+        return self._repo.list_entries(book_id=book_id, query=query, media_type=media_type, status=status)
 
     def get_entry(self, entry_id: str) -> JournalEntry:
         entry = self._repo.get_entry(entry_id)
-        if entry is None:
+        if entry is None or entry.trashed_at_ms is not None:
             raise NotFoundError(f"Journal entry '{entry_id}' not found")
         return entry
 
@@ -61,6 +83,8 @@ class JournalService:
             if payload.location
             else None
         )
+        if location is not None:
+            tags = _with_city_tag(tags, location.place_name)
         media = [
             MediaAttachment(
                 id="",
@@ -85,9 +109,7 @@ class JournalService:
         return self._repo.create_entry(entry)
 
     def update_entry(self, entry_id: str, payload: JournalEntryUpdate) -> JournalEntry:
-        existing = self._repo.get_entry(entry_id)
-        if existing is None:
-            raise NotFoundError(f"Journal entry '{entry_id}' not found")
+        existing = self.get_entry(entry_id)
 
         fields_set = payload.model_fields_set
 
@@ -132,6 +154,9 @@ class JournalService:
         else:
             location = existing.location
 
+        if "location" in fields_set and location is not None:
+            tags = _with_city_tag(tags, location.place_name)
+
         updated = JournalEntry(
             id=existing.id,
             journal_id=book_id,
@@ -148,6 +173,33 @@ class JournalService:
             raise NotFoundError(f"Journal entry '{entry_id}' not found")
         return saved
 
-    def delete_entry(self, entry_id: str) -> None:
-        if not self._repo.delete_entry(entry_id):
+    def trash_entry(self, entry_id: str) -> None:
+        """Move an entry to Trash while preserving its contents and links."""
+        if not self._repo.trash_entry(entry_id):
             raise NotFoundError(f"Journal entry '{entry_id}' not found")
+
+    def restore_entry(self, entry_id: str) -> None:
+        """Return a trashed entry to the active journal."""
+        if not self._repo.restore_entry(entry_id):
+            raise NotFoundError(f"Journal entry '{entry_id}' not found")
+
+
+def _with_city_tag(tags: list[str], place_name: str) -> list[str]:
+    def normalize(value: str) -> str:
+        return re.sub(r"[\s-]+", "-", value.strip().lstrip("#").lower()).strip("-")
+
+    # A named place can include a neighborhood prefix. Coordinate-only labels
+    # have no city to tag.
+    city = normalize(place_name.rsplit(",", 1)[-1])
+    if not any(character.isalpha() for character in city):
+        return tags
+
+    result: list[str] = []
+    for tag in tags:
+        if normalize(tag) != city:
+            result.append(tag)
+        elif city not in result:
+            result.append(city)
+    if city not in result:
+        result.append(city)
+    return result

@@ -2,6 +2,7 @@ package com.smruthijournal.journal
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -123,12 +124,21 @@ private fun MediaTile(
             .clip(RoundedCornerShape(4.dp))
             .clickable(onClick = onClick),
     ) {
-        SmruthiMediaArtwork(
-            style = item.attachment.artwork,
-            mediaType = item.attachment.type,
-            label = item.attachment.caption,
-            modifier = Modifier.fillMaxSize(),
-        )
+        if (item.preview != null) {
+            Image(
+                bitmap = item.preview,
+                contentDescription = item.attachment.caption,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            SmruthiMediaArtwork(
+                style = item.attachment.artwork,
+                mediaType = item.attachment.type,
+                label = item.attachment.caption,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
         // Bottom gradient scrim for crisp date overlay (matching reference screenshot)
         Box(

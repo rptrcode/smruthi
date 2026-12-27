@@ -113,6 +113,7 @@ internal fun SmruthiAppShell(
 ) {
     var selected by rememberSaveable { mutableStateOf(SmruthiDestination.Journal) }
     val journalState by journalViewModel.state.collectAsStateWithLifecycle()
+    val citySearch by journalViewModel.citySearch.collectAsStateWithLifecycle()
     val recordsState by recordsViewModel.state.collectAsStateWithLifecycle()
     val booksState by booksViewModel.state.collectAsStateWithLifecycle()
     val searchState by searchViewModel.state.collectAsStateWithLifecycle()
@@ -159,8 +160,13 @@ internal fun SmruthiAppShell(
                     onOpenEntry = journalViewModel::openEntry,
                     onShowComposer = journalViewModel::setComposerVisible,
                     onCreateEntry = journalViewModel::createEntry,
+                    onLocationPermission = journalViewModel::onLocationPermission,
+                    onSkipLocation = journalViewModel::skipLocation,
                     onUpdateEntry = journalViewModel::updateEntry,
+                    citySearch = citySearch,
+                    onSearchCities = journalViewModel::searchCities,
                     onDeleteEntry = journalViewModel::deleteEntry,
+                    onRestoreEntry = journalViewModel::restoreEntry,
                     onCreateTaskFromEntry = { entry ->
                         tasksViewModel.createTaskFromJournalEntry(
                             entryId = entry.id,
@@ -170,6 +176,9 @@ internal fun SmruthiAppShell(
                         selected = SmruthiDestination.Tasks
                     },
                     mediaState = mediaState,
+                    calendarPhotos = journalState.calendarPhotos(mediaState),
+                    onLoadCalendarAttachments = mediaViewModel::loadJournalAttachments,
+                    onLoadCalendarPreview = mediaViewModel::loadPreviewIfNeeded,
                     onOpenVoiceNotes = { mediaViewModel.setVoiceSheetVisible(true) },
                     onLoadEntryAttachments = { entryId ->
                         mediaViewModel.loadAttachments("journal_entry", entryId)

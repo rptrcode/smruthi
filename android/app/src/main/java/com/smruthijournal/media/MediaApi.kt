@@ -33,8 +33,9 @@ internal class MediaApi(private val client: ApiClient) {
         return parseAttachment(obj)
     }
 
-    suspend fun listAttachments(entityType: String, entityId: String): List<UploadedAttachment> {
-        val arr = client.getJsonArray("/api/media?entity_type=$entityType&entity_id=$entityId")
+    suspend fun listAttachments(entityType: String, entityId: String? = null): List<UploadedAttachment> {
+        val entityFilter = entityId?.let { "&entity_id=$it" }.orEmpty()
+        val arr = client.getJsonArray("/api/media?entity_type=$entityType$entityFilter")
         return List(arr.length()) { parseAttachment(arr.getJSONObject(it)) }
     }
 

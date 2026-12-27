@@ -15,6 +15,7 @@ internal interface JournalRepository {
     suspend fun addEntry(entry: JournalEntry)
     suspend fun updateEntry(entry: JournalEntry)
     suspend fun deleteEntry(entryId: String)
+    suspend fun restoreEntry(entryId: String)
 }
 
 internal class InMemoryJournalRepository : JournalRepository {
@@ -49,7 +50,17 @@ internal class InMemoryJournalRepository : JournalRepository {
     }
 
     override suspend fun deleteEntry(entryId: String) {
-        _entries.update { list -> list.filterNot { it.id == entryId } }
+        updateTrashState(entryId, System.currentTimeMillis())
+    }
+
+    override suspend fun restoreEntry(entryId: String) {
+        updateTrashState(entryId, null)
+    }
+
+    private fun updateTrashState(entryId: String, trashedAtMs: Long?) {
+        _entries.update { entries ->
+            entries.map { if (it.id == entryId) it.copy(trashedAtMs = trashedAtMs) else it }
+        }
     }
 
     companion object {

@@ -3,7 +3,6 @@ package com.smruthijournal.media
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,6 +63,7 @@ internal fun EntityPhotosSection(
     onDeleteAttachment: (UploadedAttachment) -> Unit,
 ) {
     val context = LocalContext.current
+    var captureError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(entityType, entityId) {
         onLoadAttachments()
@@ -74,7 +74,7 @@ internal fun EntityPhotosSection(
     ) { uri ->
         if (uri != null) {
             val bytes = runCatching {
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                GalleryPhotoReader.read(context, uri)
             }.getOrNull()
             if (bytes != null && bytes.isNotEmpty()) {
                 val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
@@ -83,8 +83,14 @@ internal fun EntityPhotosSection(
         }
     }
 
+    val galleryLocationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (!granted) captureError = "Photo location access was denied. GPS may be unavailable for this upload."
+        galleryLauncher.launch("image/*")
+    }
+
     var pendingCameraPath by rememberSaveable { mutableStateOf<String?>(null) }
-    var captureError by remember { mutableStateOf<String?>(null) }
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture(),
@@ -145,7 +151,11 @@ internal fun EntityPhotosSection(
                 OutlinedButton(
                     onClick = {
                         captureError = null
-                        galleryLauncher.launch("image/*")
+                        if (GalleryPhotoReader.needsLocationPermission(context)) {
+                            galleryLocationPermission.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)
+                        } else {
+                            galleryLauncher.launch("image/*")
+                        }
                     },
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -444,17 +454,7 @@ private fun VoiceNoteCard(
 
 private fun decodeAndCompressCameraPhoto(file: File, maxDimension: Int = 2048): ByteArray? {
     if (!file.exists() || file.length() == 0L) return null
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(file.absolutePath, bounds)
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-        return file.readBytes().takeIf { it.isNotEmpty() }
-    }
-    var sampleSize = 1
-    while (bounds.outWidth / sampleSize > maxDimension || bounds.outHeight / sampleSize > maxDimension) {
-        sampleSize *= 2
-    }
-    val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-    val bitmap = BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+    val bitmap = PhotoOrientation.decode(file.readBytes(), maxDimension)
         ?: return file.readBytes().takeIf { it.isNotEmpty() }
     val out = ByteArrayOutputStream()
     bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)

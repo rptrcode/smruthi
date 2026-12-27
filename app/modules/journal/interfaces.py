@@ -1,0 +1,29 @@
+"""Persistence contract for the Journal service."""
+
+from typing import Protocol
+
+from app.modules.journal.models import EntryStatus, JournalBook, JournalEntry
+from app.modules.journal.models import EntryLocation
+
+
+class CitySearchProvider(Protocol):
+    def search(self, query: str) -> list[EntryLocation]: ...
+
+
+class JournalRepositoryProtocol(Protocol):
+    def list_books(self) -> list[JournalBook]: ...
+    def book_exists(self, book_id: str) -> bool: ...
+    def list_entries(
+        self,
+        *,
+        book_id: str | None = None,
+        query: str | None = None,
+        media_type: str | None = None,
+        status: EntryStatus = "active",
+        limit: int | None = None,
+    ) -> list[JournalEntry]: ...
+    def get_entry(self, entry_id: str) -> JournalEntry | None: ...
+    def create_entry(self, entry: JournalEntry) -> JournalEntry: ...
+    def update_entry(self, entry: JournalEntry) -> JournalEntry | None: ...
+    def trash_entry(self, entry_id: str) -> bool: ...
+    def restore_entry(self, entry_id: str) -> bool: ...

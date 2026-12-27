@@ -1,5 +1,9 @@
 import { apiFetchBlobUrl, escapeHtml, showToast } from "../../core/apiClient.js";
 import { journalApi } from "./journalApi.js";
+import { renderCalendarDay, renderEntryList, renderEntryLocation, renderJournalTrash, renderNewEntryForm, renderEditEntryForm } from "./journalView.js";
+import { createJournalCalendarController, journalDateKey } from "./journalCalendarController.js";
+import { createJournalMapController } from "./journalMapController.js";
+import { createCitySelection } from "./journalCityController.js";
 
 export function createJournalController({ onCreateTaskFromEntry, openModal, closeModal }) {
   const state = {
@@ -7,14 +11,18 @@ export function createJournalController({ onCreateTaskFromEntry, openModal, clos
     entries: [],
     selectedBookId: "all",
     search: "",
+    view: "list",
   };
+
+  const calendar = createJournalCalendarController();
+  const map = createJournalMapController();
 
   async function render(container, sidebarExtra) {
     state.books = await journalApi.listBooks();
-    state.entries = await journalApi.listEntries({
-      bookId: state.selectedBookId,
-      q: state.search,
-    });
+    const showingTrash = state.view === "trash";
+    state.entries = await journalApi.listEntries(showingTrash
+      ? { status: "trash" }
+      : { bookId: state.selectedBookId, q: state.search });
 
     sidebarExtra.innerHTML = `
       <div class="sidebar-section-title">Journals</div>
@@ -40,37 +48,65 @@ export function createJournalController({ onCreateTaskFromEntry, openModal, clos
           <h1>Journal</h1>
           <div class="muted">${state.entries.length} entries</div>
         </div>
-        <div class="row">
+        <div class="row${showingTrash ? " hidden" : ""}">
           <input id="journal-search" class="input" style="width: 220px;" placeholder="Search notes, tags..." value="${escapeHtml(state.search)}" />
           <button id="new-entry-btn" class="btn btn-primary">+ New Entry</button>
         </div>
       </div>
 
-      ${
-        state.entries.length === 0
-          ? `<div class="empty-card">No journal entries match. Create one to start capturing notes and ideas.</div>`
-          : `<div class="entries-grid">
-              ${state.entries
-                .map(
-                  (e) => `
-                  <article class="card stack" data-entry-id="${escapeHtml(e.id)}" style="cursor:pointer;">
-                    <div class="row-between">
-                      <span class="pill">${escapeHtml(e.entry_date)}</span>
-                      <span class="muted">${escapeHtml(e.time_label)}</span>
-                    </div>
-                    <strong>${escapeHtml(e.title || "(Untitled)")}</strong>
-                    <div class="muted">${escapeHtml((e.body || "").slice(0, 160))}${(e.body || "").length > 160 ? "…" : ""}</div>
-                    ${
-                      e.tags && e.tags.length
-                        ? `<div class="row">${e.tags.map((t) => `<span class="pill pill-muted">#${escapeHtml(t)}</span>`).join("")}</div>`
-                        : ""
-                    }
-                  </article>`,
-                )
-                .join("")}
-            </div>`
-      }
+      <div class="row journal-view-switch" role="group" aria-label="Journal view">
+        <button type="button" class="btn btn-sm" data-journal-view="list" aria-pressed="${state.view === "list"}">List</button>
+        <button type="button" class="btn btn-sm" data-journal-view="calendar" aria-pressed="${state.view === "calendar"}">Calendar</button>
+        <button type="button" class="btn btn-sm" data-journal-view="map" aria-pressed="${state.view === "map"}">Map</button>
+        <button type="button" class="btn btn-sm" data-journal-view="trash" aria-pressed="${showingTrash}">Trash</button>
+      </div>
+      ${state.view === "calendar"
+        ? '<div id="journal-calendar-panel"></div>'
+        : state.view === "map" ? '<div id="journal-map-panel"></div>'
+        : showingTrash ? renderJournalTrash(state.entries) : renderEntryList(state.entries)}
     `;
+
+    container.querySelectorAll("[data-journal-view]").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (button.dataset.journalView === state.view) return;
+        state.view = button.dataset.journalView;
+        render(container, sidebarExtra);
+      });
+    });
+
+    container.querySelectorAll("[data-restore-entry]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          await journalApi.restoreEntry(button.dataset.restoreEntry);
+          await render(container, sidebarExtra);
+          showToast("Journal entry restored");
+        } catch (error) {
+          button.disabled = false;
+          showToast(error.message || "Could not restore the entry");
+        }
+      });
+    });
+
+    const calendarPanel = container.querySelector("#journal-calendar-panel");
+    if (calendarPanel) {
+      calendar.render(calendarPanel, state.entries, (dateLabel, entries) => {
+        if (entries.length === 1) {
+          openEntryDetailModal(entries[0], container, sidebarExtra);
+          return;
+        }
+        openModal(renderCalendarDay(dateLabel, entries));
+        document.querySelectorAll("[data-calendar-entry-index]").forEach((button) => {
+          button.addEventListener("click", () => {
+            const entry = entries[Number(button.dataset.calendarEntryIndex)];
+            openEntryDetailModal(entry, container, sidebarExtra);
+          });
+        });
+      });
+    }
+
+    const mapPanel = container.querySelector("#journal-map-panel");
+    if (mapPanel) map.render(mapPanel, state.entries, (entry) => openEntryDetailModal(entry, container, sidebarExtra));
 
     const searchInput = container.querySelector("#journal-search");
     searchInput.addEventListener("keydown", (ev) => {
@@ -93,26 +129,11 @@ export function createJournalController({ onCreateTaskFromEntry, openModal, clos
   }
 
   function openNewEntryModal(container, sidebarExtra) {
-    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const today = journalDateKey(now);
+    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     const selectableBooks = state.books.filter((b) => b.id !== "all");
-    openModal(`
-      <h2>New Journal Entry</h2>
-      <form id="entry-form" class="stack">
-        <select name="journal_id" class="select">
-          ${selectableBooks.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`).join("")}
-        </select>
-        <input name="title" class="input" placeholder="Title or idea..." required />
-        <textarea name="body" class="textarea" placeholder="Write your thoughts..."></textarea>
-        <div class="row">
-          <input name="entry_date" type="date" class="input" style="flex:1;" value="${today}" required />
-          <input name="tags" class="input" style="flex:1;" placeholder="Tags (comma-separated)" />
-        </div>
-        <div class="row-between">
-          <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Entry</button>
-        </div>
-      </form>
-    `);
+    openModal(renderNewEntryForm({ books: selectableBooks, date: today, time }));
     document.getElementById("entry-form").addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const fd = new FormData(ev.target);
@@ -125,7 +146,7 @@ export function createJournalController({ onCreateTaskFromEntry, openModal, clos
         title: fd.get("title"),
         body: fd.get("body"),
         entry_date: fd.get("entry_date"),
-        time_label: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+        time_label: String(fd.get("entry_time")),
         tags,
       });
       closeModal();
@@ -137,29 +158,8 @@ export function createJournalController({ onCreateTaskFromEntry, openModal, clos
   function openEditEntryModal(entry, container, sidebarExtra) {
     const selectableBooks = state.books.filter((b) => b.id !== "all");
     const tagsValue = (entry.tags || []).join(", ");
-    openModal(`
-      <h2>Edit Journal Entry</h2>
-      <form id="edit-entry-form" class="stack">
-        <select name="journal_id" class="select">
-          ${selectableBooks
-            .map(
-              (b) =>
-                `<option value="${escapeHtml(b.id)}" ${b.id === entry.journal_id ? "selected" : ""}>${escapeHtml(b.name)}</option>`,
-            )
-            .join("")}
-        </select>
-        <input name="title" class="input" placeholder="Title or idea..." value="${escapeHtml(entry.title)}" required />
-        <textarea name="body" class="textarea" placeholder="Write your thoughts...">${escapeHtml(entry.body)}</textarea>
-        <div class="row">
-          <input name="entry_date" type="date" class="input" style="flex:1;" value="${escapeHtml(entry.entry_date)}" required />
-          <input name="tags" class="input" style="flex:1;" placeholder="Tags (comma-separated)" value="${escapeHtml(tagsValue)}" />
-        </div>
-        <div class="row-between">
-          <button type="button" id="cancel-edit-btn" class="btn btn-ghost">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Changes</button>
-        </div>
-      </form>
-    `);
+    openModal(renderEditEntryForm({ entry, books: selectableBooks, tags: tagsValue }));
+    const citySelection = createCitySelection(document.getElementById("edit-entry-city"), entry.location || null);
     document.getElementById("cancel-edit-btn").addEventListener("click", () => {
       openEntryDetailModal(entry, container, sidebarExtra);
     });
@@ -171,6 +171,7 @@ export function createJournalController({ onCreateTaskFromEntry, openModal, clos
         .map((t) => t.trim())
         .filter(Boolean);
       const updated = await journalApi.updateEntry(entry.id, {
+        location: citySelection.getLocation(),
         journal_id: fd.get("journal_id") || entry.journal_id,
         title: fd.get("title"),
         body: fd.get("body"),
@@ -195,6 +196,7 @@ export function createJournalController({ onCreateTaskFromEntry, openModal, clos
           </div>
         </div>
         <h2 style="margin:0;">${escapeHtml(entry.title)}</h2>
+        ${renderEntryLocation(entry.location)}
         <div style="white-space:pre-wrap;">${escapeHtml(entry.body)}</div>
         ${
           entry.tags?.length
@@ -212,7 +214,7 @@ export function createJournalController({ onCreateTaskFromEntry, openModal, clos
           <div id="entry-photos" class="photo-strip"></div>
         </div>
         <div class="row-between" style="border-top:1px solid var(--border); padding-top:12px;">
-          <button id="delete-entry-btn" class="btn btn-danger btn-sm">Delete Entry</button>
+          <button id="delete-entry-btn" class="btn btn-danger btn-sm">Move to Trash</button>
           <button id="to-task-btn" class="btn btn-primary">Create Task from Note</button>
         </div>
       </div>
@@ -235,7 +237,9 @@ export function createJournalController({ onCreateTaskFromEntry, openModal, clos
       if (!file) return;
       await journalApi.uploadPhoto(entry.id, file);
       showToast("Photo uploaded");
-      openEntryDetailModal(entry, container, sidebarExtra);
+      await render(container, sidebarExtra);
+      const updated = await journalApi.getEntry(entry.id);
+      openEntryDetailModal(updated, container, sidebarExtra);
     });
 
     document.getElementById("edit-entry-btn").addEventListener("click", () => {
@@ -247,20 +251,30 @@ export function createJournalController({ onCreateTaskFromEntry, openModal, clos
       onCreateTaskFromEntry(entry);
     });
 
-    document.getElementById("delete-entry-btn").addEventListener("click", async () => {
-      if (!window.confirm(`Delete journal entry "${entry.title || "Untitled"}"? This cannot be undone.`)) {
-        return;
+    const trashButton = document.getElementById("delete-entry-btn");
+    trashButton.addEventListener("click", async () => {
+      if (!window.confirm(`Move "${entry.title || "Untitled"}" to Trash? You can restore it later.`)) return;
+      trashButton.disabled = true;
+      try {
+        await journalApi.trashEntry(entry.id);
+        closeModal();
+        await render(container, sidebarExtra);
+        showToast("Journal entry moved to Trash");
+      } catch (error) {
+        trashButton.disabled = false;
+        showToast(error.message || "Could not move the entry to Trash");
       }
-      await journalApi.deleteEntry(entry.id);
-      closeModal();
-      showToast("Entry deleted");
-      render(container, sidebarExtra);
     });
   }
 
   return { render, openEntryById: async (entryId, container, sidebarExtra) => {
-    await render(container, sidebarExtra);
-    const entry = state.entries.find((e) => e.id === entryId);
-    if (entry) openEntryDetailModal(entry, container, sidebarExtra);
+    if (state.view === "trash") state.view = "list";
+    try {
+      await render(container, sidebarExtra);
+      const entry = await journalApi.getEntry(entryId);
+      openEntryDetailModal(entry, container, sidebarExtra);
+    } catch (error) {
+      showToast(error.status === 404 ? "This journal entry is unavailable" : error.message);
+    }
   }};
 }

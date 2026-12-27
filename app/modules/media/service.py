@@ -7,15 +7,15 @@ from datetime import date, datetime
 from pathlib import Path
 
 from app.core.exceptions import ConflictError, NotFoundError
-from app.modules.journal.schemas import JournalEntryCreate
-from app.modules.journal.service import JournalService
+from app.modules.journal import JournalEntryCreate, JournalService
 from app.modules.media.models import StoredAttachment, VoiceNote
 from app.modules.media.repository import MediaRepository
 from app.modules.media.schemas import VoiceNoteToJournalRequest, VoiceNoteToTaskRequest
 from app.modules.media.storage import LocalMediaStorage
+from app.modules.media.photo_locations import PhotoLocationService
+from app.modules.media.thumbnails import cached_thumbnail
 from app.modules.media.transcriber import Transcriber
-from app.modules.tasks.schemas import TaskCreate
-from app.modules.tasks.service import TasksService
+from app.modules.tasks import TaskCreate, TasksService
 
 
 def _infer_media_type(content_type: str, filename: str) -> str:
@@ -40,10 +40,12 @@ class MediaService:
         repository: MediaRepository,
         storage: LocalMediaStorage,
         transcriber: Transcriber,
+        photo_locations: PhotoLocationService,
     ) -> None:
         self._repository = repository
         self._storage = storage
         self._transcriber = transcriber
+        self._photo_locations = photo_locations
 
     # ---- Attachments ----
 
@@ -63,6 +65,8 @@ class MediaService:
         if cleaned_ref:
             existing = self._repository.get_attachment_by_client_ref(cleaned_ref)
             if existing is not None:
+                if existing.entity_type == "journal_entry" and existing.media_type == "PHOTO":
+                    self._photo_locations.backfill(existing.entity_id)
                 return existing
 
         if entity_type not in {"journal_entry", "task", "record", "book"}:
@@ -79,7 +83,7 @@ class MediaService:
             data=data,
             default_ext=".bin",
         )
-        return self._repository.create_attachment(
+        attachment = self._repository.create_attachment(
             attachment_id=attachment_id,
             entity_type=entity_type,
             entity_id=entity_id,
@@ -91,6 +95,8 @@ class MediaService:
             caption=caption.strip(),
             client_ref=cleaned_ref,
         )
+        self._photo_locations.apply(attachment)
+        return attachment
 
     def list_attachments(
         self,
@@ -119,6 +125,15 @@ class MediaService:
         if not deleted:
             raise NotFoundError(f"Attachment '{attachment_id}' not found.")
         self._storage.delete_file(deleted.stored_path)
+        for size in (128, 256):
+            self._storage.delete_file(f"thumbnails/{Path(deleted.stored_path).stem}-{size}.jpg")
+
+    def get_thumbnail(self, attachment_id: str, size: int) -> Path:
+        """Return a cached photo preview after resolving attachment ownership."""
+        attachment, source = self.get_attachment_file(attachment_id)
+        if attachment.media_type != "PHOTO":
+            raise ConflictError("Only photos have thumbnails")
+        return cached_thumbnail(source, self._storage.root / "thumbnails", size)
 
     # ---- Voice Notes ----
 

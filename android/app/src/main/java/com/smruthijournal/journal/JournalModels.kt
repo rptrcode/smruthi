@@ -1,5 +1,6 @@
 package com.smruthijournal.journal
 
+import androidx.compose.ui.graphics.ImageBitmap
 import java.util.Calendar
 
 /** Lightweight API-24-safe date value object (avoids java.time desugaring requirements). */
@@ -85,6 +86,7 @@ internal enum class JournalTab(val label: String) {
     CALENDAR("Calendar"),
     MEDIA("Media"),
     MAP("Map"),
+    TRASH("Trash"),
 }
 
 internal enum class MediaType(val label: String) {
@@ -136,6 +138,12 @@ internal data class EntryLocation(
     val longitude: Double,
 )
 
+internal data class CitySearchUiState(
+    val results: List<EntryLocation> = emptyList(),
+    val busy: Boolean = false,
+    val message: String = "Search for a city, then select a result.",
+)
+
 internal data class JournalEntry(
     val id: String,
     val journalId: String,
@@ -146,6 +154,7 @@ internal data class JournalEntry(
     val tags: List<String> = emptyList(),
     val media: List<MediaAttachment> = emptyList(),
     val location: EntryLocation? = null,
+    val trashedAtMs: Long? = null,
 ) {
     val primaryMedia: MediaAttachment? get() = media.firstOrNull()
 }
@@ -153,6 +162,7 @@ internal data class JournalEntry(
 internal data class MediaGridItem(
     val entry: JournalEntry,
     val attachment: MediaAttachment,
+    val preview: ImageBitmap? = null,
 )
 
 internal data class MapCluster(

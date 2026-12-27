@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Literal
+
+EntryStatus = Literal["active", "trash", "all"]
 
 
 @dataclass(frozen=True)
@@ -40,3 +43,4 @@ class JournalEntry:
     tags: list[str] = field(default_factory=list)
     media: list[MediaAttachment] = field(default_factory=list)
     location: EntryLocation | None = None
+    trashed_at_ms: int | None = None

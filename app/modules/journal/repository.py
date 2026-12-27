@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 import uuid
 from pathlib import Path
-from typing import Protocol
 
 from app.core.database import connect
 from app.modules.journal.models import (
     EntryLocation,
+    EntryStatus,
     JournalBook,
     JournalEntry,
     MediaAttachment,
@@ -35,6 +35,11 @@ CREATE TABLE IF NOT EXISTS journal_entries (
     location_lat REAL,
     location_lng REAL,
     created_seq INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS journal_trash (
+    entry_id TEXT PRIMARY KEY NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,
+    trashed_at_ms INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS journal_media (
@@ -208,22 +213,6 @@ def initialize_schema(db_path: Path, *, seed_if_empty: bool = True) -> None:
                         )
 
 
-class JournalRepositoryProtocol(Protocol):
-    def list_books(self) -> list[JournalBook]: ...
-    def book_exists(self, book_id: str) -> bool: ...
-    def list_entries(
-        self,
-        *,
-        book_id: str | None = None,
-        query: str | None = None,
-        media_type: str | None = None,
-    ) -> list[JournalEntry]: ...
-    def get_entry(self, entry_id: str) -> JournalEntry | None: ...
-    def create_entry(self, entry: JournalEntry) -> JournalEntry: ...
-    def update_entry(self, entry: JournalEntry) -> JournalEntry | None: ...
-    def delete_entry(self, entry_id: str) -> bool: ...
-
-
 class SqliteJournalRepository:
     def __init__(self, db_path: Path) -> None:
         self._db_path = db_path
@@ -250,9 +239,16 @@ class SqliteJournalRepository:
         book_id: str | None = None,
         query: str | None = None,
         media_type: str | None = None,
+        status: EntryStatus = "active",
+        limit: int | None = None,
     ) -> list[JournalEntry]:
         clauses: list[str] = []
         params: list[object] = []
+
+        if status == "active":
+            clauses.append("t.entry_id IS NULL")
+        elif status == "trash":
+            clauses.append("t.entry_id IS NOT NULL")
 
         if book_id and book_id != "all":
             clauses.append("e.journal_id = ?")
@@ -262,9 +258,10 @@ class SqliteJournalRepository:
             like = f"%{query.strip().lower()}%"
             clauses.append(
                 "(LOWER(e.title) LIKE ? OR LOWER(e.body) LIKE ? "
-                "OR LOWER(e.tags_json) LIKE ? OR LOWER(COALESCE(e.location_place, '')) LIKE ?)"
+                "OR LOWER(e.tags_json) LIKE ? OR LOWER(COALESCE(e.location_place, '')) LIKE ? "
+                "OR LOWER(COALESCE(e.location_region, '')) LIKE ?)"
             )
-            params.extend([like, like, like, like])
+            params.extend([like] * 5)
 
         if media_type:
             clauses.append(
@@ -273,11 +270,17 @@ class SqliteJournalRepository:
             params.append(media_type.upper())
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        order_sql = "t.trashed_at_ms DESC," if status == "trash" else ""
+        limit_sql = "LIMIT ?" if limit is not None else ""
+        if limit is not None:
+            params.append(limit)
         sql = f"""
-            SELECT e.*
+            SELECT e.*, t.trashed_at_ms
             FROM journal_entries e
+            LEFT JOIN journal_trash t ON t.entry_id = e.id
             {where_sql}
-            ORDER BY e.entry_date DESC, e.created_seq DESC
+            ORDER BY {order_sql} e.entry_date DESC, e.created_seq DESC
+            {limit_sql}
         """
 
         with connect(self._db_path) as conn:
@@ -289,7 +292,9 @@ class SqliteJournalRepository:
     def get_entry(self, entry_id: str) -> JournalEntry | None:
         with connect(self._db_path) as conn:
             row = conn.execute(
-                "SELECT * FROM journal_entries WHERE id = ?", (entry_id,)
+                """SELECT e.*, t.trashed_at_ms FROM journal_entries e
+                   LEFT JOIN journal_trash t ON t.entry_id = e.id WHERE e.id = ?""",
+                (entry_id,),
             ).fetchone()
             if row is None:
                 return None
@@ -382,7 +387,9 @@ class SqliteJournalRepository:
                     location_region = ?,
                     location_lat = ?,
                     location_lng = ?
-                WHERE id = ?
+                WHERE id = ? AND NOT EXISTS (
+                    SELECT 1 FROM journal_trash WHERE entry_id = journal_entries.id
+                )
                 """,
                 (
                     entry.journal_id,
@@ -401,15 +408,29 @@ class SqliteJournalRepository:
             if cursor.rowcount == 0:
                 return None
             row = conn.execute(
-                "SELECT * FROM journal_entries WHERE id = ?", (entry.id,)
+                "SELECT *, NULL AS trashed_at_ms FROM journal_entries WHERE id = ?", (entry.id,)
             ).fetchone()
             media_by_entry = self._load_media_map(conn, [entry.id])
         return self._row_to_entry(row, media_by_entry.get(entry.id, []))
 
-    def delete_entry(self, entry_id: str) -> bool:
+    def trash_entry(self, entry_id: str) -> bool:
         with connect(self._db_path) as conn:
-            cursor = conn.execute("DELETE FROM journal_entries WHERE id = ?", (entry_id,))
-        return cursor.rowcount > 0
+            conn.execute(
+                """INSERT OR IGNORE INTO journal_trash (entry_id, trashed_at_ms)
+                   SELECT id, CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                   FROM journal_entries WHERE id = ?""",
+                (entry_id,),
+            )
+            return conn.execute(
+                "SELECT 1 FROM journal_trash WHERE entry_id = ?", (entry_id,),
+            ).fetchone() is not None
+
+    def restore_entry(self, entry_id: str) -> bool:
+        with connect(self._db_path) as conn:
+            conn.execute("DELETE FROM journal_trash WHERE entry_id = ?", (entry_id,))
+            return conn.execute(
+                "SELECT 1 FROM journal_entries WHERE id = ?", (entry_id,),
+            ).fetchone() is not None
 
     @staticmethod
     def _load_media_map(conn, entry_ids: list[str]) -> dict[str, list[MediaAttachment]]:
@@ -457,4 +478,5 @@ class SqliteJournalRepository:
             tags=json.loads(row["tags_json"] or "[]"),
             media=media,
             location=location,
+            trashed_at_ms=row["trashed_at_ms"],
         )

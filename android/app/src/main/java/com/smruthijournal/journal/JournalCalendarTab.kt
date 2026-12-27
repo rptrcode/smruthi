@@ -1,7 +1,9 @@
 package com.smruthijournal.journal
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,39 +23,38 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smruthijournal.media.UploadedAttachment
 import com.smruthijournal.ui.components.SmruthiCard
 import com.smruthijournal.ui.components.SmruthiMediaArtwork
 import com.smruthijournal.ui.theme.LocalSmruthiColors
 
 private val WEEKDAYS = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
-private val DEMO_TODAY = JournalDate(2024, 6, 6)
 
 @Composable
 internal fun JournalCalendarTab(
-    entries: List<JournalEntry>,
+    entriesByDate: Map<JournalDate, List<JournalEntry>>,
+    months: List<YearMonthKey>,
+    today: JournalDate,
     selectedDate: JournalDate?,
+    photosByDate: Map<JournalDate, UploadedAttachment>,
+    previews: Map<String, ImageBitmap>,
+    onLoadPhoto: (UploadedAttachment) -> Unit,
     onSelectDate: (JournalDate?) -> Unit,
     onEntryClick: (JournalEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val entriesByDate = entries.groupBy { it.date }
-    val monthsToDisplay = listOf(
-        YearMonthKey(2024, 6),
-        YearMonthKey(2024, 7),
-        YearMonthKey(2024, 8),
-        YearMonthKey(2024, 5),
-        YearMonthKey(2024, 4),
-    )
-
     Column(modifier = modifier.fillMaxSize()) {
         // Sticky weekday header
         Row(
@@ -79,22 +80,17 @@ internal fun JournalCalendarTab(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = if (selectedDate != null) 200.dp else 112.dp),
             ) {
-                monthsToDisplay.forEach { ym ->
+                months.forEach { ym ->
                     item(key = "cal-${ym.year}-${ym.month}") {
                         MonthCalendarBlock(
                             yearMonth = ym,
                             entriesByDate = entriesByDate,
                             selectedDate = selectedDate,
-                            onDateTap = { date ->
-                                val dayEntries = entriesByDate[date].orEmpty()
-                                if (dayEntries.size == 1) {
-                                    onEntryClick(dayEntries.first())
-                                } else if (dayEntries.isNotEmpty()) {
-                                    onSelectDate(if (selectedDate == date) null else date)
-                                } else {
-                                    onSelectDate(null)
-                                }
-                            },
+                            today = today,
+                            photosByDate = photosByDate,
+                            previews = previews,
+                            onLoadPhoto = onLoadPhoto,
+                            onDateTap = onSelectDate,
                         )
                     }
                 }
@@ -166,6 +162,10 @@ private fun MonthCalendarBlock(
     yearMonth: YearMonthKey,
     entriesByDate: Map<JournalDate, List<JournalEntry>>,
     selectedDate: JournalDate?,
+    today: JournalDate,
+    photosByDate: Map<JournalDate, UploadedAttachment>,
+    previews: Map<String, ImageBitmap>,
+    onLoadPhoto: (UploadedAttachment) -> Unit,
     onDateTap: (JournalDate) -> Unit,
 ) {
     val firstOffset = JournalDate.firstWeekdayOffsetSunday(yearMonth.year, yearMonth.month)
@@ -194,14 +194,29 @@ private fun MonthCalendarBlock(
                     if (dayNum in 1..daysCount) {
                         val date = JournalDate(yearMonth.year, yearMonth.month, dayNum)
                         val dayEntries = entriesByDate[date].orEmpty()
+                        val photo = photosByDate[date]
+                        val thumbnail = photo?.let { previews[it.id] }
+                        if (photo != null && thumbnail == null) {
+                            LaunchedEffect(photo.id) { onLoadPhoto(photo) }
+                        }
                         val photoMedia = dayEntries.firstNotNullOfOrNull { e ->
                             e.media.firstOrNull { it.type == MediaType.PHOTO }
                         }
-                        val isToday = date == DEMO_TODAY
+                        val isToday = date == today
                         val isSelected = date == selectedDate
                         val hasEntries = dayEntries.isNotEmpty()
 
                         val cellShape = RoundedCornerShape(6.dp)
+                        val showsArtwork = thumbnail != null || (photoMedia != null && !isToday)
+                        val highlight = if (thumbnail != null && (isToday || isSelected)) {
+                            Modifier.border(
+                                2.dp,
+                                if (isToday) colors.todayTile else MaterialTheme.colorScheme.secondary,
+                                cellShape,
+                            )
+                        } else {
+                            Modifier
+                        }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -215,10 +230,18 @@ private fun MonthCalendarBlock(
                                         else -> MaterialTheme.colorScheme.surface
                                     },
                                 )
+                                .then(highlight)
                                 .clickable { onDateTap(date) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (photoMedia != null && !isToday) {
+                            if (thumbnail != null) {
+                                Image(
+                                    bitmap = thumbnail,
+                                    contentDescription = "Journal photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else if (photoMedia != null && !isToday) {
                                 SmruthiMediaArtwork(
                                     style = photoMedia.artwork,
                                     mediaType = photoMedia.type,
@@ -226,6 +249,8 @@ private fun MonthCalendarBlock(
                                     compact = true,
                                     modifier = Modifier.fillMaxSize(),
                                 )
+                            }
+                            if (showsArtwork) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -237,8 +262,9 @@ private fun MonthCalendarBlock(
                                 fontSize = 15.sp,
                                 fontWeight = if (hasEntries || isToday) FontWeight.Bold else FontWeight.Medium,
                                 color = when {
+                                    showsArtwork -> Color.White
                                     isToday -> colors.todayTileContent
-                                    photoMedia != null || hasEntries || isSelected -> Color.White
+                                    hasEntries || isSelected -> Color.White
                                     else -> MaterialTheme.colorScheme.onSurface
                                 },
                             )

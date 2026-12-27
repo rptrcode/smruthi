@@ -69,3 +69,4 @@ class JournalEntryOut(BaseModel):
     tags: list[str] = Field(default_factory=list)
     media: list[MediaAttachmentOut] = Field(default_factory=list)
     location: EntryLocationSchema | None = None
+    trashed_at_ms: int | None = None

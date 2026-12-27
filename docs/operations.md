@@ -2,6 +2,8 @@
 
 ## Desktop and OCI
 
+Deployment verified on 2026-12-27 for the Journal location and media-preview delivery. Runtime requirements were installed, the desktop API restarted successfully, and the OCI Smruthi Caddy allowlist was backed up, validated, installed, and reloaded. Public HTTPS returned 200 for the app and health endpoint, 401 for unauthenticated city-search/thumbnail requests, and web assets matching the checkout. The configured city-search provider returned a result for an explicit smoke query. All 75 Python tests, 14 Android unit tests, and debug/remote builds passed. Android installation was attempted through Android CLI, which reported no online device or emulator. The remote APK remains at `android/app/build/outputs/apk/remote/app-remote.apk`; device/browser acceptance remains pending in the roadmap. A local SQLite/media snapshot was created before deployment under `data/backups/`.
+
 The [API](../deploy/desktop/smruthi-api.service) and [tunnel](../deploy/desktop/smruthi-tunnel.service) systemd user units define the desktop runtime. The API listens on desktop loopback port 9170. The tunnel uses the `smruthi-tunnel-oci` SSH profile from `~/.config/smruthi/ssh_config` and forwards OCI loopback port 19170 to that API. Check both units with `systemctl --user status smruthi-api.service smruthi-tunnel.service`.
 
 The checked-in [Caddy allowlist](../deploy/oci/Smruthi.Caddyfile) defines which routes OCI forwards. Follow the [Caddy troubleshooting procedure](../TROUBLESHOOTING.md) to validate and reload the deployed configuration. The [route coverage test](../tests/test_caddy_routes.py) checks the repository configuration against FastAPI. Use the [roadmap](roadmap.md#1-secure-remote-access-and-recovery) to verify mobile sign-in and tunnel recovery.
@@ -18,6 +20,18 @@ Run these commands from the repository root on the desktop host. Choose unused p
 ```
 
 Set `backup.age_recipient` in [server configuration](../config.example.yaml) to create encrypted archives with `age` installed. Pass `--age-identity /path/to/identity` when restoring an encrypted archive. The [backup CLI](../app/modules/backups/__main__.py) defines the available flags. Web Settings reports existing snapshots. An isolated restore is the verification step. Track Google Drive recovery in the [feature catalog](features.md).
+
+## Journal city search and preview configuration
+
+Journal Edit uses the owner-authenticated `/api/journal/cities` endpoint. `geocoding_url` in server YAML or `SMRUTHI_GEOCODING_URL` selects a Nominatim-compatible search endpoint. The default is `https://nominatim.openstreetmap.org/search`. Public-provider use must remain on one API worker/instance so the shared in-process request gate limits total outbound traffic. Results cache for 24 hours in the Journal-owned `journal_city_cache` table. Search runs only after an explicit Search action and never on each keystroke. Review the [provider policy](https://operations.osmfoundation.org/policies/nominatim/) before changing deployment scale.
+
+Generated photo previews live in `data/media/thumbnails/` under the configured media root. They are disposable derivatives of originals, generated at 128 or 256 pixels and JPEG quality 65. `/api/media/{id}/thumbnail?size=128` uses the same owner authentication as the original file. Deploy the updated Caddy allowlist for `/api/journal/cities` with the API and clients. Browser/device acceptance is recorded in [Phase 5.8](roadmap.md#58-automatic-journal-location-city-tagging--geotagged-photo-map).
+
+## Recover Journal locations from uploaded photos
+
+Install the project's requirements, then run `.venv/bin/python -m app.modules.media` from the repository root using the same configuration and environment as the API. It scans existing Journal photo attachments and applies the newest valid embedded GPS per active entry. It reports scanned photos, entries with usable GPS, and changed entries. Dates, times, tags, and original files are preserved. Repeat runs are idempotent when inputs are unchanged. Newly uploaded geotagged photos apply their coordinates automatically.
+
+After the operation, refresh Desktop Web or sync Android. Entries without embedded valid GPS keep their location. A gallery app's displayed map location can live outside the file and cannot be inferred from an upload with missing GPS. See [the photo GPS decision](adr/002-photo-gps-journal-location.md).
 
 ## Android build verification
 

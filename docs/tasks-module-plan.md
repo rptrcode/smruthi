@@ -4,7 +4,7 @@ Smruthi adapts Sankalpa’s Projects + Tasks + Subtasks + Labels model for a sin
 
 ## Journal integration
 
-Capture rough thoughts, voice notes, and photos in Journal. Creating a task from a note sets its `source_entry_id`, which the task detail uses to open the source note. Consumers can filter tasks by that ID to look up linked work. Deleting a source note clears the link and preserves the task.
+Capture rough thoughts, voice notes, and photos in Journal. Creating a task from a note sets its `source_entry_id`, which the task detail uses to open the source note. Consumers can filter tasks by that ID to look up linked work. Moving a source note to Trash preserves the task and its link. The linked note opens again after it is restored.
 
 ## Client presentation
 

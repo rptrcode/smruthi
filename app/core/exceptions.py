@@ -5,6 +5,10 @@ class NotFoundError(Exception):
     """A requested record does not exist."""
 
 
+class ExternalServiceError(Exception):
+    """An external service is temporarily unavailable."""
+
+
 class ConflictError(Exception):
     """The operation conflicts with existing record state."""
 

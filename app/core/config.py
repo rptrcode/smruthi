@@ -65,6 +65,7 @@ class AppConfig:
     auth: AuthSettings = field(default_factory=AuthSettings)
     backup: BackupSettings = field(default_factory=BackupSettings)
     dev: DevSettings = field(default_factory=DevSettings)
+    geocoding_url: str = "https://nominatim.openstreetmap.org/search"
 
 
 def _resolve_path(raw: str | Path, base_dir: Path) -> Path:
@@ -164,6 +165,7 @@ def load_config(config_path: Path | None = None) -> AppConfig:
         seed_starter_data = True
 
     return AppConfig(
+        geocoding_url=str(os.environ.get("SMRUTHI_GEOCODING_URL") or data.get("geocoding_url") or "https://nominatim.openstreetmap.org/search"),
         server=ServerSettings(host=host, port=port, cors_origins=cors_origins),
         storage=StorageSettings(
             db_path=db_path, media_dir=media_dir, max_upload_mb=max_upload_mb

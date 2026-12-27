@@ -18,6 +18,7 @@ from app.core.config import load_config
 from app.core.exceptions import (
     AuthenticationError,
     ConflictError,
+    ExternalServiceError,
     NotFoundError,
     SignInThrottledError,
 )
@@ -55,6 +56,12 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(ExternalServiceError)
+async def handle_external_service_error(_request: Request, error: ExternalServiceError) -> JSONResponse:
+    """Report a retryable external dependency failure."""
+    return JSONResponse(status_code=503, content={"detail": str(error)})
 
 app.add_middleware(
     CORSMiddleware,

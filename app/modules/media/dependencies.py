@@ -5,6 +5,8 @@ from __future__ import annotations
 from fastapi import Request
 
 from app.core.config import AppConfig
+from app.modules.journal import photo_locations
+from app.modules.media.photo_locations import PhotoLocationService
 from app.modules.media.repository import SqliteMediaRepository
 from app.modules.media.service import MediaService
 from app.modules.media.storage import LocalMediaStorage
@@ -19,4 +21,5 @@ def get_media_service(request: Request) -> MediaService:
         max_upload_mb=config.storage.max_upload_mb,
     )
     transcriber = build_transcriber(config.transcription)
-    return MediaService(repository=repository, storage=storage, transcriber=transcriber)
+    return MediaService(repository=repository, storage=storage, transcriber=transcriber,
+                        photo_locations=PhotoLocationService(repository, storage, photo_locations(request.app.state.database_path)))

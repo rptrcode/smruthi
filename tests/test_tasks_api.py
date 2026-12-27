@@ -149,7 +149,7 @@ def test_recurring_task_advances_and_resets_subtasks(client: TestClient) -> None
     assert forced["task"]["is_completed"] is True
 
 
-def test_journal_entry_link_and_delete_set_null(client: TestClient) -> None:
+def test_journal_entry_link_survives_trash(client: TestClient) -> None:
     entry = client.post(
         "/api/journal/entries",
         json={
@@ -175,10 +175,10 @@ def test_journal_entry_link_and_delete_set_null(client: TestClient) -> None:
     by_entry = client.get("/api/tasks", params={"source_entry_id": entry["id"]}).json()
     assert [t["id"] for t in by_entry] == [task_id]
 
-    # Deleting the journal entry keeps the task intact with source_entry_id = None
+    # Moving the journal entry to Trash preserves the task and its source link.
     assert client.delete(f"/api/journal/entries/{entry['id']}").status_code == 204
     fetched = client.get(f"/api/tasks/{task_id}").json()
-    assert fetched["source_entry_id"] is None
+    assert fetched["source_entry_id"] == entry["id"]
 
     # Creating a task referencing a missing journal entry returns 404
     bad_ref = client.post(

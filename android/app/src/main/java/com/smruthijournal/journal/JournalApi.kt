@@ -3,10 +3,19 @@ package com.smruthijournal.journal
 import com.smruthijournal.core.network.ApiClient
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLEncoder
 
 /** Typed API client and JSON codec for Smruthi's FastAPI journal endpoints. */
 internal class JournalApi(private val client: ApiClient) {
     val baseUrl: String get() = client.baseUrl
+
+    suspend fun searchCities(query: String): List<EntryLocation> {
+        val results = client.getJsonArray("/api/journal/cities?q=${URLEncoder.encode(query, "UTF-8")}")
+        return List(results.length()) { index ->
+            val result = results.getJSONObject(index)
+            EntryLocation(result.getString("place_name"), result.getString("region"), result.getDouble("latitude"), result.getDouble("longitude"))
+        }
+    }
 
     suspend fun checkHealth(): Boolean {
         val obj = client.getJson("/api/health")
@@ -19,7 +28,7 @@ internal class JournalApi(private val client: ApiClient) {
     }
 
     suspend fun fetchEntries(): List<JournalEntry> {
-        val arr = client.getJsonArray("/api/journal/entries")
+        val arr = client.getJsonArray("/api/journal/entries?status=all")
         return List(arr.length()) { i -> parseEntry(arr.getJSONObject(i)) }
     }
 
@@ -31,6 +40,10 @@ internal class JournalApi(private val client: ApiClient) {
 
     suspend fun deleteEntry(entryId: String) {
         client.delete("/api/journal/entries/$entryId")
+    }
+
+    suspend fun restoreEntry(entryId: String) {
+        client.executeRaw("POST", "/api/journal/entries/$entryId/restore")
     }
 
     companion object {
@@ -112,6 +125,7 @@ internal class JournalApi(private val client: ApiClient) {
 
         fun toEntryJson(entry: JournalEntry): JSONObject = toCreatePayload(entry).apply {
             put("id", entry.id)
+            put("trashed_at_ms", entry.trashedAtMs ?: JSONObject.NULL)
         }
 
         fun parseEntry(obj: JSONObject): JournalEntry {
@@ -156,6 +170,7 @@ internal class JournalApi(private val client: ApiClient) {
                 tags = tags,
                 media = media,
                 location = location,
+                trashedAtMs = obj.optLong("trashed_at_ms").takeIf { !obj.isNull("trashed_at_ms") },
             )
         }
     }

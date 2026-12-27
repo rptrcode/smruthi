@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import java.util.UUID
 
@@ -25,6 +27,8 @@ internal class RemoteJournalRepository(
     private val outbox: OutboxStore? = null,
     private val onLocalMutation: () -> Unit = {},
 ) : JournalRepository {
+
+    private val changes = Mutex()
 
     private val defaultBooks = listOf(
         JournalBook("daily", "Daily Journal", "Everyday reflections & logs"),
@@ -74,10 +78,10 @@ internal class RemoteJournalRepository(
         cache?.write(CacheKeys.JOURNAL_ENTRIES, arr.toString())
     }
 
-    override suspend fun refresh() {
+    override suspend fun refresh(): Unit = changes.withLock {
         if ((outbox?.count() ?: 0) > 0) {
             // Do not overwrite unsynced local edits until outbox finishes replaying
-            return
+            return@withLock
         }
         runCatching {
             val healthy = api.checkHealth()
@@ -104,7 +108,7 @@ internal class RemoteJournalRepository(
         }
     }
 
-    override suspend fun addEntry(entry: JournalEntry) {
+    override suspend fun addEntry(entry: JournalEntry): Unit = changes.withLock {
         val assigned = entry.copy(
             id = entry.id.takeIf { it.isNotBlank() && !it.startsWith("local-") }
                 ?: "e-${UUID.randomUUID().toString().replace("-", "").take(10)}",
@@ -125,7 +129,7 @@ internal class RemoteJournalRepository(
         }
     }
 
-    override suspend fun updateEntry(entry: JournalEntry) {
+    override suspend fun updateEntry(entry: JournalEntry): Unit = changes.withLock {
         _entries.update { list -> list.map { if (it.id == entry.id) entry else it } }
         withContext(Dispatchers.IO) {
             persistEntries(_entries.value)
@@ -142,19 +146,31 @@ internal class RemoteJournalRepository(
         }
     }
 
-    override suspend fun deleteEntry(entryId: String) {
-        _entries.update { list -> list.filterNot { it.id == entryId } }
+    override suspend fun deleteEntry(entryId: String) =
+        setTrashed(entryId, true)
+
+    override suspend fun restoreEntry(entryId: String) =
+        setTrashed(entryId, false)
+
+    private suspend fun setTrashed(entryId: String, trashed: Boolean): Unit = changes.withLock {
+        val trashedAtMs = if (trashed) System.currentTimeMillis() else null
+        val updated = _entries.value.map { entry ->
+            if (entry.id == entryId) entry.copy(trashedAtMs = trashedAtMs) else entry
+        }
         withContext(Dispatchers.IO) {
-            persistEntries(_entries.value)
-            outbox?.enqueue(
-                method = "DELETE",
-                path = "/api/journal/entries/$entryId",
-            )
+            if (outbox != null) {
+                outbox.enqueue(
+                    method = if (trashed) "DELETE" else "POST",
+                    path = if (trashed) "/api/journal/entries/$entryId" else "/api/journal/entries/$entryId/restore",
+                )
+            } else if (trashed) {
+                api.deleteEntry(entryId)
+            } else {
+                api.restoreEntry(entryId)
+            }
+            persistEntries(updated)
         }
-        if (outbox != null) {
-            onLocalMutation()
-        } else {
-            runCatching { api.deleteEntry(entryId) }
-        }
+        _entries.value = updated
+        if (outbox != null) onLocalMutation()
     }
 }

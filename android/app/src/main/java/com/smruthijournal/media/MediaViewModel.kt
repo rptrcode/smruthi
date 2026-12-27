@@ -1,10 +1,11 @@
 package com.smruthijournal.media
 
-import android.graphics.BitmapFactory
+import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,8 +31,10 @@ internal class MediaViewModel(
     private val api: MediaApi?,
     private val pendingStore: PendingCaptureStore,
     private val onMediaQueued: () -> Unit = {},
+    private val onJournalPhotoSaved: () -> Unit = {},
 ) : ViewModel() {
 
+    private val loadingPreviews = mutableSetOf<String>()
     private val _state = MutableStateFlow(MediaUiState(pendingCount = pendingStore.list().size))
     val state: StateFlow<MediaUiState> = _state.asStateFlow()
 
@@ -65,6 +68,36 @@ internal class MediaViewModel(
                         loadPreviewIfNeeded(att)
                     }
                 }
+        }
+    }
+
+    /** Refresh journal attachment metadata without downloading full photo files. */
+    fun loadJournalAttachments() {
+        val remote = api ?: return
+        viewModelScope.launch {
+            val previous = _state.value.attachmentsByKey
+            try {
+                val grouped = remote.listAttachments("journal_entry").groupBy { "journal_entry:${it.entityId}" }
+                _state.update { state ->
+                    val current = state.attachmentsByKey
+                    val keys = (current.keys + grouped.keys).filter { it.startsWith("journal_entry:") }
+                    val refreshed = current.toMutableMap()
+                    for (key in keys) {
+                        // Keep attachment changes that completed while the list request was in flight.
+                        if (current[key] != previous[key]) continue
+                        val attachments = grouped[key]
+                        if (attachments == null) refreshed.remove(key) else refreshed[key] = attachments
+                    }
+                    state.copy(attachmentsByKey = refreshed)
+                }
+                grouped.values.flatten()
+                    .filter { it.mediaType == "PHOTO" }
+                    .forEach(::loadPreviewIfNeeded)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w("SmruthiMedia", "Could not load journal attachments", error)
+            }
         }
     }
 
@@ -102,6 +135,7 @@ internal class MediaViewModel(
                         )
                     }
                     loadPreviewIfNeeded(uploaded)
+                    if (entityType == "journal_entry") onJournalPhotoSaved()
                     return@launch
                 }
             }
@@ -312,21 +346,33 @@ internal class MediaViewModel(
                 statusMessage = if (uploadedCount > 0) "Synced $uploadedCount queued capture(s)" else it.statusMessage,
             )
         }
-        if (uploadedCount > 0) refreshVoiceNotes()
+        if (uploadedCount > 0) {
+            refreshVoiceNotes()
+            onJournalPhotoSaved()
+        }
     }
 
-    private fun loadPreviewIfNeeded(att: UploadedAttachment) {
+    /** Load a shared thumbnail for a photo tile or attachment card. */
+    fun loadPreviewIfNeeded(att: UploadedAttachment) {
         val remote = api ?: return
-        if (_state.value.previewsByAttachmentId.containsKey(att.id)) return
+        if (_state.value.previewsByAttachmentId.containsKey(att.id) || !loadingPreviews.add(att.id)) return
         viewModelScope.launch {
-            val bitmap = runCatching {
-                val bytes = remote.fetchFileBytes(att.fileUrl)
-                withContext(Dispatchers.Default) {
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            try {
+                val bytes = remote.fetchFileBytes("/api/media/${att.id}/thumbnail?size=256")
+                val bitmap = withContext(Dispatchers.Default) {
+                    PhotoOrientation.decode(bytes, 512)?.asImageBitmap()
                 }
-            }.getOrNull() ?: return@launch
-            _state.update { cur ->
-                cur.copy(previewsByAttachmentId = cur.previewsByAttachmentId + (att.id to bitmap))
+                if (bitmap != null) {
+                    _state.update { cur ->
+                        cur.copy(previewsByAttachmentId = cur.previewsByAttachmentId + (att.id to bitmap))
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w("SmruthiMedia", "Could not load attachment thumbnail", error)
+            } finally {
+                loadingPreviews.remove(att.id)
             }
         }
     }

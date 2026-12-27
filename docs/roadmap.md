@@ -50,6 +50,15 @@ Start with the core memory and reflection workflow.
 - Once Journal can save notes, prioritize **Create task from a note** as its first follow-on: create a task in Tasks with the note title, an optional project assignment, and a `source_entry_id` link back to the source note.
 - **Exit check:** Create a dated note and a tagged item on Android, search for them after relaunch, and create a linked task from a note whose back-link opens the source note.
 
+#### Manual acceptance for Journal Trash
+
+Trash keeps entries until they are restored. There is no automatic purge or permanent-delete action.
+
+1. On Android, create an entry with a photo and let it sync. Move it to Trash. Confirm it disappears from Android’s List, Calendar, and Universal Search.
+2. Refresh Desktop Web and open **Journal → Trash**. Confirm the entry appears there. Restore it and check its original journal, date, tags, and photo in the entry detail. Confirm its calendar thumbnail returns.
+3. Move the entry to Trash from web. Sync Android and restore it from **Journal → Trash**. Refresh web and verify that it opens with the same attachment. If a task links to the entry, confirm the link opens the restored entry.
+4. On Android, try moving an entry to Trash and restoring it while offline. Reconnect and sync, then confirm desktop shows the final state and the original photo.
+
 ### 3 Tasks, projects, habits, and reminders
 
 Fold Sankalpa's single-owner **Projects + Tasks + Subtasks + Labels** model into `app/modules/tasks/` (see [docs/tasks-module-plan.md](tasks-module-plan.md); no multi-user workspaces and no legacy `sankalpa.db` data migration).
@@ -78,7 +87,15 @@ Build the desktop client as a responsive web app under `static/js/modules/<featu
 
 - Match Android's core destinations (**Journal**, **Tasks**, **Habits**, **Settings**) with desktop-friendly layouts and narrow-viewport support.
 - Deliver Journal notes, Tasks (with Sankalpa-style project sidebar, Board/List toggle, and drag-and-drop rescheduling on desktop), Habits, search, photo uploads, and HTTPS browser voice recording using the shared FastAPI contracts.
-- **Exit check:** On desktop, sign in, create a note, check in to a habit, and complete a task; confirm state matches on Android and persists across refresh and relaunch.
+- Add a desktop Journal Calendar for browsing entries by date, with uploaded photo thumbnails on day tiles, including today. Use the same saved dates and attachments as Android.
+- **Exit check:** On desktop, sign in, create a note, check in to a habit, and complete a task. Confirm state matches on Android and persists across refresh and relaunch. Create a dated entry with a photo on Android, then confirm both calendars show the entry and thumbnail on the same date.
+
+#### Manual acceptance for Journal Calendar parity
+
+1. On Android, create a Journal entry dated today, attach a photo, and let it sync. Open **Journal → Calendar** and confirm today’s tile shows the photo.
+2. Refresh Desktop Web and open **Journal → Calendar** with the same journal selected. Confirm it opens on the current month and today’s highlighted tile shows the photo. Click the tile and confirm the entry opens with its attachment.
+3. Confirm a date with multiple entries opens a chooser and each entry opens from it. Use the month arrows to check an older dated entry with a photo, then use **Today** to return to the current month.
+4. Check that the selected journal and search filter apply to the Calendar, and use **List** to return to the same filtered entries.
 
 ### 5.5 Unified Records (Personal Memory Vault)
 
@@ -99,12 +116,44 @@ Cross-entity search (`GET /api/search`) returning grouped instant matches across
 
 ### 5.8 Automatic Journal Location, City Tagging & Geotagged Photo Map
 
-Upgrade Journal creation, camera/gallery photo uploads, and the Map view so locations and photos are captured and visualized automatically across Backend, Desktop Web, and Android:
+Journal delivery checkpoint — implementation and automated verification completed for the integrated Journal slice on 2026-12-27. It includes calendar/media attachment fixes, photo orientation, date/time selection, web OSM maps, photo GPS recovery, manual city selection on both clients, and cached previews. The checkpoint also includes the existing recoverable Trash groundwork required by the integrated Journal contracts. All 75 Python tests and Android debug/remote builds and unit tests passed. Phase 5.8 remains in progress until the manual checks below and remaining Android map/location scope are complete.
 
-- **Backend:** Auto-derive and deduplicate a lowercase city tag (e.g., `#bengaluru`) from `location.place_name` in `JournalService.create_entry`; add `GET /api/journal/reverse-geocode?lat=&lng=` (Nominatim with graceful offline fallback, added to `Smruthi.Caddyfile`); add `latitude`, `longitude`, and `location_name` columns + upload fields to `media_attachments`.
-- **Android:** Add `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` and native `LocationManager` + `Geocoder` + `ExifInterface` helper (`LocationDetector.kt`); auto-detect location & city tag in New Journal Entry (using today's real date & coordinates); geotag camera captures and gallery photos (persisting coords in `PendingCapture`); upgrade `JournalMapTab` with dynamic bounds and circular photo thumbnail pins + cluster photo strip.
-- **Desktop Web:** Auto-detect browser geolocation → `/api/journal/reverse-geocode` in New Journal Entry, pre-fill location & city tag, display location badges, and pass coordinates on photo uploads.
-- **Exit check:** Create a Journal entry and take a camera photo on Android; confirm the city tag is attached automatically and the real photo thumbnail appears at its GPS pin in the Android Map tab. Confirm the location matches on Desktop Web and that desktop-created entries and photo uploads persist their location metadata.
+Manual city selection is implemented in both Journal Edit forms. Search explicitly, choose a city result, and Save Changes to persist its name and coordinates. Clear location removes the saved coordinates. Web Map and Calendar use cached JPEG thumbnails instead of full originals, and Android uses the same preview endpoint. See [the city search and preview ADR](adr/003-city-search-and-media-previews.md).
+
+Manual acceptance remains pending. On each client, edit an entry without GPS, search for a city, select the intended region, save, reopen, and confirm the same location on the other client after sync. Check that the web map marker and attached photo thumbnail move to the selected city. Verify Cancel preserves the saved location, entering text without selecting retains the old location, and Clear location removes the map marker after saving. Check empty/error search results and retry. Confirm browser network requests for map/calendar photos use the thumbnail endpoint and that originals still open from entry details. Android search requires connectivity, while a selected location follows its existing offline edit queue.
+
+New journal entry date/time selection is implemented on both clients. Web uses native date/time inputs and Android uses native picker dialogs. Defaults reflect the local date/time when the composer opens. Saved values use the existing entry date and time label fields, with minute precision and no timezone conversion.
+
+Manual date/time acceptance is pending. On each client, choose a past date and a distinctive time, save and reopen the entry, and confirm both values on the other client after sync. Verify the entry appears on the chosen calendar date. Repeat with the default values and confirm changing only the date preserves the time and changing only the time preserves the date.
+
+The first slice captures Android journal locations and displays them with the city tag on Desktop Web. Android uses foreground location permission and the device geocoder. When the geocoder cannot resolve a locality, the entry can retain coordinates without a city tag. The shared Journal API adds the lowercase city tag when it saves a named location.
+
+#### Manual acceptance for Android journal location
+
+Use an Android build and Desktop Web connected to the same updated FastAPI instance.
+
+1. With Android location services enabled, open **Journal → New Entry** and allow location access. Wait for the detected place to appear, then save an entry with a distinctive title.
+2. After Android syncs, refresh Desktop Web and find the entry. Confirm today’s date, the same location, and one lowercase city tag in the entry card and detail. Refresh again to confirm the saved values persist.
+3. Create another entry and enter the detected city in the Tags field with a leading hash and different capitalization. After syncing, confirm desktop still shows one canonical city tag.
+4. Create an entry with **Skip location**, then repeat with location permission denied or device location disabled. Confirm each entry saves and syncs without a location or a generated city tag.
+5. If the device can obtain coordinates while its geocoder is unavailable, save an entry in that state. Confirm desktop shows coordinates and no generated city tag.
+
+#### Remaining Phase 5.8 scope
+
+Photo GPS slice implemented. Server uploads apply valid embedded EXIF GPS to the active Journal entry, and the host backfill recovers coordinates from existing originals. Web map markers show photo thumbnails and entry photo galleries. Android refreshes Journal after successful photo uploads and offline sync. Dates/times are preserved. See [photo GPS behavior and limitations](adr/002-photo-gps-journal-location.md) and [backfill operation](operations.md#recover-journal-locations-from-uploaded-photos).
+
+Android gallery acceptance must also cover granting and denying photo-location permission, selecting a local original, and selecting a provider/cloud photo. Verify granting access retains original GPS when the provider exposes it, while denial still permits upload and shows the location-access notice.
+
+Manual photo GPS acceptance remains pending. Upload a geotagged JPEG to a backdated entry from both clients, confirm its stored location and original date/time on both, then check the web thumbnail pin and popup gallery. Upload a file without GPS and confirm the location is retained. Run backfill twice and verify the second pass reports zero changes. Verify map filtering, entry links, and unavailable-photo handling. Android still needs a real tile map and thumbnail markers. Photo-specific coordinates, reverse-geocoded city names, HEIC metadata, and GPS preservation through Android camera compression remain pending.
+
+Desktop Journal now includes a Leaflet/OpenStreetMap Map view using saved entry coordinates, journal/search filters, grouped markers, entry links, and Fit all. See [the map ADR](adr/001-web-osm-map.md). Android still uses its illustrative map. Real Android tiles, photo GPS pins, and cluster photo galleries remain pending.
+
+Manual web map acceptance is pending. Sync located entries from Android, open Desktop Journal → Map, confirm positions and contributor attribution, pan/zoom, use Fit all, and open an entry from a marker. Check journal/search filtering and multiple entries at one coordinate. Check an empty result and retry after a connection failure. Confirm switching views and modules repeatedly works. Existing entries without saved coordinates should be omitted.
+
+- **Desktop creation:** Detect browser location, add the Nominatim reverse-geocode endpoint and Caddy allowlist coverage, and apply the same city-tag behavior when saving.
+- **Photos:** Persist individual photo coordinates and preserve GPS during Android camera compression. Embedded GPS on gallery/web uploads already updates the Journal location.
+- **Map:** Android still needs real tiles, dynamic bounds, photo thumbnail pins, and cluster galleries. Web provides bounds, thumbnail pins, and galleries at saved Journal coordinates.
+- **Phase exit check:** Create a located Journal entry and take a geotagged camera photo on Android. Confirm that the city tag and location match on Desktop Web and that the thumbnail appears at its GPS pin in the Android Map tab. Confirm that desktop-created entries and photo uploads persist their location metadata.
 
 ### 6 OCI samples and Colab processing
 

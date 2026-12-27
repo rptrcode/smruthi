@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from app.modules.journal.dependencies import get_journal_service
-from app.modules.journal.models import JournalEntry
+from app.modules.journal.dependencies import get_journal_service, get_city_search_service
+from app.modules.journal.city_search import CitySearchService
+from app.modules.journal.models import EntryStatus, JournalEntry
 from app.modules.journal.schemas import (
     EntryLocationSchema,
     JournalBookOut,
@@ -17,6 +20,14 @@ from app.modules.journal.schemas import (
 from app.modules.journal.service import JournalService
 
 router = APIRouter(prefix="/api/journal", tags=["journal"])
+
+
+@router.get("/cities", response_model=list[EntryLocationSchema])
+def search_cities(q: Annotated[str, Query(min_length=2, max_length=160)],
+                  service: Annotated[CitySearchService, Depends(get_city_search_service)]) -> list[EntryLocationSchema]:
+    """Find cities for an explicit Journal location selection."""
+    return [EntryLocationSchema(place_name=item.place_name, region=item.region,
+                                latitude=item.latitude, longitude=item.longitude) for item in service.search(q)]
 
 
 def _serialize_entry(entry: JournalEntry) -> JournalEntryOut:
@@ -38,6 +49,7 @@ def _serialize_entry(entry: JournalEntry) -> JournalEntryOut:
             )
             for m in entry.media
         ],
+        trashed_at_ms=entry.trashed_at_ms,
         location=(
             EntryLocationSchema(
                 place_name=entry.location.place_name,
@@ -61,9 +73,10 @@ def list_entries(
     book_id: str | None = Query(default=None),
     q: str | None = Query(default=None),
     media_type: str | None = Query(default=None),
+    entry_status: Annotated[EntryStatus, Query(alias="status")] = "active",
     service: JournalService = Depends(get_journal_service),
 ) -> list[JournalEntryOut]:
-    entries = service.list_entries(book_id=book_id, query=q, media_type=media_type)
+    entries = service.list_entries(book_id=book_id, query=q, media_type=media_type, status=entry_status)
     return [_serialize_entry(e) for e in entries]
 
 
@@ -97,5 +110,16 @@ def delete_entry(
     entry_id: str,
     service: JournalService = Depends(get_journal_service),
 ) -> Response:
-    service.delete_entry(entry_id)
+    """Move the entry to Trash."""
+    service.trash_entry(entry_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/entries/{entry_id}/restore", status_code=status.HTTP_204_NO_CONTENT)
+def restore_entry(
+    entry_id: str,
+    service: JournalService = Depends(get_journal_service),
+) -> Response:
+    """Restore the entry with its original ID and attachments."""
+    service.restore_entry(entry_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

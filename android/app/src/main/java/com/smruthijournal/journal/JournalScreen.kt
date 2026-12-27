@@ -25,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -40,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,11 +75,19 @@ internal fun JournalScreen(
     onSelectCluster: (String?) -> Unit,
     onOpenEntry: (String?) -> Unit,
     onShowComposer: (Boolean) -> Unit,
-    onCreateEntry: (title: String, body: String, tags: String, location: String, includePhoto: Boolean) -> Unit,
-    onUpdateEntry: (entryId: String, journalId: String, title: String, body: String, tags: String, location: String) -> Unit = { _, _, _, _, _, _ -> },
+    onCreateEntry: (title: String, body: String, tags: String, includePhoto: Boolean, scheduledAt: Long) -> Unit,
+    onLocationPermission: (Boolean) -> Unit,
+    onSkipLocation: () -> Unit,
+    onUpdateEntry: (entryId: String, journalId: String, title: String, body: String, tags: String, location: EntryLocation?) -> Unit = { _, _, _, _, _, _ -> },
+    citySearch: CitySearchUiState = CitySearchUiState(),
+    onSearchCities: (String) -> Unit = {},
     onDeleteEntry: (entryId: String) -> Unit = {},
+    onRestoreEntry: (entryId: String) -> Unit = {},
     onCreateTaskFromEntry: (JournalEntry) -> Unit = {},
     mediaState: MediaUiState = MediaUiState(),
+    calendarPhotos: Map<JournalDate, UploadedAttachment> = emptyMap(),
+    onLoadCalendarAttachments: () -> Unit = {},
+    onLoadCalendarPreview: (UploadedAttachment) -> Unit = {},
     onOpenVoiceNotes: () -> Unit = {},
     onLoadEntryAttachments: (String) -> Unit = {},
     onUploadEntryPhoto: (entryId: String, filename: String, contentType: String, bytes: ByteArray) -> Unit = { _, _, _, _ -> },
@@ -224,22 +232,37 @@ internal fun JournalScreen(
             // Active tab body
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (state.selectedTab) {
+                    JournalTab.TRASH -> JournalTrashTab(
+                        entries = state.trashedEntries,
+                        onRestore = onRestoreEntry,
+                    )
                     JournalTab.LIST -> JournalListTab(
                         entriesByMonth = state.entriesByMonth,
                         onEntryClick = { onOpenEntry(it.id) },
                     )
-                    JournalTab.CALENDAR -> JournalCalendarTab(
-                        entries = state.filteredEntries,
-                        selectedDate = state.selectedCalendarDate,
-                        onSelectDate = onSelectCalendarDate,
-                        onEntryClick = { onOpenEntry(it.id) },
-                    )
-                    JournalTab.MEDIA -> JournalMediaTab(
-                        selectedFilter = state.selectedMediaFilter,
-                        onSelectFilter = onSelectMediaFilter,
-                        mediaItems = state.filteredMedia,
-                        onItemClick = { onOpenEntry(it.id) },
-                    )
+                    JournalTab.CALENDAR -> {
+                        LaunchedEffect(Unit) { onLoadCalendarAttachments() }
+                        JournalCalendarTab(
+                            entriesByDate = state.calendarEntriesByDate,
+                            months = state.calendarMonths,
+                            today = state.calendarToday,
+                            selectedDate = state.selectedCalendarDate,
+                            photosByDate = calendarPhotos,
+                            previews = mediaState.previewsByAttachmentId,
+                            onLoadPhoto = onLoadCalendarPreview,
+                            onSelectDate = onSelectCalendarDate,
+                            onEntryClick = { onOpenEntry(it.id) },
+                        )
+                    }
+                    JournalTab.MEDIA -> {
+                        LaunchedEffect(Unit) { onLoadCalendarAttachments() }
+                        JournalMediaTab(
+                            selectedFilter = state.selectedMediaFilter,
+                            onSelectFilter = onSelectMediaFilter,
+                            mediaItems = state.filteredMedia(mediaState),
+                            onItemClick = { onOpenEntry(it.id) },
+                        )
+                    }
                     JournalTab.MAP -> JournalMapTab(
                         clusters = state.mapClusters,
                         totalMappedEntries = state.filteredEntries.count { it.location != null },
@@ -328,6 +351,8 @@ internal fun JournalScreen(
             containerColor = MaterialTheme.colorScheme.surface,
         ) {
             EntryDetailContent(
+                citySearch = citySearch,
+                onSearchCities = onSearchCities,
                 entry = entry,
                 books = state.books.filter { it.id != "all" },
                 attachments = mediaState.attachmentsFor("journal_entry", entry.id),
@@ -360,6 +385,10 @@ internal fun JournalScreen(
         ) {
             NewEntrySheetContent(
                 activeBookName = state.activeBook.name,
+                locationLabel = state.composerLocationLabel,
+                locationPending = state.composerLocationPending,
+                onLocationPermission = onLocationPermission,
+                onSkipLocation = onSkipLocation,
                 onSave = onCreateEntry,
             )
         }
@@ -369,6 +398,8 @@ internal fun JournalScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EntryDetailContent(
+    citySearch: CitySearchUiState,
+    onSearchCities: (String) -> Unit,
     entry: JournalEntry,
     books: List<JournalBook>,
     attachments: List<UploadedAttachment>,
@@ -376,7 +407,7 @@ private fun EntryDetailContent(
     onLoadAttachments: () -> Unit,
     onUploadPhoto: (filename: String, contentType: String, bytes: ByteArray) -> Unit,
     onDeleteAttachment: (UploadedAttachment) -> Unit,
-    onSaveEdit: (journalId: String, title: String, body: String, tags: String, location: String) -> Unit,
+    onSaveEdit: (journalId: String, title: String, body: String, tags: String, location: EntryLocation?) -> Unit,
     onDeleteEntry: () -> Unit,
     onCreateTaskFromEntry: () -> Unit,
 ) {
@@ -386,7 +417,7 @@ private fun EntryDetailContent(
     var editTitle by remember(entry.id, entry.title) { mutableStateOf(entry.title) }
     var editBody by remember(entry.id, entry.body) { mutableStateOf(entry.body) }
     var editTags by remember(entry.id, entry.tags) { mutableStateOf(entry.tags.joinToString(", ")) }
-    var editLocation by remember(entry.id, entry.location) { mutableStateOf(entry.location?.placeName.orEmpty()) }
+    var editLocation by remember(entry.id, entry.location) { mutableStateOf(entry.location) }
 
     Column(
         modifier = Modifier
@@ -424,7 +455,7 @@ private fun EntryDetailContent(
                         editTitle = entry.title
                         editBody = entry.body
                         editTags = entry.tags.joinToString(", ")
-                        editLocation = entry.location?.placeName.orEmpty()
+                        editLocation = entry.location
                         isEditing = false
                     } else {
                         isEditing = true
@@ -479,15 +510,8 @@ private fun EntryDetailContent(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f),
                 )
-                OutlinedTextField(
-                    value = editLocation,
-                    onValueChange = { editLocation = it },
-                    label = { Text("Location") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f),
-                )
             }
+            CityLocationPicker(citySearch, editLocation, onSearchCities, onSelect = { editLocation = it })
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -498,7 +522,7 @@ private fun EntryDetailContent(
                         editTitle = entry.title
                         editBody = entry.body
                         editTags = entry.tags.joinToString(", ")
-                        editLocation = entry.location?.placeName.orEmpty()
+                        editLocation = entry.location
                         isEditing = false
                     },
                     shape = RoundedCornerShape(14.dp),
@@ -554,7 +578,7 @@ private fun EntryDetailContent(
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    text = "${loc.placeName}, ${loc.region}",
+                    text = listOf(loc.placeName, loc.region).filter(String::isNotBlank).joinToString(", "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -619,8 +643,8 @@ private fun EntryDetailContent(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete journal entry?") },
-            text = { Text("Delete \"${entry.title.ifBlank { "Untitled" }}\"? This cannot be undone.") },
+            title = { Text("Move journal entry to Trash?") },
+            text = { Text("You can restore the entry and its photos from Journal → Trash.") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -631,7 +655,7 @@ private fun EntryDetailContent(
                         contentColor = MaterialTheme.colorScheme.error,
                     ),
                 ) {
-                    Text("Delete")
+                    Text("Move to Trash")
                 }
             },
             dismissButton = {
@@ -640,89 +664,5 @@ private fun EntryDetailContent(
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun NewEntrySheetContent(
-    activeBookName: String,
-    onSave: (title: String, body: String, tags: String, location: String, includePhoto: Boolean) -> Unit,
-) {
-    var title by remember { mutableStateOf("") }
-    var body by remember { mutableStateOf("") }
-    var tags by remember { mutableStateOf("") }
-    var location by remember { mutableStateOf("Indiranagar, Bengaluru") }
-    var includePhoto by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = "New Entry · $activeBookName",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        OutlinedTextField(
-            value = title,
-            onValueChange = { title = it },
-            label = { Text("Title") },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = body,
-            onValueChange = { body = it },
-            label = { Text("Write your thoughts...") },
-            minLines = 3,
-            maxLines = 5,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            OutlinedTextField(
-                value = tags,
-                onValueChange = { tags = it },
-                label = { Text("Tags (comma)") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedTextField(
-                value = location,
-                onValueChange = { location = it },
-                label = { Text("Location") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.clickable { includePhoto = !includePhoto },
-        ) {
-            Checkbox(checked = includePhoto, onCheckedChange = { includePhoto = it })
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = "Attach sample photo cover",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        Button(
-            onClick = { onSave(title, body, tags, location, includePhoto) },
-            enabled = title.isNotBlank() || body.isNotBlank(),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) {
-            Text("Save Entry", style = MaterialTheme.typography.labelLarge)
-        }
     }
 }

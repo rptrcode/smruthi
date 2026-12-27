@@ -17,6 +17,9 @@ storage:
   media_dir: "data/media"
   max_upload_mb: 25
 
+# Nominatim-compatible city search endpoint. Override with SMRUTHI_GEOCODING_URL.
+geocoding_url: "https://nominatim.openstreetmap.org/search"
+
 transcription:
   # Supported: "stub" (fast local placeholder), "faster-whisper" (local desktop model)
   backend: "stub"
