@@ -12,6 +12,11 @@ A single-user personal journal, daily habit tracker, task organizer, and voice/p
 | Delivery order, target architecture, and phase acceptance checks | [Roadmap](docs/roadmap.md) |
 | Uncommitted ideas and open design questions | [Ideas](docs/ideas.md) |
 | Task design and workflow rationale | [Tasks module plan](docs/tasks-module-plan.md) |
+| Overview, quick capture & productivity design | [Overview & capture plan](docs/overview-and-capture-plan.md) |
+| Cross-entity links & connected vault design | [Links & vault plan](docs/links-and-vault-plan.md) |
+| Trips & multi-route planner design | [Trips module plan](docs/trips-module-plan.md) |
+| Reflection, digests, habits & exports design | [Exports & digests plan](docs/exports-and-digests-plan.md) |
+| Intelligence, privacy & ecosystem design | [Intelligence & privacy plan](docs/intelligence-and-privacy-plan.md) |
 | Implementation rules and pre-live policy | [AGENTS.md](AGENTS.md) |
 | Significant architecture decisions | Individual ADRs under `docs/adr/` when recorded |
 | HTTP contracts | [FastAPI registration](app/main.py), module routers and schemas, and generated [local OpenAPI](http://127.0.0.1:9170/openapi.json) |

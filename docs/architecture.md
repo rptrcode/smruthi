@@ -256,7 +256,107 @@ flowchart LR
 
 ---
 
-## 7. Architecture Decision Log (`docs/adr/`)
+## 7. Planned Target Architecture (Expansion Phases 1–5)
+
+Post-cutover capabilities ([Expansion Phases 1–5](roadmap.md#post-pwa-expansion-roadmap-expansion-phases-15)) extend Smruthi inside the **same single-owner modular FastAPI + SQLite monolith and unified Web PWA**—no microservices, no multi-tenant complexity, and no financial tables (money stays in **Nidhi**).
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'lineColor': '#334155'}, 'flowchart': {'curve': 'stepAfter'}}}%%
+flowchart LR
+    classDef client fill:#c9971a,stroke:#9a7212,color:#ffffff
+    classDef gateway fill:#2563eb,stroke:#1d4ed8,color:#ffffff
+    classDef service fill:#f4d03f,stroke:#c9a215,color:#1f2937
+    classDef auth fill:#dc2626,stroke:#b91c1c,color:#ffffff
+    classDef store fill:#2c5282,stroke:#1a365d,color:#ffffff
+    classDef external fill:#0f766e,stroke:#115e59,color:#ffffff
+
+    subgraph PWA["Unified Web PWA (Desktop & Mobile)"]
+        Shell["Today Dashboard · Quick Capture\nSaved Views · Passkey Unlock"]:::client
+        Views["Feature Views\nJournal · Records · Books · Tasks\nHabits · Trips Map · Digests · Inbox"]:::client
+    end
+
+    subgraph Edge["OCI Caddy Edge"]
+        Allowlist["Strict Route Allowlist\n+/api/overview, /api/links,\n/api/trips, /api/exports, /api/inbox"]:::gateway
+    end
+
+    subgraph Monolith["FastAPI Modular Monolith (127.0.0.1:9170)"]
+        subgraph Security["Auth & Step-Up"]
+            Passkey["Owner Auth + WebAuthn\nPrivate Book Step-Up"]:::auth
+        end
+
+        subgraph ExistingCore["Core Domain Modules"]
+            CoreMods["journal · records (+events)\nbooks (+ISBN) · tasks (+templates)\nhabits (+skip) · media (+photo GPS)"]:::service
+            SearchPush["search (Kannada + opt-in vec)\npush (Task + Record expiry)"]:::service
+        end
+
+        subgraph ExpansionMods["New Expansion Modules"]
+            Overview["overview\n(Protocol Aggregator)"]:::service
+            Links["links\n(Polymorphic Graph)"]:::service
+            Trips["trips\n(Routes · Stops · GPX)"]:::service
+            ExportsInbox["exports (Digest/ZIP)\ninbox (Capture Triage)"]:::service
+        end
+
+        subgraph Stores["Local Persistence & Config"]
+            SQLite[("SQLite\nsmruthi_core.db\n+ opt-in sqlite-vec")]:::store
+            MediaFS[("data/media/\nOriginals & Previews")]:::store
+            YAML[("config.yaml\nRouting · Embeddings")]:::store
+        end
+    end
+
+    subgraph External["External Adapters (Timeouts + Cache)"]
+        Routing["OSRM / OpenRouteService\n(24h Cache + Offline Fallback)"]:::external
+        OpenLib["Open Library API\n(Cached ISBN Lookup)"]:::external
+        ExtNav["External Map Apps\n(geo: / Google / Organic Maps)"]:::external
+        NidhiColab["Nidhi Deep Links &\nOCI/Colab OCR Drafts"]:::external
+    end
+
+    Shell --> Allowlist
+    Views --> Allowlist
+    Views -.->|Turn-by-turn handoff| ExtNav
+    Allowlist --> Passkey
+    Passkey --> CoreMods
+    Passkey --> ExpansionMods
+    Overview -.->|Protocols only| CoreMods
+    Links -.->|Protocols only| CoreMods
+    ExportsInbox -.->|Protocols only| CoreMods
+    CoreMods --> SQLite
+    CoreMods --> MediaFS
+    SearchPush --> SQLite
+    ExpansionMods --> SQLite
+    ExpansionMods --> YAML
+    Trips -.->|Pluggable Protocol| Routing
+    CoreMods -.->|Server proxy| OpenLib
+    CoreMods -.->|Reference IDs / Drafts| NidhiColab
+
+    style PWA fill:#ffffff,stroke:#1d5fa7,stroke-width:2px,color:#0f4c81
+    style Edge fill:#ffffff,stroke:#1d5fa7,stroke-width:2px,color:#0f4c81
+    style Monolith fill:#ffffff,stroke:#1d5fa7,stroke-width:2px,color:#0f4c81
+    style External fill:#ffffff,stroke:#1d5fa7,stroke-width:2px,color:#0f4c81
+    style Security fill:#ffffff,stroke:#2b6cb0,stroke-width:1.5px,stroke-dasharray:5 4,color:#0f4c81
+    style ExistingCore fill:#ffffff,stroke:#2b6cb0,stroke-width:1.5px,stroke-dasharray:5 4,color:#0f4c81
+    style ExpansionMods fill:#ffffff,stroke:#2b6cb0,stroke-width:1.5px,stroke-dasharray:5 4,color:#0f4c81
+    style Stores fill:#ffffff,stroke:#2b6cb0,stroke-width:1.5px,stroke-dasharray:5 4,color:#0f4c81
+```
+
+### New Modules, Schema Extensions & Config Additions
+
+| Phase | Module / Surface | Owned Tables / Schema Changes | Protocols, Adapters & Config (`config.yaml`) |
+|---|---|---|---|
+| **Expansion Phase 1** | `app/modules/overview/` (`GET /api/overview/today`, see [Overview & capture plan](overview-and-capture-plan.md)), `tasks`, `settings` | `task_templates`, `next_action_task_id` (`tasks`); `saved_views_json` (`settings`) | `overview` reads other modules strictly via injected `Protocol`s; zero cross-module SQL joins. |
+| **Expansion Phase 2** | `app/modules/links/` (`/api/links/*`, see [Links & vault plan](links-and-vault-plan.md)), `records`, `books`, `push` | `entity_links` (`links`); `record_events` (`records`); idempotent expiry push keys (`push`) | Polymorphic link `Protocol` avoids circular imports; server-side cached Open Library ISBN adapter with timeouts/retries. |
+| **Expansion Phase 3** | `app/modules/trips/` (`/api/trips/*`, see [Trips module plan](trips-module-plan.md)), `media`, `records` | `trips`, `trip_routes`, `trip_stops`, `route_cache` (`trips`); `lat`/`lon`/`location_source` (`media_attachments`); `lat`/`lon` (`records`) | Pluggable `RoutingProvider` `Protocol` (`osrm` / `openrouteservice` / `straight_line` fallback) configured in `config.yaml`; pure-Python GPX/KML parser; URL handoff for external turn-by-turn nav. |
+| **Expansion Phase 4** | `app/modules/exports/` (`/api/exports/*`, see [Exports & digests plan](exports-and-digests-plan.md)), `journal`, `habits`, `tasks` | `mood`/`energy`/`weather_json`/`audio_attachment_id` (`journal`); `status` (`done`/`skipped`) (`habits`); `focus_sessions` (`tasks`) | Streaming Markdown/PDF/ZIP archive generators reading through module protocols without buffering full media trees in memory. |
+| **Expansion Phase 5** | `app/modules/inbox/` (`/api/inbox/*`, see [Intelligence & privacy plan](intelligence-and-privacy-plan.md)), `auth`, `search`, `journal` | `inbox_items` (`inbox`); WebAuthn credentials (`auth`); `is_locked` (`journal_books`); optional `external_ref` (`records`/`books`/`trips`) | WebAuthn Passkey + Private Book step-up; Kannada↔English phonetic normalizer; opt-in `semantic_search` (`sqlite-vec`) toggle in `config.yaml`. |
+
+### Architectural Guardrails for Expansion Phases
+- **Strict module boundaries:** `overview`, `links`, and `exports` must compose other modules only through public `__init__.py` / `interfaces.py` contracts—never by querying another module's SQLite tables directly.
+- **Resilient external I/O:** Every external call (routing APIs, Open Library, weather, Nominatim) runs server-side behind a `Protocol` with explicit timeouts, bounded retries, SQLite caching, and offline fallback.
+- **Deliberate product boundaries:** Turn-by-turn GPS navigation is handed off via `geo:` / map URLs; continuous 24/7 location tracking, full camera-roll DAM, sports telemetry, group collaboration, and personal finance (**Nidhi**) remain separate apps (tracked in `/home/sptr/code/docs/separate-app-ideas.md`).
+- **Edge allowlist parity:** Every new `/api/*` prefix (`/api/overview/*`, `/api/links/*`, `/api/trips/*`, `/api/exports/*`, `/api/inbox/*`, `/api/auth/passkey/*`) must be added to `deploy/oci/Smruthi.Caddyfile` and verified by `tests/test_caddy_routes.py` in the same delivery slice.
+
+---
+
+## 8. Architecture Decision Log (`docs/adr/`)
 
 | ADR | Title | Summary |
 |---|---|---|

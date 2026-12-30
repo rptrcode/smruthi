@@ -194,6 +194,108 @@ Consolidate Smruthi onto one installable, offline-capable, mobile-first PWA (`st
 - Import outputs as drafts. Validate the output format and let the user review proposed changes such as OCR fields, suggested tags, or corrected transcripts before updating records. Keep routine transcription local because Colab runtimes can disconnect.
 - **Exit check:** Send one sample, process it in Colab, review and import the result, and verify access expires.
 
+---
+
+## Post-PWA Expansion Roadmap (Expansion Phases 1–5)
+
+These five phases sequence the post-cutover personal memory, trips/maps, reflection, and local-intelligence capabilities on top of the unified **React + TypeScript + Vite Web PWA** (`frontend/`) and modular FastAPI + SQLite monolith (`app/modules/`). See [Planned Target Architecture](architecture.md#7-planned-target-architecture-expansion-phases-15) for module ownership, schema additions, external adapters, and OCI Caddy allowlist rules.
+
+### Expansion Phase 1 — Daily Command Center & Frictionless Capture
+
+Make Smruthi the fastest morning briefing and capture surface across desktop and phone. See [Overview & capture plan](overview-and-capture-plan.md) for the full schema, REST API, and protocol design.
+
+- **Scope:**
+  - **Daily Overview / "Today" Dashboard:** Compact landing view combining Today’s Tasks, Habits left today, Currently Reading book (`+10p`), Records expiring soon, and an "On This Day" memory.
+  - **Universal Quick-Capture Sheet (`+` button / shortcut):** Single bottom-sheet from any tab to capture a Note, Task, Voice Memo, Photo, or Place without switching screens.
+  - **Journal UX upgrades:** Daily reflection templates (*Morning Intention*, *Evening Gratitude*, *Trip Log*, *Meeting / Idea Dump*, *Weekly Review*), Markdown formatting, inline checklists, and `#tag` autocomplete.
+  - **Tasks UX upgrades:** Inline `+ Subtask` + drag-to-reorder, `"Next Action"` highlight per Project, custom in-app snooze/reschedule (**Next week** / **Pick date**), and reusable checklist templates (*Roadtrip Packing*, *Flight Prep*, *Monthly Reset*).
+  - **Navigation & shortcuts:** PWA long-press home-screen `shortcuts` and pinned **Saved Views / Smart Filters** (e.g., *P1 Tasks*, *Expiring in 30d*, *Wishlist Books*, `#idea`).
+- **Architecture & Design Required:**
+  - New `app/modules/overview/` (`GET /api/overview/today`) aggregating read-only summaries via injected `Protocol` interfaces from `tasks`, `habits`, `books`, `records`, and `journal` (no cross-module SQL queries).
+  - Add `task_templates` + `next_action_task_id` in `app/modules/tasks/` and `saved_views_json` in `app/modules/settings/`.
+  - Add `QuickCaptureSheet` in `frontend/src/components/AppShell.tsx`, manifest `shortcuts` in `frontend/vite.config.ts`, and `/api/overview/*` to `deploy/oci/Smruthi.Caddyfile` + `tests/test_caddy_routes.py`.
+- **Exit check:** Open the installed PWA to the Today dashboard, capture a Note and a Task from the Quick-Capture sheet while offline, spawn a packing Project from a checklist template, and confirm synced state across desktop and phone.
+
+### Expansion Phase 2 — Connected Personal Vault (Cross-Linking, Records & Books)
+
+Connect isolated modules into a personal memory graph with proactive renewal/lending nudges. See [Links & vault plan](links-and-vault-plan.md) for the full schema, REST API, and protocol design.
+
+- **Scope:**
+  - **Cross-Entity Linking (`Journal ↔ Records ↔ Books ↔ Tasks`):** Link Journal entries to People, Places, Items, or Books so viewing any entity surfaces all related notes.
+  - **Auto-Reminders from Records (`expiry_or_next_date`):** Automated Web Push reminders 30 / 7 / 1 day before Document renewals, Warranties, Maintenance due dates, and Birthdays.
+  - **Unified Lending Tracker & Overdue Nudges:** Combined view of lent **Items (Records)** and **Books** (borrower, date lent, 1-tap *Returned*, and 30-day overdue nudges).
+  - **People Timeline & Gift History:** Track *"Last Met / Spoke"* on `Records → People` with 60-day catch-up nudges, linked Journal entries, and gifts given/received.
+  - **Multi-Entry Asset & Health History:** Chronological service logs (multiple dated entries + bill photos) under one vehicle/appliance record, and doctor-visit/lab follow-up logs under `Records → Health`.
+  - **Place Dish Sub-Notes & Personal Templates:** *"What I ordered / Loved / Avoid"* sub-notes on `Places`, plus lightweight Record templates for family recipes, home how-tos, and personal decisions.
+  - **Books & Physical Vault Helpers:** Camera ISBN barcode scan + metadata autofill, 1-tap Book Highlight → Journal/Task promotion, and printable QR/NFC storage box labels (`location_or_storage`).
+- **Architecture & Design Required:**
+  - New `app/modules/links/` (`/api/links/*`) owning polymorphic `entity_links(source_type, source_id, target_type, target_id, relation_type)` with public `Protocol` contracts to prevent circular imports.
+  - Add `record_events` child table under `app/modules/records/` for chronological maintenance/health/gift/dish logs.
+  - Extend `app/modules/push/` scheduler to read `records` expiry windows idempotently (tracking sent `30d`/`7d`/`1d` keys).
+  - Add server-side cached Open Library ISBN lookup adapter in `app/modules/books/` (explicit timeouts + retries) and PWA `BarcodeDetector` (with manual fallback).
+  - Add `/api/links/*` to `deploy/oci/Smruthi.Caddyfile` + `tests/test_caddy_routes.py`.
+- **Exit check:** Link a Journal entry to a Person and a Book, log two chronological Maintenance entries under one vehicle Record, scan an ISBN to add a Book, and verify a 30-day expiry Web Push reminder fires once without duplicates.
+
+### Expansion Phase 3 — Trips, Maps & Visual Memories
+
+Unify *Before trip (plan & compare) → During trip (follow & snap) → After trip (memory story)* on Smruthi’s bundled Leaflet OSM map. See [Trips module plan](trips-module-plan.md) for the full SQLite schema, REST API, routing adapter, and offline sync specification.
+
+- **Scope:**
+  - **Trips & Multi-Route Planner (`Route 1`, `Route 2`, …):** Multiple candidate route options per Trip covering ordered stops/waypoints on Leaflet OSM. Color-coded route overlays comparing distance, estimated drive/walk time, stop count, and day split; stop check-off (`Planned → Visited / Skipped`); and 1-tap external turn-by-turn navigation handoff (`geo:` / Google Maps / Organic Maps).
+  - **Saved Places Wishlist Map:** Coordinates, category, and status (`Want to Visit` / `Visited` / `Favorite`) on `Records → Places`, filterable on the map and clickable to add straight into a Trip route.
+  - **Day-by-Day Trip Itinerary & Vault Links:** Day 1 / Day 2 stop cards linked directly to hotel vouchers, permits, and tickets stored in `Records → Documents`.
+  - **"Been Here / Nearby" Map Context Layer:** Toggle overlays while planning a route showing past Journal entries, saved Places, and `Records → People` near planned stops.
+  - **Photo Geotag Fixer & Map Photo Tagging:** Auto-match uploaded EXIF photos to the nearest Trip stop, or tap a map point/stop to stamp coordinates onto DSLR/WhatsApp photos missing EXIF GPS.
+  - **Lightweight GPX / KML Import & Export:** Import recorded `.gpx` tracks onto a Journal/Trip entry, or export a planned route as `.gpx` / `.kml` for external map apps.
+  - **Auto-Grouped Trip & Event Stories + Curated Media Timeline:** Cluster away-from-home Journal entries and geotagged photos into a Trip timeline + map replay, plus a filterable cross-module photo timeline (by Year, City, or Module).
+- **Architecture & Design Required:**
+  - New `app/modules/trips/` (`/api/trips/*`) owning `trips`, `trip_routes` (cached encoded polyline + distance/duration summary), and `trip_stops` (ordered waypoints, day number, status, `place_record_id`, `lat`/`lon`, notes).
+  - Pluggable routing adapter `app/modules/trips/routing.py` behind a `Protocol` (`osrm` / `openrouteservice` / `straight_line` offline fallback) configured in `config.yaml`, with 24h SQLite route caching, explicit timeouts, and bounded retries.
+  - Pure-Python GPX/KML parser & serializer (`app/modules/trips/gpx.py`).
+  - Extend `app/modules/media/` `media_attachments` with explicit `lat`, `lon`, and `location_source` (`exif` / `manual` / `trip_stop`) without mutating original image bytes.
+  - Add `lat`/`lon` columns to `records` for `Places` and register `/api/trips/*` in `deploy/oci/Smruthi.Caddyfile` + `tests/test_caddy_routes.py`.
+- **Exit check:** Create a Trip with `Route 1` and `Route 2`, compare both overlaid on the Leaflet map, mark stops visited, hand off one stop to an external map app, tag an untagged photo onto a stop, and export/re-import a `.gpx` route.
+
+### Expansion Phase 4 — Reflection, Digests, Habits & Focus
+
+Turn daily captures into calm reflection, realistic routines, and human-readable portable exports. See [Exports & digests plan](exports-and-digests-plan.md) for the full schema, REST API, and streaming export design.
+
+- **Scope:**
+  - **"On This Day" & Memory Shuffle (Spaced Resurfacing):** Past Journal entries/photos from prior years plus a random saved Book highlight ("Quote of the Day") on the Today view.
+  - **Mood, Energy & Weather Stamp:** 1-tap mood/energy pills + optional auto-captured weather on Journal entries, filterable and correlated with Habits.
+  - **Habit Charts, Heatmap & Rest/Skip Days:** Streak/consistency charts and calendar heatmap supporting intentional rest/sick days without breaking streaks.
+  - **Weekly Check-In & Monthly/Yearly "Life Digest" Export:** Guided weekly review screen plus printable/offline Markdown or PDF summaries (top photos, cities visited, books finished, habit completion rates, completed projects).
+  - **Annual Reading Goal & Year-in-Books Digest:** Yearly reading target with a visual finished-books shelf and saved highlights summary.
+  - **Project Idea Board (Kanban by Stage) & Focus Timer:** Projects grouped by **Idea → Active → Paused → Done** with completion bars, plus a lightweight Pomodoro/Focus timer linked to a Task or reading session.
+  - **Audio-Synced Journal Entries:** Inline voice player and editable transcript embedded directly inside a Journal entry.
+  - **Emergency Vault Sheet & Full Portable Markdown+Media Archive:** Printable emergency sheet (Documents, Health, key Contacts) plus 1-click streaming ZIP export of all Journal/Books/Records as standard Markdown + images.
+- **Architecture & Design Required:**
+  - Add optional `mood`, `energy`, `weather_json`, and `audio_attachment_id` fields in `app/modules/journal/`; extend `app/modules/habits/` check-ins with `status` (`done` / `skipped`) and streak/heatmap aggregation; add `focus_sessions` in `app/modules/tasks/`.
+  - New `app/modules/exports/` (`/api/exports/*`) streaming Markdown/HTML-to-PDF digests and portable ZIP archives via public read protocols without buffering full media trees in RAM.
+  - Add `/api/exports/*` to `deploy/oci/Smruthi.Caddyfile` + `tests/test_caddy_routes.py`.
+- **Exit check:** Log mood/energy on a Journal entry with an attached voice note, mark a Habit rest day without resetting the streak, run a Focus timer on a Task, and download both a Monthly Life Digest and a Full Portable Markdown+Media ZIP.
+
+### Expansion Phase 5 — Intelligence, Privacy & Ecosystem Polish
+
+Add smarter bilingual/semantic retrieval, stronger privacy controls, and clean cross-app bridges. See [Intelligence & privacy plan](intelligence-and-privacy-plan.md) for the full schema, REST API, security, and search design.
+
+- **Scope:**
+  - **Voice-to-Structured Capture:** Promote dictated voice notes directly into a Project Idea outline, Book Quote, Record, or Trip Stop.
+  - **Kannada + English Transliterated Search:** Phonetic/transliterated Kannada matching in Universal Search (e.g., `kuvempu` ↔ `ಕುವೆಂಪು`), paired with the dedicated local Kannada/English `faster-whisper` worker.
+  - **Local Semantic Search (Embeddings):** Optional desktop-side local embeddings (`sqlite-vec` / `sentence-transformers`) so Universal Search finds concepts even when exact words differ.
+  - **Smart Photo OCR & Auto-Tag/Title Drafts (Local / Phase 6 Colab):** Extract draft fields from warranty cards, IDs, prescriptions, or book pages and suggest clean titles/tags for raw voice dumps as reviewable drafts.
+  - **WebAuthn / Passkey Unlock & Biometric-Locked Private Journal Book:** Fast fingerprint/FaceID PWA unlock plus step-up biometric/PIN protection for sensitive journal books (e.g., `Private`).
+  - **Quick Capture Review Inbox:** Hold shared Android text, photos, voice memos, and documents in one triage inbox before filing into Journal/Records/Tasks/Trips.
+  - **Two-Way Calendar Sync (Opt-in):** Evaluate bidirectional calendar sync after `.ics` export usage settles.
+  - **Nidhi ↔ Smruthi Bridge:** Optional reference IDs and a quick switcher linking Items, Maintenance logs, Books, and Trips in Smruthi to their purchase/trip spend in **Nidhi** (keeping all money data in Nidhi).
+- **Architecture & Design Required:**
+  - Extend `app/modules/auth/` with WebAuthn/Passkey registration & assertion endpoints (`POST /api/auth/passkey/*`) and add `is_locked` step-up check on `journal_books`.
+  - Extend `app/modules/search/` with a Kannada↔English phonetic normalizer and opt-in `semantic_search` config flag in `config.yaml` (disabled by default on low-RAM hosts).
+  - New `app/modules/inbox/` (`/api/inbox/*`) staging queue for Share Target and rapid captures before promotion.
+  - Add optional `external_ref` (`nidhi_tx_id` / `nidhi_tag`) columns on `records`, `books`, and `trips` (zero financial tables in Smruthi).
+  - Add `/api/inbox/*` and `/api/auth/passkey/*` to `deploy/oci/Smruthi.Caddyfile` + `tests/test_caddy_routes.py`.
+- **Exit check:** Unlock the PWA via Passkey, open a locked `Private` journal book with step-up auth, triage a shared photo from the Capture Inbox into a Record, search a Kannada entry via English transliteration, and verify a Nidhi deep link opens cleanly.
+
 ## References
 
 - [Android alarm scheduling](https://developer.android.com/develop/background-work/services/alarms/schedule) and [Calendar Provider](https://developer.android.com/identity/providers/calendar-provider)
