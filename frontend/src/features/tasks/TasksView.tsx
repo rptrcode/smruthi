@@ -612,11 +612,11 @@ export function TasksView({
       {/* New Task Modal */}
       {showNewTask && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          className="motion-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => setShowNewTask(false)}
         >
           <div
-            className="surface-card w-full max-w-lg rounded-t-3xl p-6 shadow-2xl sm:rounded-3xl"
+            className="motion-sheet surface-card w-full max-w-lg rounded-t-3xl p-6 shadow-2xl sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
@@ -726,11 +726,11 @@ export function TasksView({
       {/* Idea / Project Outline Modal */}
       {showOutlineModal && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          className="motion-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => setShowOutlineModal(false)}
         >
           <div
-            className="surface-card w-full max-w-lg rounded-t-3xl p-6 shadow-2xl sm:rounded-3xl"
+            className="motion-sheet surface-card w-full max-w-lg rounded-t-3xl p-6 shadow-2xl sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">

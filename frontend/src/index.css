@@ -327,7 +327,8 @@
   html,
   body,
   #root {
-    min-height: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     font-family: var(--font-sans);
@@ -387,6 +388,56 @@
   background-color: var(--accent-strong);
 }
 
+@keyframes smruthi-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes smruthi-surface-in {
+  from { opacity: 0; transform: translate3d(0, 0.75rem, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes smruthi-sheet-in {
+  from { opacity: 0.7; transform: translate3d(0, 1.25rem, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes smruthi-page-in {
+  from { opacity: 0; transform: translate3d(0, 0.35rem, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes smruthi-toast-in {
+  from { opacity: 0; transform: translate3d(-50%, 0.5rem, 0); }
+  to { opacity: 1; transform: translate3d(-50%, 0, 0); }
+}
+
+.motion-backdrop { animation: smruthi-backdrop-in 180ms ease-out both; }
+.motion-dialog { animation: smruthi-surface-in 220ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+.motion-sheet { animation: smruthi-sheet-in 240ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+.motion-page { animation: smruthi-page-in 180ms ease-out both; }
+.motion-toast { animation: smruthi-toast-in 180ms ease-out both; }
+
+button,
+[role="button"],
+a {
+  transition-property: color, background-color, border-color, opacity, box-shadow, transform;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 .leaflet-container {
   font-family: inherit;
   z-index: 1;
@@ -398,5 +449,20 @@
 }
 
 .safe-bottom {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.5rem, calc(env(safe-area-inset-bottom) + 0.5rem));
+}
+
+.app-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
+.app-shell-header {
+  padding-top: env(safe-area-inset-top);
+  background-color: var(--bg-surface-solid);
+}
+
+.app-shell-content {
+  padding-bottom: max(2rem, calc(env(safe-area-inset-bottom) + 1rem));
 }

@@ -115,11 +115,11 @@ export function JournalDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="motion-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="surface-card flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl shadow-2xl"
+        className="motion-sheet surface-card flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-6 py-4">
@@ -297,7 +297,7 @@ export function JournalDetailModal({
       {/* Full-Resolution Photo Lightbox */}
       {lightboxId && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4"
+          className="motion-backdrop fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4"
           onClick={(e) => {
             e.stopPropagation();
             setLightboxId(null);
@@ -306,7 +306,7 @@ export function JournalDetailModal({
           <AuthPhoto
             src={`/api/media/${encodeURIComponent(lightboxId)}/file`}
             alt={t("journal_full_resolution_photo")}
-            className="max-h-[90vh] max-w-[92vw] rounded-2xl object-contain"
+            className="motion-dialog max-h-[90vh] max-w-[92vw] rounded-2xl object-contain"
           />
         </div>
       )}

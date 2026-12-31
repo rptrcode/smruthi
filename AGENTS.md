@@ -23,6 +23,13 @@
 - Track PWA replacement progress in [the feature catalog](docs/features.md) and [the roadmap](docs/roadmap.md#59-full-fledged-pwa-replacing-android-client).
 - Follow the user's verification instructions. When acceptance is manual, document the steps and leave confirmation to the user.
 
+## Remote Deployment for Application Changes
+
+- Deploy every completed application-code or deployment-configuration change to the remotely accessible Smruthi environment as part of the same delivery slice, after running the relevant checks. This applies to frontend-only, backend, and combined changes.
+- The desktop API serves the PWA from this checkout, and OCI exposes it through Caddy and the reverse SSH tunnel. For frontend-only changes, build `frontend/` and verify that the updated assets are served over the public HTTPS hostname. Restart `smruthi-api.service` when backend code, runtime configuration, or process-loaded assets require it. Validate and reload OCI Caddy when its configuration changes.
+- After deployment, verify public `/api/health` and a changed route or asset over HTTPS. For authenticated routes, verify the expected owner-authentication response when no session is supplied. Update `docs/operations.md` with the deployment and verification outcome when the deployment changes runtime behavior or operations.
+- Do not report a change as deployed unless the public verification succeeds. If host service control, OCI access, or another required deployment capability is unavailable, state the exact blocker and the remaining deployment step. Keep local databases and source data out of deployment and commits unless the user explicitly requests them.
+
 ## Key Project Documents
 
 Use the [documentation ownership table](README.md#documentation-ownership) to find the authoritative source for each change.

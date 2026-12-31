@@ -95,11 +95,11 @@ export function UniversalSearchModal({ open, onClose, onSelectHit }: UniversalSe
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 p-4 pt-12 backdrop-blur-sm sm:pt-20"
+      className="motion-backdrop fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 p-4 pt-12 backdrop-blur-sm sm:pt-20"
       onClick={onClose}
     >
       <div
-        className="surface-card flex max-h-[75vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl shadow-2xl"
+        className="motion-dialog surface-card flex max-h-[75vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl shadow-2xl"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >

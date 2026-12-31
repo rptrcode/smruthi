@@ -71,7 +71,8 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
   const title = mode === "day" ? dateTitle : mode === "week" ? weekTitle : mode === "month" ? anchorDate.toLocaleDateString(dateLocale, { month: "long", year: "numeric" }) : mode === "quarter" ? quarterTitle : String(year);
 
   useEffect(() => {
-    focusTargetRef.current?.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    focusTargetRef.current?.scrollIntoView({ behavior, block: "center", inline: "nearest" });
   }, [mode, anchorIso]);
 
   function chooseDate(iso: string) {
@@ -226,8 +227,8 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
       {mode === "year" && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{yearMonths.map((monthIndex) => renderMonth(year, monthIndex, true))}</div>}
 
       {chooserDate && chooserEntries.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setChooserDate(null)}>
-          <div className="surface-card w-full max-w-md rounded-3xl p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setChooserDate(null)}>
+          <div className="motion-dialog surface-card w-full max-w-md rounded-3xl p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <h3 className="text-base font-bold">{t("calendar_entries_on")} {chooserDate}</h3>
             <div className="mt-3 space-y-2">
               {chooserEntries.map((entry) => (

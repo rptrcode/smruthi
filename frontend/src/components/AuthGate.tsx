@@ -32,8 +32,8 @@ export function AuthGate({ onSignedIn }: AuthGateProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md">
-      <div className="surface-card w-full max-w-md overflow-hidden rounded-3xl p-8">
+    <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md">
+      <div className="motion-dialog surface-card w-full max-w-md overflow-hidden rounded-3xl p-8">
         <div className="mb-6 flex items-center gap-4">
           <img
             src="/icons/icon.svg"

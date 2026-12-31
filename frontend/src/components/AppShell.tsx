@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Archive,
   BookOpen,
@@ -55,6 +55,64 @@ export function AppShell({
   const { t, showIconLabels } = useI18n();
   const [trayHost, setTrayHost] = useState<HTMLDivElement | null>(null);
   const [actionHost, setActionHost] = useState<HTMLDivElement | null>(null);
+  const [showSubtopicTray, setShowSubtopicTray] = useState(true);
+
+  useEffect(() => {
+    setShowSubtopicTray(true);
+  }, [activeTab]);
+
+  useEffect(() => {
+    const mobileViewport = window.matchMedia("(max-width: 639px)");
+    let previousScrollY = window.scrollY;
+    let previousDirection = 0;
+    let accumulatedScrollDistance = 0;
+
+    function updateTrayVisibility() {
+      const currentScrollY = Math.max(0, window.scrollY);
+      const pageHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+      const isNearPageEnd = currentScrollY + window.innerHeight >= pageHeight - 48;
+      if (!mobileViewport.matches) {
+        setShowSubtopicTray(true);
+      } else if (currentScrollY <= 24) {
+        setShowSubtopicTray(true);
+      } else if (isNearPageEnd) {
+        // Keep layout height stable at the bottom so collapsing the row cannot bounce scroll position.
+        setShowSubtopicTray(true);
+      } else if (trayHost?.contains(document.activeElement)) {
+        setShowSubtopicTray(true);
+      } else {
+        const delta = currentScrollY - previousScrollY;
+        const direction = Math.sign(delta);
+        if (Math.abs(delta) >= 2) {
+          if (direction !== previousDirection) accumulatedScrollDistance = 0;
+          previousDirection = direction;
+          accumulatedScrollDistance += Math.abs(delta);
+          if (direction > 0 && showSubtopicTray && accumulatedScrollDistance >= 32) {
+            setShowSubtopicTray(false);
+          } else if (direction < 0 && !showSubtopicTray && accumulatedScrollDistance >= 20) {
+            setShowSubtopicTray(true);
+          }
+        }
+      }
+      previousScrollY = currentScrollY;
+      if (!mobileViewport.matches || currentScrollY <= 24 || isNearPageEnd || trayHost?.contains(document.activeElement)) {
+        previousDirection = 0;
+        accumulatedScrollDistance = 0;
+      }
+    }
+
+    function handleViewportChange() {
+      previousScrollY = window.scrollY;
+      setShowSubtopicTray(true);
+    }
+
+    window.addEventListener("scroll", updateTrayVisibility, { passive: true });
+    mobileViewport.addEventListener("change", handleViewportChange);
+    return () => {
+      window.removeEventListener("scroll", updateTrayVisibility);
+      mobileViewport.removeEventListener("change", handleViewportChange);
+    };
+  }, [showSubtopicTray, trayHost]);
 
   function handleNavClick(tab: NavTab) {
     if (tab !== activeTab) onSelectTab(tab);
@@ -65,11 +123,11 @@ export function AppShell({
       trayHost={trayHost}
       actionHost={actionHost}
     >
-      <div className="flex min-h-screen w-full flex-col bg-transparent text-[var(--text-primary)]">
+      <div className="app-shell flex w-full flex-col bg-transparent text-[var(--text-primary)]">
         {/* Unified Sticky Top Bar (Zero Horizontal Scroll on Mobile & Desktop) */}
-        <header className="glass-bar sticky top-0 z-30 border-b">
+        <header className="app-shell-header glass-bar sticky top-0 z-30 border-b">
           {/* Row 1: Brand + Active Quick Action + Utilities */}
-          <div className="mx-auto grid max-w-5xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-1 sm:px-5 sm:py-1.5">
+          <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 py-1 sm:px-5 sm:py-1.5">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -204,23 +262,31 @@ export function AppShell({
 
           {/* Row 3: Active module subtopics stay in one horizontal strip */}
           {activeTab !== "settings" && (
-          <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70">
             <div
-              ref={setTrayHost}
-              className="mx-auto max-w-5xl"
-            />
-          </div>
+              aria-hidden={!showSubtopicTray}
+              inert={!showSubtopicTray}
+              className={`overflow-hidden border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 transition-[max-height,opacity] duration-200 motion-reduce:transition-none ${
+                showSubtopicTray ? "max-h-24 opacity-100" : "max-h-0 border-transparent opacity-0"
+              }`}
+            >
+              <div
+                ref={setTrayHost}
+                className={`mx-auto max-w-5xl ${showSubtopicTray ? "" : "pointer-events-none"}`}
+              />
+            </div>
           )}
         </header>
 
         {/* Main Content */}
-        <main className="safe-bottom mx-auto w-full max-w-5xl flex-1 px-3 py-3 pb-8 sm:px-5 sm:py-5">
-          {children}
+        <main className="app-shell-content mx-auto w-full min-w-0 max-w-5xl flex-1 px-3 py-3 sm:px-5 sm:py-5">
+          <div key={activeTab} className="motion-page">
+            {children}
+          </div>
         </main>
 
         {/* Toast */}
         {toast && (
-          <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-xl dark:bg-slate-100 dark:text-slate-900">
+          <div className="motion-toast fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-xl dark:bg-slate-100 dark:text-slate-900">
             {toast}
           </div>
         )}
