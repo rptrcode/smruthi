@@ -11,6 +11,7 @@ const utcEntry: JournalEntry = {
   time_label: "01:00:00",
   entry_at_utc: "2024-01-01T01:00:00.000000Z",
   tags: [],
+  tracker_values: [],
   media: [],
 };
 

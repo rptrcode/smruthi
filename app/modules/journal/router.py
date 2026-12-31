@@ -17,6 +17,10 @@ from app.modules.journal.schemas import (
     JournalEntryOut,
     JournalEntryUpdate,
     MediaAttachmentOut,
+    JournalTagCreate,
+    JournalTagOut,
+    JournalTagUpdate,
+    JournalTrackerValueOut,
 )
 from app.modules.journal.service import JournalService
 
@@ -58,6 +62,14 @@ def _serialize_entry(entry: JournalEntry) -> JournalEntryOut:
         time_label=entry.time_label,
         entry_at_utc=entry.entry_at_utc,
         tags=entry.tags,
+        tracker_values=[
+            JournalTrackerValueOut(
+                tag_id=value.tag_id,
+                tag_name=value.tag_name,
+                value=value.value,
+            )
+            for value in entry.tracker_values
+        ],
         media=[
             MediaAttachmentOut(
                 id=m.id,
@@ -85,6 +97,41 @@ def _serialize_entry(entry: JournalEntry) -> JournalEntryOut:
 @router.get("/books", response_model=list[JournalBookOut])
 def list_books(service: JournalService = Depends(get_journal_service)) -> list[JournalBookOut]:
     return [JournalBookOut(id=b.id, name=b.name, subtitle=b.subtitle) for b in service.list_books()]
+
+
+@router.get("/tags", response_model=list[JournalTagOut])
+def list_tags(service: JournalService = Depends(get_journal_service)) -> list[JournalTagOut]:
+    """List reusable Journal tag and tracker definitions."""
+    return [JournalTagOut.model_validate(tag) for tag in service.list_tags()]
+
+
+@router.post("/tags", response_model=JournalTagOut, status_code=status.HTTP_201_CREATED)
+def create_tag(
+    payload: JournalTagCreate,
+    service: JournalService = Depends(get_journal_service),
+) -> JournalTagOut:
+    """Create a reusable tag or numeric tracker definition."""
+    return JournalTagOut.model_validate(service.create_tag(payload))
+
+
+@router.put("/tags/{tag_id}", response_model=JournalTagOut)
+def update_tag(
+    tag_id: str,
+    payload: JournalTagUpdate,
+    service: JournalService = Depends(get_journal_service),
+) -> JournalTagOut:
+    """Rename a definition or update its optional tag color."""
+    return JournalTagOut.model_validate(service.update_tag(tag_id, payload))
+
+
+@router.delete("/tags/{tag_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_tag(
+    tag_id: str,
+    service: JournalService = Depends(get_journal_service),
+) -> Response:
+    """Delete a definition and remove its tag or tracker values from entries."""
+    service.delete_tag(tag_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/entries", response_model=list[JournalEntryOut])

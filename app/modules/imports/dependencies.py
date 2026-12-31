@@ -3,9 +3,19 @@
 from pathlib import Path
 
 from app.modules.imports.repository import DiariumSqliteRepository
-from app.modules.imports.service import DiariumImportService, DiariumMediaImportService
-from app.modules.journal import create_entry, get_entry
-from app.modules.journal.models import JournalEntry
+from app.modules.imports.service import (
+    DiariumImportService,
+    DiariumMediaImportService,
+    DiariumTagImportService,
+)
+from app.modules.journal import (
+    apply_imported_entry_tags,
+    create_entry,
+    get_entry,
+    list_tags,
+    upsert_tag_definition,
+)
+from app.modules.journal.models import JournalEntry, JournalTag, JournalTagKind
 from app.modules.journal.schemas import JournalEntryCreate
 from app.modules.media import get_imported_attachment, import_attachment
 
@@ -37,4 +47,49 @@ class MediaModuleGateway:
 def diarium_media_import_service() -> DiariumMediaImportService:
     return DiariumMediaImportService(
         DiariumSqliteRepository(), JournalModuleGateway(), MediaModuleGateway()
+    )
+
+
+class JournalTagModuleGateway:
+    """Call Journal's public tag and tracker contracts."""
+
+    def list_tags(self, database_path: Path) -> list[JournalTag]:
+        return list_tags(database_path)
+
+    def upsert_tag_definition(
+        self,
+        database_path: Path,
+        *,
+        tag_id: str,
+        name: str,
+        kind: JournalTagKind,
+        color: str | None,
+    ) -> JournalTag:
+        return upsert_tag_definition(
+            database_path,
+            tag_id=tag_id,
+            name=name,
+            kind=kind,
+            color=color,
+        )
+
+    def apply_imported_entry_tags(
+        self,
+        database_path: Path,
+        entry_id: str,
+        *,
+        tag_names: list[str],
+        tracker_values: dict[str, str],
+    ) -> JournalEntry | None:
+        return apply_imported_entry_tags(
+            database_path,
+            entry_id,
+            tag_names=tag_names,
+            tracker_values=tracker_values,
+        )
+
+
+def diarium_tag_import_service() -> DiariumTagImportService:
+    return DiariumTagImportService(
+        DiariumSqliteRepository(), JournalModuleGateway(), JournalTagModuleGateway()
     )

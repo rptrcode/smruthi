@@ -12,6 +12,9 @@ from app.modules.journal.models import (
     EntryStatus,
     JournalBook,
     JournalEntry,
+    JournalTag,
+    JournalTagKind,
+    JournalTrackerValue,
     MediaAttachment,
 )
 
@@ -37,6 +40,23 @@ CREATE TABLE IF NOT EXISTS journal_entries (
     location_lng REAL,
     created_seq INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS journal_tags (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    kind TEXT NOT NULL CHECK (kind IN ('tag', 'tracker')),
+    color TEXT
+);
+
+CREATE TABLE IF NOT EXISTS journal_entry_tracker_values (
+    entry_id TEXT NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,
+    tag_id TEXT NOT NULL REFERENCES journal_tags(id) ON DELETE CASCADE,
+    value TEXT NOT NULL,
+    PRIMARY KEY (entry_id, tag_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_journal_tracker_values_tag
+    ON journal_entry_tracker_values(tag_id, entry_id);
 
 CREATE TABLE IF NOT EXISTS journal_trash (
     entry_id TEXT PRIMARY KEY NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,
@@ -174,6 +194,22 @@ def initialize_schema(db_path: Path, *, seed_if_empty: bool = True) -> None:
         entry_columns = {row[1] for row in conn.execute("PRAGMA table_info(journal_entries)")}
         if "entry_at_utc" not in entry_columns:
             conn.execute("ALTER TABLE journal_entries ADD COLUMN entry_at_utc TEXT")
+        for row in conn.execute("SELECT tags_json FROM journal_entries"):
+            try:
+                names = json.loads(row["tags_json"] or "[]")
+            except (TypeError, json.JSONDecodeError):
+                continue
+            if not isinstance(names, list):
+                continue
+            for name in names:
+                if not isinstance(name, str) or not name.strip():
+                    continue
+                cleaned = name.strip()
+                tag_id = f"tag-{uuid.uuid5(uuid.NAMESPACE_URL, 'smruthi-journal-tag:' + cleaned.casefold()).hex[:20]}"
+                conn.execute(
+                    "INSERT OR IGNORE INTO journal_tags (id, name, kind, color) VALUES (?, ?, 'tag', NULL)",
+                    (tag_id, cleaned),
+                )
         book_count = conn.execute("SELECT COUNT(*) FROM journal_books").fetchone()[0]
         if book_count == 0:
             conn.executemany(
@@ -238,6 +274,130 @@ class SqliteJournalRepository:
             ).fetchone()
         return row is not None
 
+    def list_tags(self) -> list[JournalTag]:
+        with connect(self._db_path) as conn:
+            rows = conn.execute(
+                "SELECT id, name, kind, color FROM journal_tags ORDER BY kind, name COLLATE NOCASE"
+            ).fetchall()
+        return [self._row_to_tag(row) for row in rows]
+
+    def get_tag(self, tag_id: str) -> JournalTag | None:
+        with connect(self._db_path) as conn:
+            row = conn.execute(
+                "SELECT id, name, kind, color FROM journal_tags WHERE id = ?", (tag_id,)
+            ).fetchone()
+        return self._row_to_tag(row) if row else None
+
+    def get_tag_by_name(self, name: str) -> JournalTag | None:
+        with connect(self._db_path) as conn:
+            row = conn.execute(
+                "SELECT id, name, kind, color FROM journal_tags WHERE name = ? COLLATE NOCASE",
+                (name.strip(),),
+            ).fetchone()
+        return self._row_to_tag(row) if row else None
+
+    def upsert_tag(self, tag: JournalTag) -> JournalTag:
+        with connect(self._db_path) as conn:
+            existing = conn.execute(
+                "SELECT id, name, kind, color FROM journal_tags WHERE id = ?", (tag.id,)
+            ).fetchone()
+            by_name = conn.execute(
+                "SELECT id, name, kind, color FROM journal_tags WHERE name = ? COLLATE NOCASE",
+                (tag.name.strip(),),
+            ).fetchone()
+            if existing is not None:
+                if by_name is not None and by_name["id"] != tag.id:
+                    raise ValueError(f"Journal tag '{tag.name}' already belongs to another definition.")
+                conn.execute(
+                    "UPDATE journal_tags SET name = ?, kind = ?, color = ? WHERE id = ?",
+                    (tag.name.strip(), tag.kind, tag.color, tag.id),
+                )
+                tag_id = tag.id
+            elif by_name is not None:
+                if by_name["kind"] != tag.kind:
+                    raise ValueError(f"Journal tag '{tag.name}' has a different definition type.")
+                conn.execute(
+                    "UPDATE journal_tags SET color = COALESCE(?, color) WHERE id = ?",
+                    (tag.color, by_name["id"]),
+                )
+                tag_id = by_name["id"]
+            else:
+                conn.execute(
+                    "INSERT INTO journal_tags (id, name, kind, color) VALUES (?, ?, ?, ?)",
+                    (tag.id, tag.name.strip(), tag.kind, tag.color),
+                )
+                tag_id = tag.id
+            row = conn.execute(
+                "SELECT id, name, kind, color FROM journal_tags WHERE id = ?", (tag_id,)
+            ).fetchone()
+        assert row is not None
+        return self._row_to_tag(row)
+
+    def create_tag(self, tag: JournalTag) -> JournalTag:
+        with connect(self._db_path) as conn:
+            conn.execute(
+                "INSERT INTO journal_tags (id, name, kind, color) VALUES (?, ?, ?, ?)",
+                (tag.id, tag.name.strip(), tag.kind, tag.color),
+            )
+        return tag
+
+    def update_tag(self, tag: JournalTag) -> JournalTag | None:
+        with connect(self._db_path) as conn:
+            existing = conn.execute(
+                "SELECT id, name, kind, color FROM journal_tags WHERE id = ?", (tag.id,)
+            ).fetchone()
+            if existing is None:
+                return None
+            if existing["name"].casefold() != tag.name.casefold():
+                for entry_row in conn.execute("SELECT id, tags_json FROM journal_entries"):
+                    try:
+                        names = json.loads(entry_row["tags_json"] or "[]")
+                    except (TypeError, json.JSONDecodeError):
+                        continue
+                    renamed = [
+                        tag.name if isinstance(name, str) and name.casefold() == existing["name"].casefold() else name
+                        for name in names
+                    ]
+                    if renamed != names:
+                        conn.execute(
+                            "UPDATE journal_entries SET tags_json = ? WHERE id = ?",
+                            (json.dumps(renamed, ensure_ascii=False), entry_row["id"]),
+                        )
+            conn.execute(
+                "UPDATE journal_tags SET name = ?, color = ? WHERE id = ?",
+                (tag.name.strip(), tag.color, tag.id),
+            )
+            row = conn.execute(
+                "SELECT id, name, kind, color FROM journal_tags WHERE id = ?", (tag.id,)
+            ).fetchone()
+        return self._row_to_tag(row) if row else None
+
+    def delete_tag(self, tag_id: str) -> bool:
+        with connect(self._db_path) as conn:
+            row = conn.execute(
+                "SELECT name, kind FROM journal_tags WHERE id = ?", (tag_id,)
+            ).fetchone()
+            if row is None:
+                return False
+            if row["kind"] == "tag":
+                for entry_row in conn.execute("SELECT id, tags_json FROM journal_entries"):
+                    try:
+                        names = json.loads(entry_row["tags_json"] or "[]")
+                    except (TypeError, json.JSONDecodeError):
+                        continue
+                    filtered = [
+                        name
+                        for name in names
+                        if not (isinstance(name, str) and name.casefold() == row["name"].casefold())
+                    ]
+                    if filtered != names:
+                        conn.execute(
+                            "UPDATE journal_entries SET tags_json = ? WHERE id = ?",
+                            (json.dumps(filtered, ensure_ascii=False), entry_row["id"]),
+                        )
+            conn.execute("DELETE FROM journal_tags WHERE id = ?", (tag_id,))
+        return True
+
     def list_entries(
         self,
         *,
@@ -291,8 +451,16 @@ class SqliteJournalRepository:
         with connect(self._db_path) as conn:
             rows = conn.execute(sql, params).fetchall()
             media_by_entry = self._load_media_map(conn, [r["id"] for r in rows])
+            tracker_values_by_entry = self._load_tracker_values_map(conn, [r["id"] for r in rows])
 
-        return [self._row_to_entry(r, media_by_entry.get(r["id"], [])) for r in rows]
+        return [
+            self._row_to_entry(
+                r,
+                media_by_entry.get(r["id"], []),
+                tracker_values_by_entry.get(r["id"], []),
+            )
+            for r in rows
+        ]
 
     def get_entry(self, entry_id: str) -> JournalEntry | None:
         with connect(self._db_path) as conn:
@@ -304,7 +472,12 @@ class SqliteJournalRepository:
             if row is None:
                 return None
             media_by_entry = self._load_media_map(conn, [entry_id])
-        return self._row_to_entry(row, media_by_entry.get(entry_id, []))
+            tracker_values_by_entry = self._load_tracker_values_map(conn, [entry_id])
+        return self._row_to_entry(
+            row,
+            media_by_entry.get(entry_id, []),
+            tracker_values_by_entry.get(entry_id, []),
+        )
 
     def create_entry(self, entry: JournalEntry) -> JournalEntry:
         entry_id = entry.id or f"e-{uuid.uuid4().hex[:10]}"
@@ -364,6 +537,15 @@ class SqliteJournalRepository:
                         duration_or_size=item.duration_or_size,
                     )
                 )
+            for tracker_value in entry.tracker_values:
+                conn.execute(
+                    """
+                    INSERT INTO journal_entry_tracker_values (entry_id, tag_id, value)
+                    VALUES (?, ?, ?)
+                    """,
+                    (entry_id, tracker_value.tag_id, tracker_value.value),
+                )
+            tracker_values_by_entry = self._load_tracker_values_map(conn, [entry_id])
 
         return JournalEntry(
             id=entry_id,
@@ -375,6 +557,7 @@ class SqliteJournalRepository:
             entry_at_utc=entry.entry_at_utc,
             tags=entry.tags,
             media=saved_media,
+            tracker_values=tracker_values_by_entry.get(entry_id, []),
             location=entry.location,
         )
 
@@ -416,11 +599,25 @@ class SqliteJournalRepository:
             )
             if cursor.rowcount == 0:
                 return None
+            conn.execute("DELETE FROM journal_entry_tracker_values WHERE entry_id = ?", (entry.id,))
+            for tracker_value in entry.tracker_values:
+                conn.execute(
+                    """
+                    INSERT INTO journal_entry_tracker_values (entry_id, tag_id, value)
+                    VALUES (?, ?, ?)
+                    """,
+                    (entry.id, tracker_value.tag_id, tracker_value.value),
+                )
             row = conn.execute(
                 "SELECT *, NULL AS trashed_at_ms FROM journal_entries WHERE id = ?", (entry.id,)
             ).fetchone()
             media_by_entry = self._load_media_map(conn, [entry.id])
-        return self._row_to_entry(row, media_by_entry.get(entry.id, []))
+            tracker_values_by_entry = self._load_tracker_values_map(conn, [entry.id])
+        return self._row_to_entry(
+            row,
+            media_by_entry.get(entry.id, []),
+            tracker_values_by_entry.get(entry.id, []),
+        )
 
     def trash_entry(self, entry_id: str) -> bool:
         with connect(self._db_path) as conn:
@@ -440,6 +637,15 @@ class SqliteJournalRepository:
             return conn.execute(
                 "SELECT 1 FROM journal_entries WHERE id = ?", (entry_id,),
             ).fetchone() is not None
+
+    @staticmethod
+    def _row_to_tag(row) -> JournalTag:
+        return JournalTag(
+            id=row["id"],
+            name=row["name"],
+            kind=row["kind"],
+            color=row["color"],
+        )
 
     @staticmethod
     def _load_media_map(conn, entry_ids: list[str]) -> dict[str, list[MediaAttachment]]:
@@ -464,7 +670,39 @@ class SqliteJournalRepository:
         return grouped
 
     @staticmethod
-    def _row_to_entry(row, media: list[MediaAttachment]) -> JournalEntry:
+    def _load_tracker_values_map(
+        conn, entry_ids: list[str]
+    ) -> dict[str, list[JournalTrackerValue]]:
+        if not entry_ids:
+            return {}
+        placeholders = ",".join("?" for _ in entry_ids)
+        rows = conn.execute(
+            f"""
+            SELECT tracker.entry_id, tracker.tag_id, tags.name, tracker.value
+            FROM journal_entry_tracker_values AS tracker
+            JOIN journal_tags AS tags ON tags.id = tracker.tag_id
+            WHERE tracker.entry_id IN ({placeholders})
+            ORDER BY tags.name COLLATE NOCASE
+            """,
+            entry_ids,
+        ).fetchall()
+        grouped: dict[str, list[JournalTrackerValue]] = {}
+        for row in rows:
+            grouped.setdefault(row["entry_id"], []).append(
+                JournalTrackerValue(
+                    tag_id=row["tag_id"],
+                    tag_name=row["name"],
+                    value=row["value"],
+                )
+            )
+        return grouped
+
+    @staticmethod
+    def _row_to_entry(
+        row,
+        media: list[MediaAttachment],
+        tracker_values: list[JournalTrackerValue] | None = None,
+    ) -> JournalEntry:
         location = (
             EntryLocation(
                 place_name=row["location_place"],
@@ -487,6 +725,7 @@ class SqliteJournalRepository:
             entry_at_utc=row["entry_at_utc"],
             tags=json.loads(row["tags_json"] or "[]"),
             media=media,
+            tracker_values=tracker_values or [],
             location=location,
             trashed_at_ms=row["trashed_at_ms"],
         )

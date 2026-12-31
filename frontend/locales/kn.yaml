@@ -25,6 +25,25 @@ journal_view_list: ಪಟ್ಟಿ
 journal_view_calendar: ಕ್ಯಾಲೆಂಡರ್
 journal_view_map: ನಕ್ಷೆ
 journal_view_trash: ಕಸ
+journal_manage_tags: ಟ್ಯಾಗ್‌ಗಳು ಮತ್ತು ಟ್ರ್ಯಾಕರ್‌ಗಳನ್ನು ನಿರ್ವಹಿಸಿ
+journal_tag_definitions: ವ್ಯಾಖ್ಯಾನಗಳು
+journal_tag_name: ಹೆಸರು
+journal_tag_kind: ಪ್ರಕಾರ
+journal_tag_type_tag: ಟ್ಯಾಗ್
+journal_tag_type_tracker: ಸಂಖ್ಯಾತ್ಮಕ ಟ್ರ್ಯಾಕರ್
+journal_tag_use_color: ಬಣ್ಣ ಬಳಸಿ
+journal_tag_color: ಟ್ಯಾಗ್ ಬಣ್ಣ
+journal_tag_add: ವ್ಯಾಖ್ಯಾನ ಸೇರಿಸಿ
+journal_tag_edit: ಸಂಪಾದಿಸಿ
+journal_tag_delete: ಅಳಿಸಿ
+journal_tag_delete_confirm: ಈ ವ್ಯಾಖ್ಯಾನವನ್ನು ಅಳಿಸಿ, ಅದರ ಮೌಲ್ಯಗಳನ್ನು ದಿನಚರಿ ಬರಹಗಳಿಂದ ತೆಗೆದುಹಾಕಬೇಕೆ?
+journal_tag_created: ವ್ಯಾಖ್ಯಾನ ರಚಿಸಲಾಗಿದೆ
+journal_tag_saved: ವ್ಯಾಖ್ಯಾನ ಉಳಿಸಲಾಗಿದೆ
+journal_tag_save_failed: ವ್ಯಾಖ್ಯಾನ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ
+journal_tag_deleted: ವ್ಯಾಖ್ಯಾನ ಅಳಿಸಲಾಗಿದೆ
+journal_tag_delete_failed: ವ್ಯಾಖ್ಯಾನ ಅಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ
+journal_tag_empty: ಇನ್ನೂ ಟ್ಯಾಗ್ ಅಥವಾ ಟ್ರ್ಯಾಕರ್ ವ್ಯಾಖ್ಯಾನಗಳಿಲ್ಲ.
+journal_tracker_values: ಟ್ರ್ಯಾಕರ್‌ಗಳು
 calendar_view_day: ದಿನ
 calendar_view_week: ವಾರ
 calendar_view_month: ತಿಂಗಳು

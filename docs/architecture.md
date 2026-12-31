@@ -123,7 +123,7 @@ Each feature module follows a strict internal boundary:
 | Module | HTTP Prefix | Ownership & Public Contracts |
 |---|---|---|
 | `auth` | `/api/auth/*` | Single-owner password credential, Bearer session tokens, sign-in throttling, `require_owner` FastAPI dependency, and CLI owner provisioning (`app/modules/auth/__main__.py`). |
-| `journal` | `/api/journal/*` | Journal books, dated entries (legacy local date/time labels plus optional canonical UTC instants for imported entries), recoverable Trash (`trashed_at`), canonical city tags, cached Nominatim city search (`city_search.py`, `geocoding.py`), and public `interfaces.py` protocol for photo-GPS location updates. |
+| `journal` | `/api/journal/*` | Journal books, dated entries (legacy local date/time labels plus optional canonical UTC instants for imported entries), reusable tag and numeric tracker definitions (`journal_tags`), per-entry tracker values (`journal_entry_tracker_values`), colored tags, recoverable Trash (`trashed_at`), canonical city tags, cached Nominatim city search (`city_search.py`, `geocoding.py`), and public contracts for import and photo-GPS location updates. |
 | `tasks` | `/api/task-projects/*`, `/api/task-labels/*`, `/api/tasks/*` | Projects (`idea`/`active`/`paused`/`completed`), bulk project outline capture, tasks, ordered subtasks, labels, priorities (`P1`–`P4`), recurrence, reminder times, and `source_entry_id` links to Journal notes. |
 | `habits` | `/api/habits/*` | Daily habits and idempotent 7-day date check-ins. |
 | `records` | `/api/records/*` | Unified Personal Memory Vault (`Items`, `Documents`, `Maintenance`, `Health`, `People`, `Places`) with typed attributes JSON, expiry/next-due tracking, and task-reminder handoff. |
@@ -132,7 +132,7 @@ Each feature module follows a strict internal boundary:
 | `settings` | `/api/settings` | UI-configurable owner preferences with defaults in `config/app-settings.defaults.yaml` and owner overrides in `data/user-settings.yaml`, accessed through a focused repository Protocol. |
 | `media` | `/api/media/*`, `/api/voice-notes/*` | UUID disk photo/audio storage (`storage.py`), `client_ref` retry deduplication, optional per-entity `display_order`, EXIF GPS extraction (`photo_metadata.py`, `photo_locations.py`), cached `128px`/`256px` JPEG thumbnails (`thumbnails.py`), and save-before-transcribe voice notes (`transcriber.py`: `stub` / `faster-whisper`). |
 | `backups` | `/api/backups/status` + CLI | Versioned SQLite + `data/media/` `.tar.gz` / `.tar.gz.age` snapshot and isolated restore verification (`app/modules/backups/__main__.py`). |
-| `imports` | Host CLI only | Read-only, table-by-table source adapters that map external diary records through destination modules' public contracts. Diarium `Entries` map into Journal and `Media` into Media-owned attachments. No HTTP import endpoint or general portable import/export schema is defined yet. |
+| `imports` | Host CLI only | Read-only, table-by-table source adapters that map external diary records through destination modules' public contracts. Diarium `Entries`, `Tags`, and `EntryTags` map into Journal, while `Media` maps into Media-owned attachments. No HTTP import endpoint or general portable import/export schema is defined yet. |
 | `push` *(Planned, Phase 5.9C)* | `/api/push/*` | VAPID Web Push subscription storage and background reminder scheduler dispatching Task/Record notifications and snooze callbacks. |
 
 ---
@@ -263,6 +263,12 @@ flowchart LR
 3. Media owns file storage and attachment persistence through its public import contract. `DiaryMediaId` is the stable import reference, and `display_order` preserves the source `Index` for Journal attachments.
 4. The CLI defaults to dry-run and reports source, existing, and skipped counts before an apply run.
 
+### Diarium Tag and Tracker Migration
+1. The host-only CLI reads `Tags` and `EntryTags` from the read-only source database. Diarium type 0 maps to a reusable Journal tag and type 2 maps to a numeric tracker.
+2. Journal owns definitions and entry values. Existing `tags: string[]` remains the entry API contract, while `journal_tags` stores stable definitions and optional colors, and `journal_entry_tracker_values` stores tracker values losslessly as strings.
+3. The importer uses stable `diarium-tag-<source-id>` definition IDs, merges labels and tracker values through Journal's public contract, and reports relationships whose Journal parent is missing or trashed.
+4. The PWA provides a reusable definition manager, colored tag chips, and numeric controls for entry tracker values. Android remains frozen under the PWA transition.
+
 ### Voice Note Save-Before-Transcribe
 1. PWA records audio via browser `MediaRecorder` over HTTPS and uploads to `POST /api/voice-notes`.
 2. Backend persists the audio file and database record *before* scheduling local transcription (`stub` or `faster-whisper`).
@@ -389,3 +395,4 @@ flowchart LR
 | [ADR 004](adr/004-pwa-primary-client.md) | Full-fledged PWA as primary client | Consolidates Smruthi onto a single installable, offline-capable Web PWA (Phases 5.9A–5.9D), freezing `android/` until phone cutover acceptance passes. |
 | [ADR 005](adr/005-yaml-preferences-and-locales.md) | YAML user preferences and locale catalogs | Stores preference defaults and owner overrides in YAML, bundles Kannada and English UI copy as YAML locale catalogs, and keeps algorithmic invariants in code. |
 | [ADR 006](adr/006-diarium-entry-import-and-utc-time.md) | Table-by-table Diarium import and UTC instants | Maps source tables through Journal and Media contracts, keeps the source database read-only, and defers a general portable archive contract. |
+| [ADR 007](adr/007-journal-tag-catalog-and-trackers.md) | Journal tag catalog and numeric trackers | Adds reusable Journal-owned tag/tracker definitions, keeps entry tag labels stable, stores editable numeric tracker values, and maps Diarium relationships through the Journal contract. |

@@ -9,11 +9,29 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.modules.imports.service import DiariumImportService
-from app.modules.imports.service import DiariumMediaImportService
+from app.modules.imports.service import (
+    DiariumImportService,
+    DiariumMediaImportService,
+    DiariumTagImportService,
+)
 from app.modules.imports.repository import DiariumSqliteRepository
-from app.modules.journal import create_entry, get_entry, initialize_schema
-from app.modules.journal.schemas import JournalEntryCreate, JournalEntryOut
+from app.modules.journal import (
+    apply_imported_entry_tags,
+    create_entry,
+    get_entry,
+    initialize_schema,
+    list_tags,
+    upsert_tag_definition,
+)
+from app.modules.journal.repository import SqliteJournalRepository
+from app.modules.journal.schemas import (
+    JournalEntryCreate,
+    JournalEntryOut,
+    JournalEntryUpdate,
+    JournalTagCreate,
+    JournalTagUpdate,
+)
+from app.modules.journal.service import JournalService
 from app.modules.media import get_imported_attachment, import_attachment, initialize_schema as initialize_media_schema
 from app.modules.media.repository import SqliteMediaRepository
 from app.modules.search.repository import SqliteSearchRepository
@@ -33,6 +51,17 @@ class MediaGateway:
 
     def import_attachment(self, **kwargs):
         return import_attachment(**kwargs)
+
+
+class JournalTagGateway:
+    def list_tags(self, database_path: Path):
+        return list_tags(database_path)
+
+    def upsert_tag_definition(self, database_path: Path, **kwargs):
+        return upsert_tag_definition(database_path, **kwargs)
+
+    def apply_imported_entry_tags(self, database_path: Path, entry_id: str, **kwargs):
+        return apply_imported_entry_tags(database_path, entry_id, **kwargs)
 
 
 def _dotnet_ticks(value: datetime) -> int:
@@ -264,3 +293,143 @@ def test_diarium_media_dry_run_apply_order_and_resume(tmp_path: Path) -> None:
     assert rerun.created_count == 0
     assert rerun.already_present_count == 3
     assert len(SqliteMediaRepository(target_path).list_attachments()) == 3
+
+
+def test_diarium_tags_and_trackers_merge_colors_and_resume(tmp_path: Path) -> None:
+    source_path = tmp_path / "diarium-tags.sqlite"
+    target_path = tmp_path / "smruthi-tags.sqlite"
+    first_id = _dotnet_ticks(datetime(2022, 5, 14, 16, 20, tzinfo=timezone.utc))
+    second_id = _dotnet_ticks(datetime(2022, 5, 15, 16, 20, tzinfo=timezone.utc))
+    missing_id = _dotnet_ticks(datetime(2022, 5, 16, 16, 20, tzinfo=timezone.utc))
+    with sqlite3.connect(source_path) as connection:
+        connection.executescript(
+            """
+            CREATE TABLE Tags (
+                DiaryTagId INTEGER PRIMARY KEY,
+                Value TEXT NOT NULL,
+                Type INTEGER NOT NULL,
+                Color TEXT,
+                Icon TEXT
+            );
+            CREATE TABLE EntryTags (
+                DiaryEntryId INTEGER NOT NULL,
+                DiaryTagId INTEGER NOT NULL,
+                TrackingValue TEXT
+            );
+            """
+        )
+        connection.executemany(
+            "INSERT INTO Tags VALUES (?, ?, ?, ?, NULL)",
+            [
+                (1, "Family", 0, None),
+                (2, "Trips", 0, "#FF008055"),
+                (3, "weight", 2, None),
+            ],
+        )
+        connection.executemany(
+            "INSERT INTO EntryTags VALUES (?, ?, ?)",
+            [
+                (first_id, 1, None),
+                (first_id, 2, None),
+                (second_id, 3, "64.50"),
+                (missing_id, 1, None),
+            ],
+        )
+
+    initialize_schema(target_path, seed_if_empty=False)
+    create_entry(
+        target_path,
+        JournalEntryCreate(
+            id=f"diarium-{first_id}",
+            title="First",
+            body="",
+            entry_date="2022-05-14",
+            tags=["personal"],
+        ),
+    )
+    create_entry(
+        target_path,
+        JournalEntryCreate(
+            id=f"diarium-{second_id}", title="Second", body="", entry_date="2022-05-15"
+        ),
+    )
+    service = DiariumTagImportService(
+        DiariumSqliteRepository(), JournalGateway(), JournalTagGateway()
+    )
+
+    preview = service.import_tags(
+        source_path=source_path, database_path=target_path, apply=False
+    )
+    assert preview.source_tag_count == 3
+    assert preview.source_relationship_count == 4
+    assert preview.regular_relationship_count == 3
+    assert preview.tracker_value_count == 1
+    assert preview.created_tag_count == 3
+    assert preview.updated_entry_count == 2
+    assert preview.skipped_missing_entry_count == 1
+    assert get_entry(target_path, f"diarium-{first_id}").tags == ["personal"]
+    assert [tag.name for tag in list_tags(target_path)] == ["personal"]
+
+    applied = service.import_tags(source_path=source_path, database_path=target_path, apply=True)
+    assert applied.created_tag_count == 3
+    assert applied.updated_entry_count == 2
+    assert applied.skipped_missing_entry_count == 1
+    first_entry = get_entry(target_path, f"diarium-{first_id}")
+    assert first_entry is not None
+    assert first_entry.tags == ["personal", "Family", "Trips"]
+    second_entry = get_entry(target_path, f"diarium-{second_id}")
+    assert second_entry is not None
+    assert [(value.tag_name, value.value) for value in second_entry.tracker_values] == [
+        ("weight", "64.50")
+    ]
+    trips = next(tag for tag in list_tags(target_path) if tag.name == "Trips")
+    assert trips.color == "#FF008055"
+
+    rerun = service.import_tags(source_path=source_path, database_path=target_path, apply=True)
+    assert rerun.created_tag_count == 0
+    assert rerun.already_present_tag_count == 3
+    assert rerun.updated_entry_count == 0
+    assert len(list_tags(target_path)) == 4
+
+
+def test_journal_tracker_definitions_and_values_can_be_managed(tmp_path: Path) -> None:
+    target_path = tmp_path / "journal-tag-management.sqlite"
+    initialize_schema(target_path, seed_if_empty=False)
+    service = JournalService(SqliteJournalRepository(target_path))
+    color_tag = service.create_tag(
+        JournalTagCreate(name="Mysuru", kind="tag", color="#FF008055")
+    )
+    tracker = service.create_tag(JournalTagCreate(name="weight", kind="tracker"))
+    entry = service.create_entry(
+        JournalEntryCreate(
+            title="Morning check-in",
+            body="",
+            entry_date="2022-05-14",
+            tags=[color_tag.name],
+            tracker_values=[{"tag_id": tracker.id, "value": "64.50"}],
+        )
+    )
+    assert entry.tags == ["Mysuru"]
+    assert [(value.tag_id, value.value) for value in entry.tracker_values] == [
+        (tracker.id, "64.50")
+    ]
+    updated = service.update_entry(
+        entry.id,
+        JournalEntryUpdate(
+            tracker_values=[{"tag_id": tracker.id, "value": "65.10"}],
+        ),
+    )
+    assert updated.tags == ["Mysuru"]
+    assert [(value.tag_name, value.value) for value in updated.tracker_values] == [
+        ("weight", "65.10")
+    ]
+    renamed = service.update_tag(
+        color_tag.id,
+        JournalTagUpdate(name="Mysuru City", color="#00AA00"),
+    )
+    assert renamed.name == "Mysuru City"
+    assert service.get_entry(entry.id).tags == ["Mysuru City"]
+    cleared = service.update_entry(entry.id, JournalEntryUpdate(tags=[]))
+    assert cleared.tags == []
+    service.delete_tag(tracker.id)
+    assert service.get_entry(entry.id).tracker_values == []

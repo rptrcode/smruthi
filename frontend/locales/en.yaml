@@ -25,6 +25,25 @@ journal_view_list: List
 journal_view_calendar: Calendar
 journal_view_map: Map
 journal_view_trash: Trash
+journal_manage_tags: Manage tags and trackers
+journal_tag_definitions: Definitions
+journal_tag_name: Name
+journal_tag_kind: Type
+journal_tag_type_tag: Tag
+journal_tag_type_tracker: Numeric tracker
+journal_tag_use_color: Use a color
+journal_tag_color: Tag color
+journal_tag_add: Add definition
+journal_tag_edit: Edit
+journal_tag_delete: Delete
+journal_tag_delete_confirm: Delete this definition and remove its values from Journal entries?
+journal_tag_created: Definition created
+journal_tag_saved: Definition saved
+journal_tag_save_failed: Could not save definition
+journal_tag_deleted: Definition deleted
+journal_tag_delete_failed: Could not delete definition
+journal_tag_empty: No tag or tracker definitions yet.
+journal_tracker_values: Trackers
 calendar_view_day: Day
 calendar_view_week: Week
 calendar_view_month: Month

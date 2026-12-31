@@ -116,6 +116,9 @@ export async function applyOptimisticCacheUpdate(
       time_label: String(p.time_label || "12:00"),
       entry_at_utc: (p.entry_at_utc as string | null) || null,
       tags: Array.isArray(p.tags) ? (p.tags as string[]) : [],
+      tracker_values: Array.isArray(p.tracker_values)
+        ? (p.tracker_values as JournalEntry["tracker_values"])
+        : [],
       media: [],
       location: (p.location as JournalEntry["location"]) || null,
       trashed_at_ms: null,

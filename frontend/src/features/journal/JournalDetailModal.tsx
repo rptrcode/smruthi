@@ -7,19 +7,20 @@ import {
   ImagePlus,
   MapPin,
   RotateCcw,
-  Tag,
   Trash2,
   X,
 } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
 import { apiDelete, apiGet, apiPost, apiUpload } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
-import type { Attachment, JournalBook, JournalEntry } from "../../types/api";
+import type { Attachment, JournalBook, JournalEntry, JournalTag } from "../../types/api";
 import { journalEntryLocalDate, journalEntryLocalTime } from "../../lib/journalTime";
+import { JournalTagChip } from "./JournalTagChip";
 
 interface JournalDetailModalProps {
   entry: JournalEntry;
   books: JournalBook[];
+  tagDefinitions: JournalTag[];
   onClose: () => void;
   onEdit: (entry: JournalEntry) => void;
   onCreateTask?: (entry: JournalEntry) => void;
@@ -30,6 +31,7 @@ interface JournalDetailModalProps {
 export function JournalDetailModal({
   entry,
   books,
+  tagDefinitions,
   onClose,
   onEdit,
   onCreateTask,
@@ -42,6 +44,7 @@ export function JournalDetailModal({
   const [uploading, setUploading] = useState(false);
 
   const bookName = books.find((b) => b.id === entry.journal_id)?.name || entry.journal_id;
+  const tagsByName = new Map(tagDefinitions.map((tag) => [tag.name.toLocaleLowerCase(), tag]));
   const isTrashed = Boolean(entry.trashed_at_ms);
 
   async function loadAttachments() {
@@ -162,15 +165,36 @@ export function JournalDetailModal({
           {entry.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {entry.tags.map((tag) => (
-                <span
+                <JournalTagChip
                   key={tag}
-                  className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  <Tag className="h-3 w-3 opacity-70" />
-                  {tag}
-                </span>
+                  name={tag}
+                  definition={tagsByName.get(tag.toLocaleLowerCase())}
+                />
               ))}
             </div>
+          )}
+
+          {(entry.tracker_values || []).length > 0 && (
+            <section className="space-y-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                {t("journal_tracker_values")}
+              </h3>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {(entry.tracker_values || []).map((tracker) => (
+                  <div
+                    key={tracker.tag_id}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2"
+                  >
+                    <div className="truncate text-[11px] font-medium text-[var(--text-muted)]">
+                      {tracker.tag_name}
+                    </div>
+                    <div className="mt-0.5 text-base font-semibold text-[var(--text-primary)]">
+                      {tracker.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
 
           {/* Photo Gallery */}

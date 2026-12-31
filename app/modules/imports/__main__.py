@@ -7,15 +7,27 @@ import logging
 from pathlib import Path
 
 from app.core.config import load_config
-from app.modules.imports.dependencies import diarium_import_service
-from app.modules.imports.schemas import EntryImportSummaryOut, MediaImportSummaryOut
+from app.modules.imports.dependencies import (
+    diarium_import_service,
+    diarium_media_import_service,
+    diarium_tag_import_service,
+)
+from app.modules.imports.schemas import (
+    EntryImportSummaryOut,
+    MediaImportSummaryOut,
+    TagImportSummaryOut,
+)
 from app.modules.journal import initialize_schema
 from app.modules.media import initialize_schema as initialize_media_schema
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Import selected Diarium tables into Smruthi")
-    parser.add_argument("table", choices=("entries", "media"), help="Source table slice to process")
+    parser.add_argument(
+        "table",
+        choices=("entries", "media", "tags"),
+        help="Source table slice to process",
+    )
     parser.add_argument(
         "--source",
         type=Path,
@@ -53,10 +65,8 @@ def main() -> int:
             result.already_present_count,
             target_db,
         )
-    else:
+    elif args.table == "media":
         initialize_media_schema(target_db)
-        from app.modules.imports.dependencies import diarium_media_import_service
-
         result = MediaImportSummaryOut.model_validate(
             diarium_media_import_service().import_media(
                 source_path=args.source,
@@ -81,6 +91,29 @@ def main() -> int:
             result.skipped_missing_entry_count,
             target_db,
             config.storage.media_dir,
+        )
+    else:
+        result = TagImportSummaryOut.model_validate(
+            diarium_tag_import_service().import_tags(
+                source_path=args.source,
+                database_path=target_db,
+                apply=args.apply,
+            )
+        )
+        verb = "Imported" if args.apply else "Would import"
+        logging.getLogger(__name__).info(
+            "%s %d new tag definitions from %s. Source definitions: %d. "
+            "Source relationships scanned: %d. "
+            "Trackers: %d. Updated entries: %d. Missing-parent relationships skipped: %d. Database: %s",
+            verb,
+            result.created_tag_count,
+            args.source,
+            result.source_tag_count,
+            result.source_relationship_count,
+            result.tracker_value_count,
+            result.updated_entry_count,
+            result.skipped_missing_entry_count,
+            target_db,
         )
     return 0
 

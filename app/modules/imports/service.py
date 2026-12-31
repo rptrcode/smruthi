@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from decimal import Decimal, InvalidOperation
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -10,10 +11,18 @@ from pathlib import Path
 from app.modules.imports.interfaces import (
     DiariumEntryReader,
     JournalEntryGateway,
+    JournalTagGateway,
     MediaAttachmentGateway,
 )
-from app.modules.imports.models import DiariumEntry, EntryImportSummary, MediaImportSummary
+from app.modules.imports.models import (
+    DiariumEntry,
+    DiariumEntryTag,
+    EntryImportSummary,
+    MediaImportSummary,
+    TagImportSummary,
+)
 from app.modules.journal.schemas import EntryLocationSchema, JournalEntryCreate
+from app.modules.journal.models import JournalTag, JournalTagKind
 
 logger = logging.getLogger(__name__)
 _DOTNET_EPOCH = datetime(1, 1, 1, tzinfo=timezone.utc)
@@ -210,3 +219,161 @@ class DiariumMediaImportService:
             skipped_missing_entry_count=skipped_count,
             dry_run=not apply,
         )
+
+
+class DiariumTagImportService:
+    """Import Diarium tag definitions, entry relationships, and numeric tracker values."""
+
+    def __init__(
+        self,
+        reader: DiariumEntryReader,
+        journal: JournalEntryGateway,
+        tags: JournalTagGateway,
+    ) -> None:
+        self._reader = reader
+        self._journal = journal
+        self._tags = tags
+
+    def import_tags(
+        self, *, source_path: Path, database_path: Path, apply: bool = False
+    ) -> TagImportSummary:
+        source_tags = self._reader.read_tags(source_path)
+        existing_tags = self._tags.list_tags(database_path)
+        existing_by_name = {tag.name.casefold(): tag for tag in existing_tags}
+        mapped_tags: dict[int, JournalTag] = {}
+        created_tag_count = already_present_tag_count = 0
+
+        for source in source_tags:
+            kind = _diarium_tag_kind(source.source_type)
+            existing = existing_by_name.get(source.name.casefold())
+            if existing is not None and existing.kind != kind:
+                raise ValueError(
+                    f"Journal tag '{source.name}' conflicts with its Diarium tag type."
+                )
+            if existing is None:
+                created_tag_count += 1
+                mapped_tags[source.source_id] = JournalTag(
+                    id=f"diarium-tag-{source.source_id}",
+                    name=source.name,
+                    kind=kind,
+                    color=source.color,
+                )
+            else:
+                already_present_tag_count += 1
+                mapped_tags[source.source_id] = JournalTag(
+                    id=existing.id,
+                    name=existing.name,
+                    kind=existing.kind,
+                    color=source.color or existing.color,
+                )
+
+        if apply:
+            for source in source_tags:
+                kind = _diarium_tag_kind(source.source_type)
+                mapped_tags[source.source_id] = self._tags.upsert_tag_definition(
+                    database_path,
+                    tag_id=f"diarium-tag-{source.source_id}",
+                    name=source.name,
+                    kind=kind,
+                    color=source.color,
+                )
+
+        grouped: dict[int, tuple[list[str], dict[str, str], list[DiariumEntryTag]]] = {}
+        regular_relationship_count = tracker_value_count = 0
+        for relation in self._reader.iter_entry_tags(source_path):
+            mapped_tag = mapped_tags.get(relation.tag_source_id)
+            if mapped_tag is None:
+                raise ValueError(
+                    f"Diarium EntryTags references unknown tag ID {relation.tag_source_id}."
+                )
+            tag_names, tracker_values, relations = grouped.setdefault(
+                relation.entry_source_id, ([], {}, [])
+            )
+            relations.append(relation)
+            if mapped_tag.kind == "tag":
+                if relation.tracking_value is not None:
+                    raise ValueError(
+                        f"Regular Diarium tag '{mapped_tag.name}' has a tracking value."
+                    )
+                tag_names.append(mapped_tag.name)
+                regular_relationship_count += 1
+            elif relation.tracking_value is not None:
+                try:
+                    value = Decimal(relation.tracking_value)
+                except InvalidOperation as exc:
+                    raise ValueError(
+                        f"Diarium tracker '{mapped_tag.name}' has a non-numeric value."
+                    ) from exc
+                if not value.is_finite():
+                    raise ValueError(
+                        f"Diarium tracker '{mapped_tag.name}' has a non-finite value."
+                    )
+                tracker_values[mapped_tag.id] = relation.tracking_value
+                tracker_value_count += 1
+
+        updated_entry_count = skipped_missing_entry_count = 0
+        for source_entry_id, (tag_names, tracker_values, relations) in grouped.items():
+            entry_id = f"diarium-{source_entry_id}"
+            entry = self._journal.get_entry(database_path, entry_id)
+            if entry is None or entry.trashed_at_ms is not None:
+                skipped_missing_entry_count += len(relations)
+                continue
+            expected_tags = _merge_tag_names(entry.tags, tag_names)
+            current_tracker_values = {item.tag_id: item.value for item in entry.tracker_values}
+            expected_tracker_values = {**current_tracker_values, **tracker_values}
+            has_changes = (
+                expected_tags != entry.tags
+                or expected_tracker_values != current_tracker_values
+            )
+            if not has_changes:
+                continue
+            updated_entry_count += 1
+            if apply:
+                self._tags.apply_imported_entry_tags(
+                    database_path,
+                    entry_id,
+                    tag_names=tag_names,
+                    tracker_values=tracker_values,
+                )
+
+        logger.info(
+            "Diarium Tags import inspected %d definitions and %d relationships, "
+            "created %d definitions, updated %d entries, skipped %d missing parents, dry_run=%s",
+            len(source_tags),
+            sum(len(relations) for _, _, relations in grouped.values()),
+            created_tag_count,
+            updated_entry_count if apply else 0,
+            skipped_missing_entry_count,
+            not apply,
+        )
+        return TagImportSummary(
+            source_tag_count=len(source_tags),
+            source_relationship_count=sum(
+                len(relations) for _, _, relations in grouped.values()
+            ),
+            regular_relationship_count=regular_relationship_count,
+            tracker_value_count=tracker_value_count,
+            created_tag_count=created_tag_count,
+            already_present_tag_count=already_present_tag_count,
+            updated_entry_count=updated_entry_count,
+            skipped_missing_entry_count=skipped_missing_entry_count,
+            dry_run=not apply,
+        )
+
+
+def _diarium_tag_kind(source_type: int) -> JournalTagKind:
+    if source_type == 0:
+        return "tag"
+    if source_type == 2:
+        return "tracker"
+    raise ValueError(f"Unsupported Diarium tag type {source_type}.")
+
+
+def _merge_tag_names(current: list[str], incoming: list[str]) -> list[str]:
+    merged = list(current)
+    seen = {name.casefold() for name in current}
+    for name in incoming:
+        if name.casefold() not in seen:
+            seen.add(name.casefold())
+            merged.append(name)
+    return merged

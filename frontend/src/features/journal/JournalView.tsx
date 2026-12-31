@@ -20,11 +20,13 @@ import { IconTile } from "../../components/IconTile";
 import { apiGet } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import { consumeSharedDraft, type SharedDraft } from "../../lib/shareTarget";
-import type { Attachment, JournalBook, JournalEntry } from "../../types/api";
+import type { Attachment, JournalBook, JournalEntry, JournalTag } from "../../types/api";
 import { journalEntryLocalDate, journalEntryLocalTime } from "../../lib/journalTime";
 import { JournalCalendar } from "./JournalCalendar";
 import { JournalDetailModal } from "./JournalDetailModal";
 import { JournalEditorModal } from "./JournalEditorModal";
+import { JournalTagChip } from "./JournalTagChip";
+import { JournalTagManagerModal } from "./JournalTagManagerModal";
 import { JournalMap } from "./JournalMap";
 
 interface JournalViewProps {
@@ -49,6 +51,7 @@ export function JournalView({
   const { t } = useI18n();
   const { closeFanOut } = useFanOut();
   const [books, setBooks] = useState<JournalBook[]>([]);
+  const [tagDefinitions, setTagDefinitions] = useState<JournalTag[]>([]);
   const [selectedBook, setSelectedBook] = useState<string>("all");
   const [subView, setSubView] = useState<SubView>("calendar");
   const [entries, setEntries] = useState<JournalEntry[]>([]);
@@ -58,6 +61,7 @@ export function JournalView({
   const [editingEntry, setEditingEntry] = useState<JournalEntry | null | undefined>(undefined);
   const [newEntryDate, setNewEntryDate] = useState<string | undefined>(undefined);
   const [sharedDraft, setSharedDraft] = useState<SharedDraft | null>(null);
+  const [showTagManager, setShowTagManager] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -81,14 +85,16 @@ export function JournalView({
       if (subView === "trash") params.set("status", "trashed");
       const qs = params.toString();
 
-      const [bookList, entryList, photoList] = await Promise.all([
+      const [bookList, entryList, photoList, tagList] = await Promise.all([
         apiGet<JournalBook[]>("/api/journal/books"),
         apiGet<JournalEntry[]>(`/api/journal/entries${qs ? `?${qs}` : ""}`),
         apiGet<Attachment[]>("/api/media?entity_type=journal_entry&media_type=PHOTO").catch(() => []),
+        apiGet<JournalTag[]>("/api/journal/tags").catch(() => []),
       ]);
       setBooks(bookList);
       setEntries(entryList);
       setPhotos(photoList);
+      setTagDefinitions(tagList);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to load journal");
     } finally {
@@ -133,22 +139,38 @@ export function JournalView({
   }, [books]);
 
   const bookIcons = [BookOpen, Lightbulb, Compass, Heart, NotebookPen];
+  const tagsByName = useMemo(
+    () => new Map(tagDefinitions.map((tag) => [tag.name.toLocaleLowerCase(), tag])),
+    [tagDefinitions],
+  );
 
   return (
     <div className="space-y-3.5 sm:space-y-5">
       <TopBarAction>
-        <IconTile
-          icon={Plus}
-          label={t("journal_new")}
-          tone="accent"
-          showLabel={false}
-          className="!h-10 !w-10"
-          onClick={() => {
-            closeFanOut();
-            setNewEntryDate(undefined);
-            setEditingEntry(null);
-          }}
-        />
+        <div className="flex items-center gap-2">
+          <IconTile
+            icon={Tag}
+            label={t("journal_manage_tags")}
+            showLabel={false}
+            className="!h-10 !w-10"
+            onClick={() => {
+              closeFanOut();
+              setShowTagManager(true);
+            }}
+          />
+          <IconTile
+            icon={Plus}
+            label={t("journal_new")}
+            tone="accent"
+            showLabel={false}
+            className="!h-10 !w-10"
+            onClick={() => {
+              closeFanOut();
+              setNewEntryDate(undefined);
+              setEditingEntry(null);
+            }}
+          />
+        </div>
       </TopBarAction>
 
       <FanOutControls>
@@ -308,12 +330,25 @@ export function JournalView({
                 {entry.tags.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {entry.tags.slice(0, 5).map((tag) => (
-                      <span
+                      <JournalTagChip
                         key={tag}
-                        className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)]"
+                        name={tag}
+                        definition={tagsByName.get(tag.toLocaleLowerCase())}
+                        className="!px-2.5 !py-0.5 !text-[11px]"
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {(entry.tracker_values || []).length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {(entry.tracker_values || []).map((tracker) => (
+                      <span
+                        key={tracker.tag_id}
+                        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)]"
                       >
-                        <Tag className="h-2.5 w-2.5" />
-                        {tag}
+                        <span className="font-medium">{tracker.tag_name}</span>
+                        <span className="ml-1.5 font-semibold">{tracker.value}</span>
                       </span>
                     ))}
                   </div>
@@ -328,6 +363,7 @@ export function JournalView({
         <JournalDetailModal
           entry={detailEntry}
           books={books}
+          tagDefinitions={tagDefinitions}
           onClose={() => setDetailEntry(null)}
           onEdit={(e) => {
             setDetailEntry(null);
@@ -345,6 +381,7 @@ export function JournalView({
           defaultBookId={selectedBook !== "all" ? selectedBook : defaultBookId}
           initialEntryDate={editingEntry === null ? newEntryDate : undefined}
           entry={editingEntry}
+          tagDefinitions={tagDefinitions}
           sharedDraft={editingEntry === null ? sharedDraft : null}
           onClose={() => {
             setSharedDraft(null);
@@ -357,6 +394,15 @@ export function JournalView({
             setEditingEntry(undefined);
             void loadData();
           }}
+          showToast={showToast}
+        />
+      )}
+
+      {showTagManager && (
+        <JournalTagManagerModal
+          tags={tagDefinitions}
+          onClose={() => setShowTagManager(false)}
+          onChanged={() => void loadData()}
           showToast={showToast}
         />
       )}

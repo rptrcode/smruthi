@@ -76,6 +76,19 @@ export interface JournalMediaOut {
   duration_or_size?: string | null;
 }
 
+export interface JournalTag {
+  id: string;
+  name: string;
+  kind: "tag" | "tracker";
+  color: string | null;
+}
+
+export interface JournalTrackerValue {
+  tag_id: string;
+  tag_name: string;
+  value: string;
+}
+
 export interface JournalEntry {
   id: string;
   journal_id: string;
@@ -85,6 +98,7 @@ export interface JournalEntry {
   time_label: string;
   entry_at_utc?: string | null;
   tags: string[];
+  tracker_values: JournalTrackerValue[];
   media: JournalMediaOut[];
   location?: EntryLocation | null;
   trashed_at_ms?: number | null;

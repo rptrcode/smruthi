@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from app.modules.journal.models import JournalEntry
+from app.modules.journal.models import JournalTag, JournalTagKind
 from app.modules.journal.repository import SqliteJournalRepository, initialize_schema
 from app.modules.journal.router import router
 from app.modules.journal.service import JournalService
@@ -19,6 +20,11 @@ __all__ = [
     "get_journal_service",
     "get_entry",
     "create_entry",
+    "list_tags",
+    "upsert_tag_definition",
+    "apply_imported_entry_tags",
+    "JournalTag",
+    "JournalTagKind",
 ]
 
 
@@ -40,3 +46,40 @@ def get_entry(path: Path, entry_id: str) -> JournalEntry | None:
 def create_entry(path: Path, payload: JournalEntryCreate) -> JournalEntry:
     """Create a journal entry through the journal module's public contract."""
     return JournalService(SqliteJournalRepository(path)).create_entry(payload)
+
+
+def list_tags(path: Path) -> list[JournalTag]:
+    """List reusable Journal tag and tracker definitions."""
+    return JournalService(SqliteJournalRepository(path)).list_tags()
+
+
+def upsert_tag_definition(
+    path: Path,
+    *,
+    tag_id: str,
+    name: str,
+    kind: JournalTagKind,
+    color: str | None,
+) -> JournalTag:
+    """Import or update a tag definition through the Journal contract."""
+    return JournalService(SqliteJournalRepository(path)).upsert_imported_tag(
+        tag_id=tag_id,
+        name=name,
+        kind=kind,
+        color=color,
+    )
+
+
+def apply_imported_entry_tags(
+    path: Path,
+    entry_id: str,
+    *,
+    tag_names: list[str],
+    tracker_values: dict[str, str],
+) -> JournalEntry | None:
+    """Merge tag labels and tracker values onto an existing Journal entry."""
+    return JournalService(SqliteJournalRepository(path)).apply_imported_entry_tags(
+        entry_id,
+        tag_names=tag_names,
+        tracker_values=tracker_values,
+    )

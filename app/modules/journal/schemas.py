@@ -3,11 +3,74 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 MediaTypeLiteral = Literal["PHOTO", "VIDEO", "AUDIO", "PDF"]
+JournalTagKindLiteral = Literal["tag", "tracker"]
+
+
+class JournalTagCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    kind: JournalTagKindLiteral = "tag"
+    color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        cleaned = value.strip().lstrip("#")
+        if not cleaned:
+            raise ValueError("Tag name cannot be empty.")
+        return cleaned
+
+
+class JournalTagUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=64)
+    color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip().lstrip("#")
+        if not cleaned:
+            raise ValueError("Tag name cannot be empty.")
+        return cleaned
+
+
+class JournalTagOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True, frozen=True)
+
+    id: str
+    name: str
+    kind: JournalTagKindLiteral
+    color: str | None = None
+
+
+class JournalTrackerValueIn(BaseModel):
+    tag_id: str = Field(min_length=1, max_length=64)
+    value: str = Field(min_length=1, max_length=80)
+
+    @field_validator("value")
+    @classmethod
+    def validate_numeric_value(cls, value: str) -> str:
+        cleaned = value.strip()
+        try:
+            parsed = Decimal(cleaned)
+        except InvalidOperation as exc:
+            raise ValueError("Tracker values must be numeric") from exc
+        if not parsed.is_finite():
+            raise ValueError("Tracker values must be finite numbers")
+        return cleaned
+
+
+class JournalTrackerValueOut(BaseModel):
+    tag_id: str
+    tag_name: str
+    value: str
 
 
 class JournalBookOut(BaseModel):
@@ -47,6 +110,7 @@ class JournalEntryCreate(BaseModel):
     time_label: str = Field(default="12:00 PM IST", max_length=40)
     entry_at_utc: str | None = None
     tags: list[str] = Field(default_factory=list)
+    tracker_values: list[JournalTrackerValueIn] = Field(default_factory=list)
     media: list[MediaAttachmentIn] = Field(default_factory=list)
     location: EntryLocationSchema | None = None
 
@@ -64,6 +128,7 @@ class JournalEntryUpdate(BaseModel):
     time_label: str | None = Field(default=None, max_length=40)
     entry_at_utc: str | None = None
     tags: list[str] | None = None
+    tracker_values: list[JournalTrackerValueIn] | None = None
     location: EntryLocationSchema | None = None
 
     @field_validator("entry_at_utc")
@@ -81,6 +146,7 @@ class JournalEntryOut(BaseModel):
     time_label: str
     entry_at_utc: str | None = None
     tags: list[str] = Field(default_factory=list)
+    tracker_values: list[JournalTrackerValueOut] = Field(default_factory=list)
     media: list[MediaAttachmentOut] = Field(default_factory=list)
     location: EntryLocationSchema | None = None
     trashed_at_ms: int | None = None

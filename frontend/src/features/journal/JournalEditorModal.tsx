@@ -3,7 +3,7 @@ import { Camera, Crosshair, ImagePlus, MapPin, Search, X } from "lucide-react";
 import { apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import type { SharedDraft } from "../../lib/shareTarget";
-import type { EntryLocation, JournalBook, JournalEntry } from "../../types/api";
+import type { EntryLocation, JournalBook, JournalEntry, JournalTag } from "../../types/api";
 import { journalEntryLocalDate, journalEntryLocalTime, localDateTimeToUtc } from "../../lib/journalTime";
 
 interface JournalEditorModalProps {
@@ -11,6 +11,7 @@ interface JournalEditorModalProps {
   defaultBookId: string;
   initialEntryDate?: string;
   entry?: JournalEntry | null;
+  tagDefinitions: JournalTag[];
   sharedDraft?: SharedDraft | null;
   onClose: () => void;
   onSaved: (entry: JournalEntry) => void;
@@ -32,6 +33,7 @@ export function JournalEditorModal({
   defaultBookId,
   initialEntryDate,
   entry,
+  tagDefinitions,
   sharedDraft,
   onClose,
   onSaved,
@@ -46,6 +48,9 @@ export function JournalEditorModal({
   const [timeLabel, setTimeLabel] = useState(entry ? journalEntryLocalTime(entry) : localNowTime());
   const [body, setBody] = useState(entry?.body || sharedBody);
   const [tagsInput, setTagsInput] = useState((entry?.tags || []).join(", "));
+  const [trackerValues, setTrackerValues] = useState<Record<string, string>>(
+    Object.fromEntries((entry?.tracker_values || []).map((value) => [value.tag_id, value.value])),
+  );
   const [location, setLocation] = useState<EntryLocation | null>(entry?.location || null);
   const [cityQuery, setCityQuery] = useState("");
   const [cityResults, setCityResults] = useState<EntryLocation[]>([]);
@@ -54,6 +59,7 @@ export function JournalEditorModal({
   const [cityError, setCityError] = useState("");
   const [files, setFiles] = useState<File[]>(sharedDraft?.files || []);
   const [saving, setSaving] = useState(false);
+  const trackers = tagDefinitions.filter((tag) => tag.kind === "tracker");
 
   function handleDetectLocation() {
     if (!navigator.geolocation) {
@@ -138,6 +144,12 @@ export function JournalEditorModal({
         time_label: timeLabel.trim() || localNowTime(),
         ...(entryAtUtc ? { entry_at_utc: entryAtUtc } : {}),
         tags: parsedTags,
+        tracker_values: trackers
+          .map((tracker) => ({
+            tag_id: tracker.id,
+            value: (trackerValues[tracker.id] || "").trim(),
+          }))
+          .filter((tracker) => tracker.value !== ""),
         location,
       };
       const saved = isEdit
@@ -241,8 +253,42 @@ export function JournalEditorModal({
             value={tagsInput}
             onChange={(e) => setTagsInput(e.target.value)}
             placeholder={t("tags_placeholder")}
+            list="journal-tag-suggestions"
             className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none"
           />
+          <datalist id="journal-tag-suggestions">
+            {tagDefinitions.filter((tag) => tag.kind === "tag").map((tag) => (
+              <option key={tag.id} value={tag.name} />
+            ))}
+          </datalist>
+
+          {trackers.length > 0 && (
+            <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 p-4">
+              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                {t("journal_tracker_values")}
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {trackers.map((tracker) => (
+                  <label key={tracker.id} className="block space-y-1">
+                    <span className="text-xs font-semibold text-[var(--text-secondary)]">{tracker.name}</span>
+                    <input
+                      type="number"
+                      step="any"
+                      inputMode="decimal"
+                      value={trackerValues[tracker.id] || ""}
+                      onChange={(event) =>
+                        setTrackerValues((current) => ({
+                          ...current,
+                          [tracker.id]: event.target.value,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2.5 text-sm"
+                    />
+                  </label>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* City Location Selector */}
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 p-4">

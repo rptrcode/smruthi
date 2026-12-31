@@ -205,7 +205,7 @@ The Diarium feature list is mapped to Smruthi's existing modules and plans in th
 | Local owner access, app lock, and private journal | Hard | Owner authentication exists. Passkey and protected Private Journal work is in Expansion Phase 5. |
 | Rich text, lists, links, and multiple entries per day | Hard | Multiple entries and cross-entity links are supported or planned. Markdown, templates, checklists, and richer safe formatting are in Expansion Phase 1. |
 | Unlimited photos, video, audio, documents, and drawing attachments | Medium | Multiple attachments and the existing media types are supported. Drawing capture and media handling are added to the Journal parity backlog. |
-| Tags, people, 1–5 ratings, custom trackers, and location | Medium | Tags and locations exist. People links are in Expansion Phase 2. Ratings and custom tracker values are added to the Journal/Reflection backlog. |
+| Tags, people, 1–5 ratings, custom trackers, and location | Medium | Tags, colored reusable definitions, and numeric trackers with editable per-entry values exist. People links and ratings remain in Expansion Phase 2, while filters remain in the Journal/Reflection backlog. |
 | Timeline, calendar, map, memories, search, and filters | Medium | List, Calendar, Map, and Universal Search exist. On This Day is in Expansion Phase 4. People, rating, tracker, date, and location filters are added to the backlog. |
 | Habits, templates, dictation, and daily writing reminders | Medium | Habits and voice dictation exist. Journal templates are in Expansion Phase 1. Daily writing reminders are added to that phase. |
 | Camera-roll suggestions and device-calendar context | Hard | Explicit gallery selection, camera capture, and `.ics` export exist. Suggestion and read-only calendar context work requires a platform API review and is added to the parity backlog. |
@@ -218,7 +218,14 @@ The Diarium feature list is mapped to Smruthi's existing modules and plans in th
 
 The rating feature is planned for Smruthi. The current Diarium import slice still discards the source `Rating` column, as separately directed. The complete table-by-table import status and accepted mapping decisions are in the [parity matrix](journal-feature-parity.md).
 
-The first two import slices are complete: 603 Diarium `Entries` rows are in Journal with UTC instants and stable IDs, and all 479 `Media` blobs are stored as ordered Journal attachments. The remaining four source tables stay unimported until their feature mappings are reviewed.
+The first three import slices are complete: 603 Diarium `Entries` rows are in Journal with UTC instants and stable IDs, all 479 `Media` blobs are stored as ordered Journal attachments, and 21 `Tags` definitions plus 348 `EntryTags` relationships are imported through Journal contracts. Events and Templates remain for separate mapping reviews.
+
+### Immediate next Journal slices
+
+After completing tag and tracker support, take these two capture capabilities up next in this order:
+
+1. **Share from Android into Smruthi:** Accept content shared from Android apps into Smruthi, including text, links, and photos where the platform flow supports them. Define the landing behavior and PWA/native handoff during implementation.
+2. **Detect people in photos:** Add support for detecting people appearing in photos and connecting the result to Smruthi's People records. Privacy, on-device versus server processing, review controls, and matching behavior remain design decisions for that slice.
 
 ## Post-PWA Expansion Roadmap (Expansion Phases 1–5)
 

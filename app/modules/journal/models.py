@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 EntryStatus = Literal["active", "trash", "all"]
+JournalTagKind = Literal["tag", "tracker"]
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,21 @@ class MediaAttachment:
     caption: str
     artwork: str
     duration_or_size: str | None = None
+
+
+@dataclass(frozen=True)
+class JournalTag:
+    id: str
+    name: str
+    kind: JournalTagKind
+    color: str | None = None
+
+
+@dataclass(frozen=True)
+class JournalTrackerValue:
+    tag_id: str
+    tag_name: str
+    value: str
 
 
 @dataclass(frozen=True)
@@ -43,5 +59,6 @@ class JournalEntry:
     entry_at_utc: str | None = None
     tags: list[str] = field(default_factory=list)
     media: list[MediaAttachment] = field(default_factory=list)
+    tracker_values: list[JournalTrackerValue] = field(default_factory=list)
     location: EntryLocation | None = None
     trashed_at_ms: int | None = None
