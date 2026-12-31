@@ -14,6 +14,7 @@ class SearchHit:
     snippet: str = ""
     badge: str = ""
     parent_id: str | None = None
+    entry_at_utc: str | None = None
 
 
 @dataclass(frozen=True)

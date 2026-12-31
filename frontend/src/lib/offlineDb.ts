@@ -9,6 +9,7 @@ import type {
   SearchResponse,
   TaskItem,
 } from "../types/api";
+import { journalEntryLocalDate } from "./journalTime";
 
 export interface ApiCacheEntry {
   key: string;
@@ -113,6 +114,7 @@ export async function applyOptimisticCacheUpdate(
       body: String(p.body || ""),
       entry_date: String(p.entry_date || nowIso.slice(0, 10)),
       time_label: String(p.time_label || "12:00"),
+      entry_at_utc: (p.entry_at_utc as string | null) || null,
       tags: Array.isArray(p.tags) ? (p.tags as string[]) : [],
       media: [],
       location: (p.location as JournalEntry["location"]) || null,
@@ -318,9 +320,10 @@ export async function searchOfflineCache(rawQuery: string, limit = 8): Promise<S
         id: e.id,
         entity_type: "journal",
         title: e.title || "(Untitled)",
-        subtitle: e.entry_date,
+        subtitle: journalEntryLocalDate(e),
         snippet: e.body.slice(0, 120),
         badge: "Offline",
+        entry_at_utc: e.entry_at_utc,
       }));
     if (hits.length) groups.journal = hits;
   }

@@ -25,6 +25,7 @@ class SearchHitOut(BaseModel):
     snippet: str = ""
     badge: str = ""
     parent_id: str | None = None
+    entry_at_utc: str | None = None
 
 
 class SearchResponseOut(BaseModel):

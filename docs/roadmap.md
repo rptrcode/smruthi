@@ -196,9 +196,35 @@ Consolidate Smruthi onto one installable, offline-capable, mobile-first PWA (`st
 
 ---
 
+## Journal Capability Parity & Portability
+
+The Diarium feature list is mapped to Smruthi's existing modules and plans in the [Journal feature parity matrix](journal-feature-parity.md). Each capability has an implementation-difficulty estimate. Smruthi adopts useful capabilities without reproducing Diarium's pricing tiers or schema.
+
+| Capability | Difficulty | Existing coverage and roadmap destination |
+|---|---|---|
+| Local owner access, app lock, and private journal | Hard | Owner authentication exists. Passkey and protected Private Journal work is in Expansion Phase 5. |
+| Rich text, lists, links, and multiple entries per day | Hard | Multiple entries and cross-entity links are supported or planned. Markdown, templates, checklists, and richer safe formatting are in Expansion Phase 1. |
+| Unlimited photos, video, audio, documents, and drawing attachments | Medium | Multiple attachments and the existing media types are supported. Drawing capture and media handling are added to the Journal parity backlog. |
+| Tags, people, 1–5 ratings, custom trackers, and location | Medium | Tags and locations exist. People links are in Expansion Phase 2. Ratings and custom tracker values are added to the Journal/Reflection backlog. |
+| Timeline, calendar, map, memories, search, and filters | Medium | List, Calendar, Map, and Universal Search exist. On This Day is in Expansion Phase 4. People, rating, tracker, date, and location filters are added to the backlog. |
+| Habits, templates, dictation, and daily writing reminders | Medium | Habits and voice dictation exist. Journal templates are in Expansion Phase 1. Daily writing reminders are added to that phase. |
+| Camera-roll suggestions and device-calendar context | Hard | Explicit gallery selection, camera capture, and `.ics` export exist. Suggestion and read-only calendar context work requires a platform API review and is added to the parity backlog. |
+| Diarium and other diary imports, local backup, and portable exports | Hard | Local backup exists. Diarium migration proceeds table by table. Other source adapters and HTML, JSON, plain-text, PDF, and DOCX exports are added to the portability backlog. |
+| Personal-cloud synchronization | Hard | Local backup and planned encrypted Google Drive backup/restore are not synchronization. OneDrive, Google Drive, Dropbox, iCloud, and WebDAV sync are added as opt-in future work. |
+| Connected activity feeds | Hard | No general integration framework exists. Provider-specific opt-in adapters are added to the parity backlog, subject to API, permission, and privacy review. |
+| Automatic weather | Medium | Journal weather snapshots are already in Expansion Phase 4. |
+| Home-screen widgets | Hard | PWA shortcuts and Share Target exist. Widget feasibility is added to the parity backlog with a platform-specific acceptance check. |
+| Custom fonts and sizes | Easy | Theme and appearance settings exist. Optional Journal font controls are added to the parity backlog. |
+
+The rating feature is planned for Smruthi. The current Diarium import slice still discards the source `Rating` column, as separately directed. The complete table-by-table import status and accepted mapping decisions are in the [parity matrix](journal-feature-parity.md).
+
+The first import slice is complete: 603 Diarium `Entries` rows are now in Journal with UTC instants and stable IDs. The remaining five source tables stay unimported until their feature mappings are reviewed.
+
 ## Post-PWA Expansion Roadmap (Expansion Phases 1–5)
 
 These five phases sequence the post-cutover personal memory, trips/maps, reflection, and local-intelligence capabilities on top of the unified **React + TypeScript + Vite Web PWA** (`frontend/`) and modular FastAPI + SQLite monolith (`app/modules/`). See [Planned Target Architecture](architecture.md#7-planned-target-architecture-expansion-phases-15) for module ownership, schema additions, external adapters, and OCI Caddy allowlist rules.
+
+The [Journal capability parity table](journal-feature-parity.md) also commits the requested import/export formats, personal-cloud sync, connected feeds, custom appearance, and device-context work. Personal-cloud sync is distinct from backup and is estimated **Hard**. Provider and conflict contracts will be designed before implementation.
 
 ### Expansion Phase 1 — Daily Command Center & Frictionless Capture
 
@@ -207,7 +233,8 @@ Make Smruthi the fastest morning briefing and capture surface across desktop and
 - **Scope:**
   - **Daily Overview / "Today" Dashboard:** Compact landing view combining Today’s Tasks, Habits left today, Currently Reading book (`+10p`), Records expiring soon, and an "On This Day" memory.
   - **Universal Quick-Capture Sheet (`+` button / shortcut):** Single bottom-sheet from any tab to capture a Note, Task, Voice Memo, Photo, or Place without switching screens.
-  - **Journal UX upgrades:** Daily reflection templates (*Morning Intention*, *Evening Gratitude*, *Trip Log*, *Meeting / Idea Dump*, *Weekly Review*), Markdown formatting, inline checklists, and `#tag` autocomplete.
+  - **Journal UX upgrades:** Daily reflection templates (*Morning Intention*, *Evening Gratitude*, *Trip Log*, *Meeting / Idea Dump*, *Weekly Review*), safe rich-text formatting, headings, ordered/unordered lists, inline checklists, stable entry links, and `#tag` autocomplete.
+  - **Journal reminders and context:** Opt-in daily writing reminders, user-initiated photo context, and a read-only device-calendar context evaluation, each with PWA platform and privacy acceptance checks.
   - **Tasks UX upgrades:** Inline `+ Subtask` + drag-to-reorder, `"Next Action"` highlight per Project, custom in-app snooze/reschedule (**Next week** / **Pick date**), and reusable checklist templates (*Roadtrip Packing*, *Flight Prep*, *Monthly Reset*).
   - **Navigation & shortcuts:** PWA long-press home-screen `shortcuts` and pinned **Saved Views / Smart Filters** (e.g., *P1 Tasks*, *Expiring in 30d*, *Wishlist Books*, `#idea`).
 - **Architecture & Design Required:**
@@ -222,6 +249,7 @@ Connect isolated modules into a personal memory graph with proactive renewal/len
 
 - **Scope:**
   - **Cross-Entity Linking (`Journal ↔ Records ↔ Books ↔ Tasks`):** Link Journal entries to People, Places, Items, or Books so viewing any entity surfaces all related notes.
+  - **People Tags and Journal Ratings:** Link People records to Journal entries, add a 1–5 entry rating, and support rating/people filters without duplicating Records-owned People data.
   - **Auto-Reminders from Records (`expiry_or_next_date`):** Automated Web Push reminders 30 / 7 / 1 day before Document renewals, Warranties, Maintenance due dates, and Birthdays.
   - **Unified Lending Tracker & Overdue Nudges:** Combined view of lent **Items (Records)** and **Books** (borrower, date lent, 1-tap *Returned*, and 30-day overdue nudges).
   - **People Timeline & Gift History:** Track *"Last Met / Spoke"* on `Records → People` with 60-day catch-up nudges, linked Journal entries, and gifts given/received.
@@ -263,11 +291,13 @@ Turn daily captures into calm reflection, realistic routines, and human-readable
 - **Scope:**
   - **"On This Day" & Memory Shuffle (Spaced Resurfacing):** Past Journal entries/photos from prior years plus a random saved Book highlight ("Quote of the Day") on the Today view.
   - **Mood, Energy & Weather Stamp:** 1-tap mood/energy pills + optional auto-captured weather on Journal entries, filterable and correlated with Habits.
+  - **Custom Journal Trackers and Filters:** Owner-defined numeric or short-text tracker values (for example mood or weight) with date, tag, person, rating, tracker, and location filters.
   - **Habit Charts, Heatmap & Rest/Skip Days:** Streak/consistency charts and calendar heatmap supporting intentional rest/sick days without breaking streaks.
   - **Weekly Check-In & Monthly/Yearly "Life Digest" Export:** Guided weekly review screen plus printable/offline Markdown or PDF summaries (top photos, cities visited, books finished, habit completion rates, completed projects).
   - **Annual Reading Goal & Year-in-Books Digest:** Yearly reading target with a visual finished-books shelf and saved highlights summary.
   - **Project Idea Board (Kanban by Stage) & Focus Timer:** Projects grouped by **Idea → Active → Paused → Done** with completion bars, plus a lightweight Pomodoro/Focus timer linked to a Task or reading session.
   - **Audio-Synced Journal Entries:** Inline voice player and editable transcript embedded directly inside a Journal entry.
+  - **Portable Journal Exports:** Add HTML, JSON, and plain-text exports plus PDF and DOCX alongside the streaming Markdown+Media archive. Keep formats readable and include attachments where the format supports them.
   - **Emergency Vault Sheet & Full Portable Markdown+Media Archive:** Printable emergency sheet (Documents, Health, key Contacts) plus 1-click streaming ZIP export of all Journal/Books/Records as standard Markdown + images.
 - **Architecture & Design Required:**
   - Add optional `mood`, `energy`, `weather_json`, and `audio_attachment_id` fields in `app/modules/journal/`; extend `app/modules/habits/` check-ins with `status` (`done` / `skipped`) and streak/heatmap aggregation; add `focus_sessions` in `app/modules/tasks/`.
@@ -285,11 +315,14 @@ Add smarter bilingual/semantic retrieval, stronger privacy controls, and clean c
   - **Local Semantic Search (Embeddings):** Optional desktop-side local embeddings (`sqlite-vec` / `sentence-transformers`) so Universal Search finds concepts even when exact words differ.
   - **Smart Photo OCR & Auto-Tag/Title Drafts (Local / Phase 6 Colab):** Extract draft fields from warranty cards, IDs, prescriptions, or book pages and suggest clean titles/tags for raw voice dumps as reviewable drafts.
   - **WebAuthn / Passkey Unlock & Biometric-Locked Private Journal Book:** Fast fingerprint/FaceID PWA unlock plus step-up biometric/PIN protection for sensitive journal books (e.g., `Private`).
+  - **Connected Activity Feeds:** Opt-in adapters for WorkingHours, Microsoft To Do, Todoist, GitHub, Google Fit, Apple Health, Strava, Fitbit, Trakt, Last.fm, and selected social feeds. Deliver providers individually after API availability, permissions, retention, and privacy review.
+  - **PWA Appearance and Widget Parity:** Optional Journal font family/size settings and an assessment of quick-entry/memory widgets against browser and operating-system capabilities. Use install shortcuts where a true widget is unavailable.
   - **Quick Capture Review Inbox:** Hold shared Android text, photos, voice memos, and documents in one triage inbox before filing into Journal/Records/Tasks/Trips.
   - **Two-Way Calendar Sync (Opt-in):** Evaluate bidirectional calendar sync after `.ics` export usage settles.
   - **Nidhi ↔ Smruthi Bridge:** Optional reference IDs and a quick switcher linking Items, Maintenance logs, Books, and Trips in Smruthi to their purchase/trip spend in **Nidhi** (keeping all money data in Nidhi).
 - **Architecture & Design Required:**
   - Extend `app/modules/auth/` with WebAuthn/Passkey registration & assertion endpoints (`POST /api/auth/passkey/*`) and add `is_locked` step-up check on `journal_books`.
+  - Add optional connected-feed adapters behind small provider protocols with explicit credentials, timeouts, bounded retries, and per-provider enablement.
   - Extend `app/modules/search/` with a Kannada↔English phonetic normalizer and opt-in `semantic_search` config flag in `config.yaml` (disabled by default on low-RAM hosts).
   - New `app/modules/inbox/` (`/api/inbox/*`) staging queue for Share Target and rapid captures before promotion.
   - Add optional `external_ref` (`nidhi_tx_id` / `nidhi_tag`) columns on `records`, `books`, and `trips` (zero financial tables in Smruthi).

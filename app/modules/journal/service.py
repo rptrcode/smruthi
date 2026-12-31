@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import math
 from dataclasses import replace
+from datetime import datetime, timezone
 
 from app.core.exceptions import ConflictError, NotFoundError
 from app.modules.journal.interfaces import JournalRepositoryProtocol
@@ -95,13 +96,22 @@ class JournalService:
             )
             for m in payload.media
         ]
+        canonical_timestamp = payload.entry_at_utc
+        if canonical_timestamp:
+            canonical_dt = datetime.fromisoformat(canonical_timestamp.replace("Z", "+00:00")).astimezone(timezone.utc)
+            entry_date = canonical_dt.date().isoformat()
+            time_label = canonical_dt.strftime("%H:%M:%S")
+        else:
+            entry_date = payload.entry_date
+            time_label = payload.time_label.strip() or "12:00 PM IST"
         entry = JournalEntry(
             id=payload.id or "",
             journal_id=book_id,
             title=title or body[:48],
-            body=body or title,
-            entry_date=payload.entry_date,
-            time_label=payload.time_label.strip() or "12:00 PM IST",
+            body=body,
+            entry_date=entry_date,
+            time_label=time_label,
+            entry_at_utc=canonical_timestamp,
             tags=tags,
             media=media,
             location=location,
@@ -125,16 +135,26 @@ class JournalService:
         if not raw_title and not raw_body:
             raise ConflictError("Either title or body must be non-empty")
 
-        entry_date = (
-            payload.entry_date
-            if "entry_date" in fields_set and payload.entry_date is not None
-            else existing.entry_date
+        entry_at_utc = (
+            payload.entry_at_utc
+            if "entry_at_utc" in fields_set
+            else existing.entry_at_utc
         )
-        time_label = (
-            payload.time_label.strip() or existing.time_label
-            if "time_label" in fields_set and payload.time_label is not None
-            else existing.time_label
-        )
+        if entry_at_utc:
+            canonical_dt = datetime.fromisoformat(entry_at_utc.replace("Z", "+00:00")).astimezone(timezone.utc)
+            entry_date = canonical_dt.date().isoformat()
+            time_label = canonical_dt.strftime("%H:%M:%S")
+        else:
+            entry_date = (
+                payload.entry_date
+                if "entry_date" in fields_set and payload.entry_date is not None
+                else existing.entry_date
+            )
+            time_label = (
+                payload.time_label.strip() or existing.time_label
+                if "time_label" in fields_set and payload.time_label is not None
+                else existing.time_label
+            )
         tags = (
             [t.strip() for t in payload.tags if t.strip()]
             if "tags" in fields_set and payload.tags is not None
@@ -161,9 +181,10 @@ class JournalService:
             id=existing.id,
             journal_id=book_id,
             title=raw_title or raw_body[:48],
-            body=raw_body or raw_title,
+            body=raw_body,
             entry_date=entry_date,
             time_label=time_label,
+            entry_at_utc=entry_at_utc,
             tags=tags,
             media=existing.media,
             location=location,

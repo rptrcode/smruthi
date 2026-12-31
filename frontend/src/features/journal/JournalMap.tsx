@@ -4,6 +4,7 @@ import { Compass, MapPin } from "lucide-react";
 import { apiFetchBlobUrl } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import type { Attachment, JournalEntry } from "../../types/api";
+import { journalEntryLocalDate } from "../../lib/journalTime";
 
 interface JournalMapProps {
   entries: JournalEntry[];
@@ -99,7 +100,7 @@ export function JournalMap({ entries, photosByEntryId, onOpenEntry }: JournalMap
       groupEntries.slice(0, 5).forEach((entry) => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.textContent = `${entry.entry_date} — ${entry.title || "(Untitled)"}`;
+        btn.textContent = `${journalEntryLocalDate(entry)} — ${entry.title || "(Untitled)"}`;
         btn.style.cssText =
           "display:block;width:100%;text-align:left;padding:5px 8px;margin-bottom:4px;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;color:#0f172a;font-size:12px;cursor:pointer;";
         btn.onclick = () => onOpenEntry(entry);

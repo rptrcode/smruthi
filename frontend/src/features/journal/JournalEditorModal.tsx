@@ -4,6 +4,7 @@ import { apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import type { SharedDraft } from "../../lib/shareTarget";
 import type { EntryLocation, JournalBook, JournalEntry } from "../../types/api";
+import { journalEntryLocalDate, journalEntryLocalTime, localDateTimeToUtc } from "../../lib/journalTime";
 
 interface JournalEditorModalProps {
   books: JournalBook[];
@@ -41,8 +42,8 @@ export function JournalEditorModal({
   const sharedBody = [sharedDraft?.text, sharedDraft?.url].filter(Boolean).join("\n");
   const [journalId, setJournalId] = useState(entry?.journal_id || defaultBookId || "daily");
   const [title, setTitle] = useState(entry?.title || sharedDraft?.title || "");
-  const [entryDate, setEntryDate] = useState(entry?.entry_date || initialEntryDate || localTodayIso());
-  const [timeLabel, setTimeLabel] = useState(entry?.time_label || localNowTime());
+  const [entryDate, setEntryDate] = useState(entry ? journalEntryLocalDate(entry) : initialEntryDate || localTodayIso());
+  const [timeLabel, setTimeLabel] = useState(entry ? journalEntryLocalTime(entry) : localNowTime());
   const [body, setBody] = useState(entry?.body || sharedBody);
   const [tagsInput, setTagsInput] = useState((entry?.tags || []).join(", "));
   const [location, setLocation] = useState<EntryLocation | null>(entry?.location || null);
@@ -119,12 +120,23 @@ export function JournalEditorModal({
       .filter(Boolean);
 
     try {
+      const timestampUnchanged = Boolean(
+        entry?.entry_at_utc &&
+          entryDate === journalEntryLocalDate(entry) &&
+          timeLabel === journalEntryLocalTime(entry),
+      );
+      const entryAtUtc = entry?.entry_at_utc
+        ? timestampUnchanged
+          ? entry.entry_at_utc
+          : localDateTimeToUtc(entryDate, timeLabel)
+        : undefined;
       const payload = {
         journal_id: journalId,
         title: title.trim(),
         body: body.trim(),
         entry_date: entryDate,
         time_label: timeLabel.trim() || localNowTime(),
+        ...(entryAtUtc ? { entry_at_utc: entryAtUtc } : {}),
         tags: parsedTags,
         location,
       };
@@ -200,8 +212,9 @@ export function JournalEditorModal({
               <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t("field_time")}</span>
               <input
                 type="time"
-                value={/^\d{2}:\d{2}$/.test(timeLabel) ? timeLabel : localNowTime()}
+                value={/^\d{2}:\d{2}(?::\d{2})?$/.test(timeLabel) ? timeLabel : localNowTime()}
                 onChange={(e) => setTimeLabel(e.target.value)}
+                step={1}
                 className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm outline-none"
               />
             </label>

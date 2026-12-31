@@ -21,6 +21,7 @@ import { apiGet } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import { consumeSharedDraft, type SharedDraft } from "../../lib/shareTarget";
 import type { Attachment, JournalBook, JournalEntry } from "../../types/api";
+import { journalEntryLocalDate, journalEntryLocalTime } from "../../lib/journalTime";
 import { JournalCalendar } from "./JournalCalendar";
 import { JournalDetailModal } from "./JournalDetailModal";
 import { JournalEditorModal } from "./JournalEditorModal";
@@ -264,9 +265,9 @@ export function JournalView({
                     <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-semibold text-[var(--accent-primary)]">
                       {bookMap[entry.journal_id] || entry.journal_id}
                     </span>
-                    <span className="font-medium">{entry.entry_date}</span>
+                    <span className="font-medium">{journalEntryLocalDate(entry)}</span>
                     <span>·</span>
-                    <span>{entry.time_label}</span>
+                    <span>{journalEntryLocalTime(entry)}</span>
                   </div>
                   {entry.location && (
                     <span className="inline-flex items-center gap-1 truncate text-amber-600 dark:text-amber-400">

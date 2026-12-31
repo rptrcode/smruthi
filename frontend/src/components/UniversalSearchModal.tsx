@@ -12,6 +12,7 @@ import {
 import { apiGet } from "../lib/apiClient";
 import { useI18n, type MessageKey } from "../lib/i18n";
 import type { SearchEntityType, SearchHit, SearchResponse } from "../types/api";
+import { utcTimestampLocalLabel } from "../lib/journalTime";
 
 interface UniversalSearchModalProps {
   open: boolean;
@@ -184,7 +185,9 @@ export function UniversalSearchModal({ open, onClose, onSelectHit }: UniversalSe
                                 <span
                                   className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${meta.color}`}
                                 >
-                                  {hit.badge}
+                                  {hit.entity_type === "journal" && hit.entry_at_utc
+                                    ? utcTimestampLocalLabel(hit.entry_at_utc)
+                                    : hit.badge}
                                 </span>
                               )}
                             </button>

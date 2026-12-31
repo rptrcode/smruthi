@@ -35,6 +35,7 @@ class SqliteSearchRepository:
                     subtitle=entry.location.place_name if entry.location else "",
                     snippet=_snippet(entry.body),
                     badge=entry.entry_date,
+                    entry_at_utc=entry.entry_at_utc,
                 )
                 for entry in search_entries(self._path, query, limit)
             ]

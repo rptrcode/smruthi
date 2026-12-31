@@ -123,7 +123,7 @@ Each feature module follows a strict internal boundary:
 | Module | HTTP Prefix | Ownership & Public Contracts |
 |---|---|---|
 | `auth` | `/api/auth/*` | Single-owner password credential, Bearer session tokens, sign-in throttling, `require_owner` FastAPI dependency, and CLI owner provisioning (`app/modules/auth/__main__.py`). |
-| `journal` | `/api/journal/*` | Journal books, dated entries (with local date/time labels), recoverable Trash (`trashed_at`), canonical city tags, cached Nominatim city search (`city_search.py`, `geocoding.py`), and public `interfaces.py` protocol for photo-GPS location updates. |
+| `journal` | `/api/journal/*` | Journal books, dated entries (legacy local date/time labels plus optional canonical UTC instants for imported entries), recoverable Trash (`trashed_at`), canonical city tags, cached Nominatim city search (`city_search.py`, `geocoding.py`), and public `interfaces.py` protocol for photo-GPS location updates. |
 | `tasks` | `/api/task-projects/*`, `/api/task-labels/*`, `/api/tasks/*` | Projects (`idea`/`active`/`paused`/`completed`), bulk project outline capture, tasks, ordered subtasks, labels, priorities (`P1`–`P4`), recurrence, reminder times, and `source_entry_id` links to Journal notes. |
 | `habits` | `/api/habits/*` | Daily habits and idempotent 7-day date check-ins. |
 | `records` | `/api/records/*` | Unified Personal Memory Vault (`Items`, `Documents`, `Maintenance`, `Health`, `People`, `Places`) with typed attributes JSON, expiry/next-due tracking, and task-reminder handoff. |
@@ -132,6 +132,7 @@ Each feature module follows a strict internal boundary:
 | `settings` | `/api/settings` | UI-configurable owner preferences with defaults in `config/app-settings.defaults.yaml` and owner overrides in `data/user-settings.yaml`, accessed through a focused repository Protocol. |
 | `media` | `/api/media/*`, `/api/voice-notes/*` | UUID disk photo/audio storage (`storage.py`), `client_ref` retry deduplication, EXIF GPS extraction (`photo_metadata.py`, `photo_locations.py`), cached `128px`/`256px` JPEG thumbnails (`thumbnails.py`), and save-before-transcribe voice notes (`transcriber.py`: `stub` / `faster-whisper`). |
 | `backups` | `/api/backups/status` + CLI | Versioned SQLite + `data/media/` `.tar.gz` / `.tar.gz.age` snapshot and isolated restore verification (`app/modules/backups/__main__.py`). |
+| `imports` | Host CLI only | Read-only, table-by-table source adapters that map external diary records through destination modules' public contracts. The first slice maps Diarium `Entries` into Journal. No HTTP import endpoint or general portable import/export schema is defined yet. |
 | `push` *(Planned, Phase 5.9C)* | `/api/push/*` | VAPID Web Push subscription storage and background reminder scheduler dispatching Task/Record notifications and snooze callbacks. |
 
 ---
@@ -249,6 +250,12 @@ flowchart LR
 2. `media` stores original bytes by UUID under `data/media/` and extracts embedded EXIF GPS via Pillow without modifying the file.
 3. If attached to an active Journal entry and GPS is present, `media` calls `journal`'s injected location interface to update entry coordinates (preserving dates, times, and user tags).
 4. Map pins (`128px`) and Calendar tiles (`256px`) request `GET /api/media/{id}/thumbnail?size=...`, which lazily generates and caches EXIF-oriented, metadata-stripped JPEGs.
+
+### Diarium Entry Migration
+1. The host-only import CLI opens the provided Diarium SQLite file read-only and validates the selected source table.
+2. The import service maps accepted fields into Journal requests, using stable namespaced entry IDs and a canonical UTC timestamp for imported instants.
+3. The importer calls Journal's public contract. It does not query or mutate Journal-owned tables directly, and a dry run is the default.
+4. Additional source tables are reviewed and migrated as separate slices after their meaning and target feature are accepted.
 
 ### Voice Note Save-Before-Transcribe
 1. PWA records audio via browser `MediaRecorder` over HTTPS and uploads to `POST /api/voice-notes`.
@@ -375,3 +382,4 @@ flowchart LR
 | [ADR 003](adr/003-city-search-and-media-previews.md) | Manual Journal city selection and cached photo previews | Adds rate-limited, 24h-cached Nominatim city search (`GET /api/journal/cities`) and cached `128px`/`256px` JPEG thumbnail endpoints (`GET /api/media/{id}/thumbnail`). |
 | [ADR 004](adr/004-pwa-primary-client.md) | Full-fledged PWA as primary client | Consolidates Smruthi onto a single installable, offline-capable Web PWA (Phases 5.9A–5.9D), freezing `android/` until phone cutover acceptance passes. |
 | [ADR 005](adr/005-yaml-preferences-and-locales.md) | YAML user preferences and locale catalogs | Stores preference defaults and owner overrides in YAML, bundles Kannada and English UI copy as YAML locale catalogs, and keeps algorithmic invariants in code. |
+| [ADR 006](adr/006-diarium-entry-import-and-utc-time.md) | Table-by-table Diarium entry import and UTC instants | Maps the first source table through the Journal contract, keeps the source database read-only, and defers a general portable archive contract. |

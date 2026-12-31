@@ -56,6 +56,7 @@ def _serialize_entry(entry: JournalEntry) -> JournalEntryOut:
         body=entry.body,
         entry_date=entry.entry_date,
         time_label=entry.time_label,
+        entry_at_utc=entry.entry_at_utc,
         tags=entry.tags,
         media=[
             MediaAttachmentOut(

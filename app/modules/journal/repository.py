@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS journal_entries (
     body TEXT NOT NULL,
     entry_date TEXT NOT NULL,
     time_label TEXT NOT NULL,
+    entry_at_utc TEXT,
     tags_json TEXT NOT NULL DEFAULT '[]',
     location_place TEXT,
     location_region TEXT,
@@ -169,6 +170,10 @@ def initialize_schema(db_path: Path, *, seed_if_empty: bool = True) -> None:
     """Create journal tables and optionally seed starter data when empty."""
     with connect(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        # Keep existing local journal data while adding the canonical UTC field.
+        entry_columns = {row[1] for row in conn.execute("PRAGMA table_info(journal_entries)")}
+        if "entry_at_utc" not in entry_columns:
+            conn.execute("ALTER TABLE journal_entries ADD COLUMN entry_at_utc TEXT")
         book_count = conn.execute("SELECT COUNT(*) FROM journal_books").fetchone()[0]
         if book_count == 0:
             conn.executemany(
@@ -312,10 +317,10 @@ class SqliteJournalRepository:
             conn.execute(
                 """
                 INSERT INTO journal_entries (
-                    id, journal_id, title, body, entry_date, time_label,
+                    id, journal_id, title, body, entry_date, time_label, entry_at_utc,
                     tags_json, location_place, location_region, location_lat,
                     location_lng, created_seq
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     entry_id,
@@ -324,6 +329,7 @@ class SqliteJournalRepository:
                     entry.body,
                     entry.entry_date,
                     entry.time_label,
+                    entry.entry_at_utc,
                     json.dumps(entry.tags),
                     loc.place_name if loc else None,
                     loc.region if loc else None,
@@ -366,6 +372,7 @@ class SqliteJournalRepository:
             body=entry.body,
             entry_date=entry.entry_date,
             time_label=entry.time_label,
+            entry_at_utc=entry.entry_at_utc,
             tags=entry.tags,
             media=saved_media,
             location=entry.location,
@@ -382,6 +389,7 @@ class SqliteJournalRepository:
                     body = ?,
                     entry_date = ?,
                     time_label = ?,
+                    entry_at_utc = ?,
                     tags_json = ?,
                     location_place = ?,
                     location_region = ?,
@@ -397,6 +405,7 @@ class SqliteJournalRepository:
                     entry.body,
                     entry.entry_date,
                     entry.time_label,
+                    entry.entry_at_utc,
                     json.dumps(entry.tags),
                     loc.place_name if loc else None,
                     loc.region if loc else None,
@@ -475,6 +484,7 @@ class SqliteJournalRepository:
             body=row["body"],
             entry_date=row["entry_date"],
             time_label=row["time_label"],
+            entry_at_utc=row["entry_at_utc"],
             tags=json.loads(row["tags_json"] or "[]"),
             media=media,
             location=location,

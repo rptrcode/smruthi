@@ -40,6 +40,7 @@ class JournalEntry:
     body: str
     entry_date: str  # YYYY-MM-DD
     time_label: str
+    entry_at_utc: str | None = None
     tags: list[str] = field(default_factory=list)
     media: list[MediaAttachment] = field(default_factory=list)
     location: EntryLocation | None = None

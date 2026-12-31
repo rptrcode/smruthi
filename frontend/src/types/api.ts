@@ -83,6 +83,7 @@ export interface JournalEntry {
   body: string;
   entry_date: string;
   time_label: string;
+  entry_at_utc?: string | null;
   tags: string[];
   media: JournalMediaOut[];
   location?: EntryLocation | null;
@@ -129,6 +130,7 @@ export interface SearchHit {
   snippet: string;
   badge: string;
   parent_id?: string | null;
+  entry_at_utc?: string | null;
 }
 
 export interface SearchResponse {

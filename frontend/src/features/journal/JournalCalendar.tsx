@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
 import { useI18n, type MessageKey } from "../../lib/i18n";
+import { journalEntryLocalDate, journalEntryLocalTime } from "../../lib/journalTime";
 import type { Attachment, JournalEntry } from "../../types/api";
 
 interface JournalCalendarProps {
@@ -49,8 +50,9 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
   const entriesByDate = useMemo(() => {
     const map: Record<string, JournalEntry[]> = {};
     for (const entry of entries) {
-      if (!map[entry.entry_date]) map[entry.entry_date] = [];
-      map[entry.entry_date].push(entry);
+      const localDate = journalEntryLocalDate(entry);
+      if (!map[localDate]) map[localDate] = [];
+      map[localDate].push(entry);
     }
     return map;
   }, [entries]);
@@ -155,7 +157,7 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
                 })()}
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{entry.title || t("calendar_untitled_entry")}</span>
-                  <span className="block text-xs text-[var(--text-muted)]">{entry.time_label}</span>
+                  <span className="block text-xs text-[var(--text-muted)]">{journalEntryLocalTime(entry)}</span>
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
               </button>
@@ -215,7 +217,7 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
             <div className="mt-3 space-y-2">
               {chooserEntries.map((entry) => (
                 <button key={entry.id} type="button" onClick={() => { setChooserDate(null); onOpenEntry(entry); }} className="flex w-full items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 px-3.5 py-3 text-left transition hover:border-[var(--accent-primary)]">
-                  <span className="min-w-0"><span className="block truncate text-sm font-semibold">{entry.title || t("calendar_untitled_entry")}</span><span className="text-xs text-[var(--text-muted)]">{entry.time_label}</span></span>
+                  <span className="min-w-0"><span className="block truncate text-sm font-semibold">{entry.title || t("calendar_untitled_entry")}</span><span className="text-xs text-[var(--text-muted)]">{journalEntryLocalTime(entry)}</span></span>
                   <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
                 </button>
               ))}

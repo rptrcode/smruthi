@@ -15,6 +15,7 @@ import { AuthPhoto } from "../../components/AuthPhoto";
 import { apiDelete, apiGet, apiPost, apiUpload } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import type { Attachment, JournalBook, JournalEntry } from "../../types/api";
+import { journalEntryLocalDate, journalEntryLocalTime } from "../../lib/journalTime";
 
 interface JournalDetailModalProps {
   entry: JournalEntry;
@@ -126,11 +127,11 @@ export function JournalDetailModal({
             <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
               <span className="inline-flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5" />
-                {entry.entry_date}
+                {journalEntryLocalDate(entry)}
               </span>
               <span className="inline-flex items-center gap-1">
                 <Clock className="h-3.5 w-3.5" />
-                {entry.time_label}
+                {journalEntryLocalTime(entry)}
               </span>
               {entry.location && (
                 <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 MediaTypeLiteral = Literal["PHOTO", "VIDEO", "AUDIO", "PDF"]
 
@@ -44,9 +45,15 @@ class JournalEntryCreate(BaseModel):
     body: str = Field(default="", max_length=20000)
     entry_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     time_label: str = Field(default="12:00 PM IST", max_length=40)
+    entry_at_utc: str | None = None
     tags: list[str] = Field(default_factory=list)
     media: list[MediaAttachmentIn] = Field(default_factory=list)
     location: EntryLocationSchema | None = None
+
+    @field_validator("entry_at_utc")
+    @classmethod
+    def normalize_entry_timestamp(cls, value: str | None) -> str | None:
+        return _normalize_utc_timestamp(value)
 
 
 class JournalEntryUpdate(BaseModel):
@@ -55,8 +62,14 @@ class JournalEntryUpdate(BaseModel):
     body: str | None = Field(default=None, max_length=20000)
     entry_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     time_label: str | None = Field(default=None, max_length=40)
+    entry_at_utc: str | None = None
     tags: list[str] | None = None
     location: EntryLocationSchema | None = None
+
+    @field_validator("entry_at_utc")
+    @classmethod
+    def normalize_entry_timestamp(cls, value: str | None) -> str | None:
+        return _normalize_utc_timestamp(value)
 
 
 class JournalEntryOut(BaseModel):
@@ -66,7 +79,20 @@ class JournalEntryOut(BaseModel):
     body: str
     entry_date: str
     time_label: str
+    entry_at_utc: str | None = None
     tags: list[str] = Field(default_factory=list)
     media: list[MediaAttachmentOut] = Field(default_factory=list)
     location: EntryLocationSchema | None = None
     trashed_at_ms: int | None = None
+
+
+def _normalize_utc_timestamp(value: str | None) -> str | None:
+    if value is None:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("entry_at_utc must be an ISO-8601 timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() != timedelta(0):
+        raise ValueError("entry_at_utc must include a UTC timezone")
+    return parsed.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")

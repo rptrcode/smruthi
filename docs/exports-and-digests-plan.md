@@ -4,6 +4,8 @@ Design and implementation blueprint for **Expansion Phase 4** (`app/modules/expo
 
 Goal: Turn captured memories, habits, books, and tasks into calm reflection views, realistic habit analytics, and human-readable portable exports.
 
+The committed Journal export-format backlog also includes HTML, JSON, plain text, PDF, and DOCX. Their archive/HTTP contracts will be designed in a later export slice. This document does not define a general import/export schema yet.
+
 ---
 
 ## 1. Module Structure & Boundaries
