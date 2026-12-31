@@ -414,7 +414,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                 </button>
               </div>
 
-              {detailBook.review && <p className="whitespace-pre-wrap text-sm text-[var(--text-secondary)]">{detailBook.review}</p>}
+              {detailBook.review && <p className="selectable-content whitespace-pre-wrap text-sm text-[var(--text-secondary)]">{detailBook.review}</p>}
 
               {/* Quotes & Notes */}
               <div>
@@ -451,7 +451,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                           {t("books_note_delete")}
                         </button>
                       </div>
-                      <p className="mt-1.5 whitespace-pre-wrap text-[var(--text-secondary)]">{n.content}</p>
+                      <p className="selectable-content mt-1.5 whitespace-pre-wrap text-[var(--text-secondary)]">{n.content}</p>
                     </div>
                   ))}
                 </div>

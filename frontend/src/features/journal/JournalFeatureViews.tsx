@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, BarChart3, CloudSun, Tag } from "lucide-react";
+import { ArrowLeft, BarChart3, CloudSun, Settings2, Tag } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
 import { useI18n } from "../../lib/i18n";
 import type { Attachment, JournalEntry, JournalTag } from "../../types/api";
@@ -49,8 +49,15 @@ export function JournalFeatureViews({
             ) : <Tag className="h-4 w-4 text-[var(--accent-primary)]" />}
             {selectedDefinition?.name ?? t("journal_view_tags")}
           </h2>
-          <button type="button" onClick={onManageTags} className="rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
-            {t("journal_manage_tags")}
+          <button
+            type="button"
+            onClick={onManageTags}
+            aria-label={t("journal_manage_tags")}
+            title={t("journal_manage_tags")}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] sm:h-auto sm:w-auto sm:px-3 sm:py-2"
+          >
+            <Settings2 className="h-4 w-4 sm:hidden" />
+            <span className="hidden sm:inline">{t("journal_manage_tags")}</span>
           </button>
         </header>
         {selectedDefinition ? (
@@ -61,13 +68,18 @@ export function JournalFeatureViews({
             emptyLabel={t("journal_feature_empty")}
           />
         ) : tags.length ? (
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="flex flex-wrap gap-2">
             {tags.map((tag) => {
               const count = entries.filter((entry) => entry.tags.some((name) => name.toLocaleLowerCase() === tag.name.toLocaleLowerCase())).length;
               return (
-                <button key={tag.id} type="button" onClick={() => setSelectedTag(tag.id)} className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 px-3 py-2 text-left hover:border-[var(--accent-primary)]">
-                  <JournalTagChip name={tag.name} definition={tag} />
-                  <span className="shrink-0 text-xs text-[var(--text-muted)]">{count} {t("journal_view_entries")}</span>
+                <button
+                  key={tag.id}
+                  type="button"
+                  aria-label={`${tag.name}, ${count} ${t("journal_view_entries")}`}
+                  onClick={() => setSelectedTag(tag.id)}
+                  className="shrink-0 rounded-full text-left transition hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
+                >
+                  <JournalTagChip name={tag.name} definition={tag} count={count} />
                 </button>
               );
             })}

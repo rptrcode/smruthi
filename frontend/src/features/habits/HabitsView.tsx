@@ -563,7 +563,7 @@ function YearlyHeatmapGrid({
   return (
     <div className="mt-4 space-y-4">
       {/* 53-week GitHub-style contribution heatmap */}
-      <div className="overflow-x-auto pb-1">
+      <div className="hidden overflow-hidden pb-1 sm:block">
         <div className="inline-flex flex-col gap-1">
           {/* Month labels row */}
           <div className="relative ml-7 h-4" style={{ width: `${heatmap.weeks.length * 14}px` }}>

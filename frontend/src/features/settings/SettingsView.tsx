@@ -27,7 +27,7 @@ import {
 } from "../../lib/pushClient";
 import { clearOfflineCacheAndRefresh, flushOutbox, useSyncStatus } from "../../lib/syncEngine";
 import { applyLanguage, useI18n } from "../../lib/i18n";
-import { applyTheme, THEME_STYLES } from "../../lib/theme";
+import { applyTextSize, applyTheme, THEME_STYLES } from "../../lib/theme";
 import type {
   AppSettings,
   BackupStatus,
@@ -40,7 +40,7 @@ import type {
 
 interface SettingsViewProps {
   settings: AppSettings;
-  onPreviewUiPrefs?: (preview: { language?: AppSettings["language"]; show_icon_labels?: boolean }) => void;
+  onPreviewUiPrefs?: (preview: { language?: AppSettings["language"]; show_icon_labels?: boolean; text_size?: AppSettings["text_size"] }) => void;
   onSettingsUpdated: (updated: AppSettings) => void;
   showToast: (msg: string) => void;
 }
@@ -71,20 +71,23 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
 
   useEffect(() => {
     applyTheme(draft.theme, draft.theme_style, false);
+    applyTextSize(draft.text_size);
     applyLanguage(draft.language, false);
     onPreviewUiPrefs?.({
       language: draft.language,
       show_icon_labels: draft.show_icon_labels,
+      text_size: draft.text_size,
     });
-  }, [draft.theme, draft.theme_style, draft.language, draft.show_icon_labels, onPreviewUiPrefs]);
+  }, [draft.theme, draft.theme_style, draft.language, draft.show_icon_labels, draft.text_size, onPreviewUiPrefs]);
 
   useEffect(() => {
     return () => {
       applyTheme(settings.theme, settings.theme_style, false);
+      applyTextSize(settings.text_size);
       applyLanguage(settings.language, false);
       onPreviewUiPrefs?.({});
     };
-  }, [settings.theme, settings.theme_style, settings.language, onPreviewUiPrefs]);
+  }, [settings.theme, settings.theme_style, settings.language, settings.text_size, onPreviewUiPrefs]);
 
   useEffect(() => {
     getPushConfig().then(setPushCfg).catch(() => {});
@@ -120,6 +123,7 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
         theme_style: draft.theme_style,
         language: draft.language,
         show_icon_labels: draft.show_icon_labels,
+        text_size: draft.text_size,
         default_region: draft.default_region,
         default_journal_book: draft.default_journal_book,
         default_task_view: draft.default_task_view,
@@ -222,6 +226,35 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
           />
         </label>
 
+        <fieldset className="mt-4">
+          <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            {t("settings_text_size")}
+          </legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {([
+              { id: "compact", key: "settings_text_size_compact" },
+              { id: "standard", key: "settings_text_size_standard" },
+              { id: "large", key: "settings_text_size_large" },
+              { id: "extra_large", key: "settings_text_size_extra_large" },
+              { id: "extra_extra_large", key: "settings_text_size_extra_extra_large" },
+            ] as const).map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={draft.text_size === option.id}
+                onClick={() => setDraft((current) => ({ ...current, text_size: option.id }))}
+                className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                  draft.text_size === option.id
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
+                }`}
+              >
+                {t(option.key)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
         <div className="mt-4">
           <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             {t("settings_color_mode")}
@@ -260,6 +293,7 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
                 <button
                   key={style.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setDraft((d) => ({ ...d, theme_style: style.id }))}
                   className={`flex items-center gap-3 rounded-2xl border p-3.5 text-left transition ${
                     active

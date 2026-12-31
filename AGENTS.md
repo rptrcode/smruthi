@@ -20,6 +20,7 @@
 
 - Target the responsive **Web PWA** across both desktop and narrow mobile viewports for all new features and fixes. Do **not** add new feature work to `android/` during the Phase 5.9 PWA transition unless explicitly requested.
 - Preserve responsive, platform-appropriate UX across desktop (sidebar + keyboard shortcuts) and mobile (bottom navigation, touch targets, camera capture, Web Push, Share Target, `.ics` export).
+- **PWA-wide horizontal overflow and zoom:** Every PWA route and viewport must have no horizontal page scrolling and no horizontally scrollable UI region. Reflow or wrap controls and content, and adapt dense tables, grids, and media layouts for narrow screens. Do not use clipping as a substitute for making content fit. Disable page zoom, including pinch zoom, throughout the PWA using the viewport configuration and supported touch behavior. Preserve Android OS-level accessibility magnification. Verify routes at 360–430px and desktop widths, check that document and relevant content containers do not exceed their visible width, and test browser and installed-PWA behavior on a phone.
 - Track PWA replacement progress in [the feature catalog](docs/features.md) and [the roadmap](docs/roadmap.md#59-full-fledged-pwa-replacing-android-client).
 - Follow the user's verification instructions. When acceptance is manual, document the steps and leave confirmation to the user.
 

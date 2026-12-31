@@ -352,7 +352,7 @@ export function TasksView({
             {expanded && (
               <div className="mt-3 space-y-2.5 border-t border-[var(--border-subtle)] pt-3">
                 {task.description && (
-                  <p className="whitespace-pre-wrap text-xs text-[var(--text-secondary)]">{task.description}</p>
+                  <p className="selectable-content whitespace-pre-wrap text-xs text-[var(--text-secondary)]">{task.description}</p>
                 )}
                 <div className="space-y-1.5">
                   {task.subtasks.map((sub) => (

@@ -11,6 +11,7 @@ ThemeType = Literal["system", "light", "dark"]
 ThemeStyleType = Literal["aurora", "editorial", "retro", "midnight", "vivid", "minimal"]
 LanguageType = Literal["kn", "en"]
 TaskViewDefaultType = Literal["all", "today", "upcoming", "someday"]
+TextSizeType = Literal["compact", "standard", "large", "extra_large", "extra_extra_large"]
 
 
 def _validate_hhmm(value: str | None, field_name: str) -> str | None:
@@ -32,6 +33,7 @@ class AppSettingsUpdate(BaseModel):
     theme_style: ThemeStyleType | None = None
     language: LanguageType | None = None
     show_icon_labels: bool | None = None
+    text_size: TextSizeType | None = None
     default_region: str | None = Field(default=None, min_length=1, max_length=120)
     default_journal_book: str | None = Field(default=None, min_length=1, max_length=64)
     default_task_view: TaskViewDefaultType | None = None
@@ -69,6 +71,7 @@ class AppSettingsOut(BaseModel):
     theme_style: ThemeStyleType
     language: LanguageType
     show_icon_labels: bool
+    text_size: TextSizeType
     default_region: str
     default_journal_book: str
     default_task_view: TaskViewDefaultType

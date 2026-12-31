@@ -3,6 +3,7 @@ theme: system
 theme_style: aurora
 language: kn
 show_icon_labels: true
+text_size: standard
 default_region: Karnataka
 default_journal_book: daily
 default_task_view: today

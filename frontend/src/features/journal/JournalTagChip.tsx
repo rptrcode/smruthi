@@ -27,10 +27,12 @@ function tagColorStyle(color: string | null | undefined): CSSProperties | undefi
 export function JournalTagChip({
   name,
   definition,
+  count,
   className = "",
 }: {
   name: string;
   definition?: JournalTag;
+  count?: number;
   className?: string;
 }) {
   return (
@@ -39,6 +41,7 @@ export function JournalTagChip({
       style={tagColorStyle(definition?.color)}
     >
       {name}
+      {count !== undefined && <span className="ml-1 opacity-75">({count})</span>}
     </span>
   );
 }

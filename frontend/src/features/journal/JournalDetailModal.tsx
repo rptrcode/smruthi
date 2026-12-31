@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Calendar,
   CheckSquare,
@@ -113,9 +114,9 @@ export function JournalDetailModal({
     }
   }
 
-  return (
+  return createPortal(
     <div
-      className="motion-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="app-modal-portal motion-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -158,7 +159,7 @@ export function JournalDetailModal({
 
         <div className="space-y-5 overflow-y-auto px-6 py-5">
           {entry.body && (
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-secondary)]">
+            <p className="selectable-content whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-secondary)]">
               {entry.body}
             </p>
           )}
@@ -310,6 +311,7 @@ export function JournalDetailModal({
           />
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

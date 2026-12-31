@@ -25,7 +25,7 @@ journal_filter_placeholder: 'Filter entries by title, body, or #tag…'
 journal_view_list: List
 journal_view_calendar: Calendar
 journal_view_map: Map
-journal_view_trash: Trash
+nav_trash: Trash
 journal_view_tags: Tags
 journal_view_trackers: Trackers
 journal_view_weather: Weather
@@ -57,6 +57,10 @@ calendar_view_quarter: Quarter
 calendar_view_year: Year
 calendar_view_label: Calendar view
 calendar_today: Today
+calendar_jump_to: Go to date
+calendar_date: Date
+calendar_month: Month
+calendar_year: Year
 calendar_current_month: Current month
 calendar_previous_period: Previous period
 calendar_next_period: Next period
@@ -137,10 +141,16 @@ settings_reset: Reset
 settings_save: Save Changes
 settings_saving: Saving…
 settings_appearance: Appearance & Language
-settings_appearance_desc: Choose your language, icon text, color mode, and theme across devices.
+settings_appearance_desc: Choose your language, icon text, text size, color mode, and theme across devices.
 settings_language: Language
 settings_show_icon_labels: Show icon labels
 settings_show_icon_labels_desc: Display short localized text under top-bar and fan-out icons.
+settings_text_size: Text size
+settings_text_size_compact: Compact · 87%
+settings_text_size_standard: Standard · 100%
+settings_text_size_large: Large · 125%
+settings_text_size_extra_large: Extra large · 150%
+settings_text_size_extra_extra_large: Largest · 175%
 settings_color_mode: Color Mode
 settings_theme_style: Theme Style
 settings_mode_system: System
@@ -296,7 +306,7 @@ theme_desc_retro: Warm walnut & vintage amber
 theme_midnight: Midnight
 theme_desc_midnight: Obsidian & electric violet
 theme_vivid: Vivid
-theme_desc_vivid: Crisp slate & vibrant teal
+theme_desc_vivid: Crisp slate, electric teal & magenta
 theme_minimal: Minimal
 theme_desc_minimal: Pure monochrome ink
 books_empty_subtitle: Add your current read or wishlist title to get started.

@@ -4,6 +4,7 @@ import { AuthPhoto } from "../../components/AuthPhoto";
 import { useI18n, type MessageKey } from "../../lib/i18n";
 import { journalEntryLocalDate, journalEntryLocalTime } from "../../lib/journalTime";
 import type { Attachment, JournalEntry } from "../../types/api";
+import { parseIsoDate, setCalendarMonth, setCalendarYear, toIsoDate } from "./calendarDate";
 
 interface JournalCalendarProps {
   entries: JournalEntry[];
@@ -21,15 +22,6 @@ const MODES: Array<{ id: CalendarMode; labelKey: MessageKey }> = [
   { id: "quarter", labelKey: "calendar_view_quarter" },
   { id: "year", labelKey: "calendar_view_year" },
 ];
-
-function toIsoDate(year: number, monthIndex: number, day: number): string {
-  return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-}
-
-function parseIsoDate(value: string): Date {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
 
 function startOfWeek(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay());
@@ -104,9 +96,9 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
         <h3 className={`mb-2 flex items-center gap-1.5 font-semibold ${compact ? "text-sm" : "text-base"}`}>
           {new Date(monthYear, monthIndex, 1).toLocaleDateString(dateLocale, { month: "long", year: compact ? undefined : "numeric" })}
           {compact && <span className="ml-1 text-[var(--text-muted)]">{monthYear}</span>}
-          {monthYear === now.getFullYear() && monthIndex === now.getMonth() && <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[9px] font-bold text-[var(--accent-primary)]">{t("calendar_current_month")}</span>}
+          {monthYear === now.getFullYear() && monthIndex === now.getMonth() && <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[0.5625rem] font-bold text-[var(--accent-primary)]">{t("calendar_current_month")}</span>}
         </h3>
-        <div className="mb-1 grid grid-cols-7 text-center text-[10px] font-semibold text-[var(--text-muted)]">
+        <div className="mb-1 grid grid-cols-7 text-center text-[0.6875rem] font-semibold text-[var(--text-muted)]">
           {weekdays.map((weekday, index) => <span key={index}>{weekday[0]}</span>)}
         </div>
         <div className="grid grid-cols-7 gap-1">
@@ -131,7 +123,7 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
                     : dayEntries.length
                       ? "border-[var(--border-strong)] hover:border-[var(--accent-primary)]"
                       : "border-transparent hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)]"
-                } ${compact ? "text-[10px]" : "text-xs sm:text-sm"}`}
+                } ${compact ? "text-[0.75rem]" : "text-xs sm:text-sm"}`}
               >
                 {firstPhoto && (
                   <AuthPhoto
@@ -143,7 +135,7 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
                 {firstPhoto && <span className={`absolute inset-0 ${compact ? "bg-slate-950/20" : "bg-slate-950/25"}`} />}
                 <span className={`relative z-10 ${firstPhoto ? "text-white drop-shadow" : ""}`}>{day}</span>
                 {dayEntries.length > 0 && compact && <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[var(--accent-primary)]" />}
-                {dayEntries.length > 1 && !compact && <span className="absolute bottom-0 right-0.5 z-10 rounded-full bg-amber-500 px-1 text-[9px] font-bold text-slate-950">{dayEntries.length}</span>}
+                {dayEntries.length > 1 && !compact && <span className="absolute bottom-0 right-0.5 z-10 rounded-full bg-amber-500 px-1 text-[0.5625rem] font-bold text-slate-950">{dayEntries.length}</span>}
               </button>
             );
           })}
@@ -210,13 +202,56 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
               <button type="button" onClick={() => moveRange(1)} aria-label={t("calendar_next_period")} className="rounded-xl border border-[var(--border-subtle)] p-2 hover:bg-[var(--bg-subtle)]"><ChevronRight className="h-4 w-4" /></button>
             </div>
           </div>
-          <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" role="group" aria-label={t("calendar_view_label")}>
+          <div className="-mx-1 flex flex-wrap gap-1 px-1 pb-1" role="group" aria-label={t("calendar_view_label")}>
             {MODES.map((item) => (
               <button key={item.id} type="button" aria-pressed={mode === item.id} onClick={() => setMode(item.id)} className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold transition ${mode === item.id ? "btn-accent" : "border border-[var(--border-subtle)] hover:bg-[var(--bg-subtle)]"}`}>
                 {t(item.labelKey)}
               </button>
             ))}
           </div>
+          <details className="group border-t border-[var(--border-subtle)] pt-2">
+            <summary className="w-fit cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-soft)]">
+              {t("calendar_jump_to")}
+            </summary>
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <label className="flex min-w-0 flex-col gap-1 text-[0.6875rem] font-semibold text-[var(--text-muted)]">
+                {t("calendar_date")}
+                <input
+                  type="date"
+                  aria-label={t("calendar_date")}
+                  value={anchorIso}
+                  onChange={(event) => {
+                    if (event.target.value) setAnchorDate(parseIsoDate(event.target.value));
+                  }}
+                  className="min-h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1 text-[0.6875rem] font-semibold text-[var(--text-muted)]">
+                {t("calendar_month")}
+                <input
+                  type="month"
+                  aria-label={t("calendar_month")}
+                  value={`${year}-${String(month + 1).padStart(2, "0")}`}
+                  onChange={(event) => setAnchorDate((date) => setCalendarMonth(date, event.target.value))}
+                  className="min-h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1 text-[0.6875rem] font-semibold text-[var(--text-muted)]">
+                {t("calendar_year")}
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={9999}
+                  step={1}
+                  aria-label={t("calendar_year")}
+                  value={year}
+                  onChange={(event) => setAnchorDate((date) => setCalendarYear(date, event.target.value))}
+                  className="min-h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                />
+              </label>
+            </div>
+          </details>
         </div>
       </div>
 

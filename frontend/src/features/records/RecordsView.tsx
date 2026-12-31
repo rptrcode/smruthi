@@ -270,8 +270,8 @@ export function RecordsView({
           <p className="mt-1 text-sm text-[var(--text-muted)]">{t("records_empty_desc")}</p>
         </div>
       ) : viewMode === "table" ? (
-        <div className="surface-card overflow-x-auto rounded-3xl">
-          <table className="w-full text-left text-sm">
+        <div className="surface-card overflow-hidden rounded-3xl">
+          <table className="w-full table-fixed text-left text-sm">
             <thead className="border-b border-[var(--border-subtle)] text-xs uppercase text-[var(--text-muted)]">
               <tr>
                 <th className="px-5 py-3.5">{t("records_column_title")}</th>
@@ -370,7 +370,7 @@ export function RecordsView({
                   </div>
                 </div>
               )}
-              {detailRecord.notes && <p className="whitespace-pre-wrap text-[var(--text-secondary)]">{detailRecord.notes}</p>}
+              {detailRecord.notes && <p className="selectable-content whitespace-pre-wrap text-[var(--text-secondary)]">{detailRecord.notes}</p>}
               <div>
                 <div className="mb-2 flex items-center justify-between">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t("records_scans_photos")} ({detailPhotos.length})</h3>

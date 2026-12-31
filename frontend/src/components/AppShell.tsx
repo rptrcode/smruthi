@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import {
   Archive,
   BookOpen,
@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Trash2,
   WifiOff,
 } from "lucide-react";
 import { useI18n, type MessageKey } from "../lib/i18n";
@@ -37,6 +38,7 @@ const PRIMARY_NAV_ITEMS: { id: NavTab; labelKey: MessageKey; icon: typeof Notebo
   { id: "tasks", labelKey: "nav_tasks", icon: CheckSquare },
   { id: "habits", labelKey: "nav_habits", icon: Flame },
   { id: "voice", labelKey: "nav_voice", icon: Mic },
+  { id: "trash", labelKey: "nav_trash", icon: Trash2 },
 ];
 
 export function AppShell({
@@ -56,6 +58,15 @@ export function AppShell({
   const [trayHost, setTrayHost] = useState<HTMLDivElement | null>(null);
   const [actionHost, setActionHost] = useState<HTMLDivElement | null>(null);
   const [showSubtopicTray, setShowSubtopicTray] = useState(true);
+
+  useLayoutEffect(() => {
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    window.scrollTo(0, 0);
+    return () => {
+      window.history.scrollRestoration = previousRestoration;
+    };
+  }, []);
 
   useEffect(() => {
     setShowSubtopicTray(true);
@@ -225,7 +236,7 @@ export function AppShell({
           {/* Row 2: Main module toolbar */}
           <nav
             aria-label={t("nav_primary")}
-            className="mx-auto grid max-w-5xl grid-cols-6 gap-1 px-2.5 py-1 sm:flex sm:justify-center sm:gap-2 sm:px-5"
+            className="mx-auto grid max-w-5xl grid-cols-7 gap-1 px-2.5 py-1 sm:flex sm:justify-center sm:gap-2 sm:px-5"
           >
             {PRIMARY_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -261,7 +272,7 @@ export function AppShell({
           </nav>
 
           {/* Row 3: Active module subtopics stay in one horizontal strip */}
-          {activeTab !== "settings" && (
+          {activeTab !== "settings" && activeTab !== "trash" && (
             <div
               aria-hidden={!showSubtopicTray}
               inert={!showSubtopicTray}

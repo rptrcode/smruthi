@@ -12,6 +12,7 @@ class AppSettings:
     theme_style: str
     language: str
     show_icon_labels: bool
+    text_size: str
     default_region: str
     default_journal_book: str
     default_task_view: str

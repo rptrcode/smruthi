@@ -25,7 +25,7 @@ journal_filter_placeholder: 'ಶೀರ್ಷಿಕೆ, ಬರಹ ಅಥವಾ #�
 journal_view_list: ಪಟ್ಟಿ
 journal_view_calendar: ಕ್ಯಾಲೆಂಡರ್
 journal_view_map: ನಕ್ಷೆ
-journal_view_trash: ಕಸ
+nav_trash: ಕಸ
 journal_view_tags: ಟ್ಯಾಗ್‌ಗಳು
 journal_view_trackers: ಟ್ರ್ಯಾಕರ್‌ಗಳು
 journal_view_weather: ಹವಾಮಾನ
@@ -57,6 +57,10 @@ calendar_view_quarter: ತ್ರೈಮಾಸಿಕ
 calendar_view_year: ವರ್ಷ
 calendar_view_label: ಕ್ಯಾಲೆಂಡರ್ ನೋಟ
 calendar_today: ಇಂದು
+calendar_jump_to: ದಿನಾಂಕಕ್ಕೆ ಹೋಗಿ
+calendar_date: ದಿನಾಂಕ
+calendar_month: ತಿಂಗಳು
+calendar_year: ವರ್ಷ
 calendar_current_month: ಈ ತಿಂಗಳು
 calendar_previous_period: ಹಿಂದಿನ ಅವಧಿ
 calendar_next_period: ಮುಂದಿನ ಅವಧಿ
@@ -137,10 +141,16 @@ settings_reset: ಮರುಹೊಂದಿಸಿ
 settings_save: ಉಳಿಸಿ
 settings_saving: ಉಳಿಸಲಾಗುತ್ತಿದೆ…
 settings_appearance: ನೋಟ ಮತ್ತು ಭಾಷೆ
-settings_appearance_desc: ಭಾಷೆ, ಐಕಾನ್ ಪಠ್ಯ, ಬಣ್ಣದ ಮೋಡ್ ಮತ್ತು ಥೀಮ್ ಆಯ್ಕೆಮಾಡಿ.
+settings_appearance_desc: ಭಾಷೆ, ಐಕಾನ್ ಪಠ್ಯ, ಪಠ್ಯದ ಗಾತ್ರ, ಬಣ್ಣದ ಮೋಡ್ ಮತ್ತು ಥೀಮ್ ಆಯ್ಕೆಮಾಡಿ.
 settings_language: ಭಾಷೆ
 settings_show_icon_labels: ಐಕಾನ್ ಪಠ್ಯ ತೋರಿಸಿ
 settings_show_icon_labels_desc: ಮೇಲಿನ ಬಾರ್ ಮತ್ತು ಆಯ್ಕೆಗಳ ಐಕಾನ್‌ಗಳ ಕೆಳಗೆ ಸಣ್ಣ ಪಠ್ಯ ತೋರಿಸಿ.
+settings_text_size: ಪಠ್ಯದ ಗಾತ್ರ
+settings_text_size_compact: ಚಿಕ್ಕದು · 87%
+settings_text_size_standard: ಮಧ್ಯಮ · 100%
+settings_text_size_large: ದೊಡ್ಡದು · 125%
+settings_text_size_extra_large: ಇನ್ನೂ ದೊಡ್ಡದು · 150%
+settings_text_size_extra_extra_large: ಅತ್ಯಂತ ದೊಡ್ಡದು · 175%
 settings_color_mode: ಬಣ್ಣದ ಮೋಡ್
 settings_theme_style: ಥೀಮ್ ಶೈಲಿ
 settings_mode_system: ಸಿಸ್ಟಮ್
@@ -296,7 +306,7 @@ theme_desc_retro: ಬೆಚ್ಚಗಿನ ವಾಲ್‌ನಟ್ ಮತ್ತ
 theme_midnight: ಮಿಡ್‌ನೈಟ್
 theme_desc_midnight: ಅಬ್ಸಿಡಿಯನ್ ಮತ್ತು ಪ್ರಕಾಶಮಾನ ನೇರಳೆ
 theme_vivid: ವಿವಿಡ್
-theme_desc_vivid: ಸ್ಲೇಟ್ ಮತ್ತು ಚೈತನ್ಯದ ಟೀಲ್
+theme_desc_vivid: ಸ್ಲೇಟ್, ತೇಜಸ್ವಿ ಟೀಲ್ ಮತ್ತು ಮ್ಯಾಜೆಂಟಾ
 theme_minimal: ಮಿನಿಮಲ್
 theme_desc_minimal: ಸರಳ ಏಕವರ್ಣದ ಶಾಯಿ
 books_empty_subtitle: ನಿಮ್ಮ ಓದುತ್ತಿರುವ ಪುಸ್ತಕ ಅಥವಾ ಆಸೆಪಟ್ಟಿಯ ಪುಸ್ತಕವನ್ನು ಸೇರಿಸಿ.

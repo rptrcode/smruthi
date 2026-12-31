@@ -21,13 +21,15 @@ import {
 import { requestPersistentStorage } from "./lib/offlineDb";
 import { DEFAULT_APP_SETTINGS } from "./lib/settingsDefaults";
 import { flushOutbox, startAutoSync, useSyncStatus } from "./lib/syncEngine";
-import { applyTheme, loadCachedTheme } from "./lib/theme";
+import { applyTextSize, applyTheme, loadCachedTextSize, loadCachedTheme, saveCachedTextSize } from "./lib/theme";
 import type { AppSettings, AuthStatus, LanguageType, NavTab, SearchHit } from "./types/api";
 
 const CACHED_THEME = loadCachedTheme();
 const CACHED_LANG = loadCachedLanguage();
 const CACHED_ICON_LABELS = loadCachedIconLabels();
+const CACHED_TEXT_SIZE = loadCachedTextSize();
 applyTheme(CACHED_THEME.theme, CACHED_THEME.theme_style, false);
+applyTextSize(CACHED_TEXT_SIZE);
 applyLanguage(CACHED_LANG, false);
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -36,6 +38,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme_style: CACHED_THEME.theme_style,
   language: CACHED_LANG,
   show_icon_labels: CACHED_ICON_LABELS,
+  text_size: CACHED_TEXT_SIZE,
 };
 
 export function App() {
@@ -44,6 +47,7 @@ export function App() {
   const [previewPrefs, setPreviewPrefs] = useState<{
     language?: LanguageType;
     show_icon_labels?: boolean;
+    text_size?: AppSettings["text_size"];
   }>({});
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [healthOnline, setHealthOnline] = useState(true);
@@ -91,11 +95,13 @@ export function App() {
       applyTheme(loaded.theme, loaded.theme_style);
       applyLanguage(loaded.language);
       saveCachedIconLabels(loaded.show_icon_labels);
+      saveCachedTextSize(loaded.text_size);
+      applyTextSize(loaded.text_size);
 
       const urlParams = new URLSearchParams(window.location.search);
       const queryTab = urlParams.get("tab") as NavTab | null;
       const action = urlParams.get("action");
-      if (queryTab && ["journal", "records", "books", "tasks", "habits", "voice", "settings"].includes(queryTab)) {
+      if (queryTab && ["journal", "records", "books", "tasks", "habits", "voice", "trash", "settings"].includes(queryTab)) {
         setActiveTab(queryTab);
         if (queryTab === "journal" && action === "new") {
           setNewJournalTrigger((n) => n + 1);
@@ -204,8 +210,9 @@ export function App() {
         onSignOut={handleSignOut}
         toast={toast}
       >
-        {activeTab === "journal" && (
+        {(activeTab === "journal" || activeTab === "trash") && (
           <JournalView
+            initialSubView={activeTab === "trash" ? "trash" : "calendar"}
             defaultBookId={settings.default_journal_book}
             openEntryId={openJournalEntryId}
             openNewTrigger={newJournalTrigger}
@@ -269,6 +276,8 @@ export function App() {
               applyTheme(updated.theme, updated.theme_style);
               applyLanguage(updated.language);
               saveCachedIconLabels(updated.show_icon_labels);
+              saveCachedTextSize(updated.text_size);
+              applyTextSize(updated.text_size);
             }}
             showToast={showToast}
           />

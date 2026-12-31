@@ -14,7 +14,6 @@ import {
   NotebookPen,
   Plus,
   Tag,
-  Trash2,
 } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
 import { FanOutControls, TopBarAction } from "../../components/FanOutContext";
@@ -36,6 +35,7 @@ import { JournalFeatureViews } from "./JournalFeatureViews";
 
 interface JournalViewProps {
   defaultBookId: string;
+  initialSubView?: "calendar" | "trash";
   openEntryId?: string | null;
   openNewTrigger?: number;
   onClearOpenEntryId?: () => void;
@@ -47,6 +47,7 @@ type SubView = "timeline" | "calendar" | "map" | "trash" | "tags" | "trackers" |
 
 export function JournalView({
   defaultBookId,
+  initialSubView = "calendar",
   openEntryId,
   openNewTrigger,
   onClearOpenEntryId,
@@ -57,7 +58,7 @@ export function JournalView({
   const [books, setBooks] = useState<JournalBook[]>([]);
   const [tagDefinitions, setTagDefinitions] = useState<JournalTag[]>([]);
   const [selectedBook, setSelectedBook] = useState<string>("all");
-  const [subView, setSubView] = useState<SubView>("calendar");
+  const [subView, setSubView] = useState<SubView>(initialSubView);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [photos, setPhotos] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,6 +67,10 @@ export function JournalView({
   const [newEntryDate, setNewEntryDate] = useState<string | undefined>(undefined);
   const [sharedDraft, setSharedDraft] = useState<SharedDraft | null>(null);
   const [showTagManager, setShowTagManager] = useState(false);
+
+  useEffect(() => {
+    setSubView(initialSubView);
+  }, [initialSubView]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -86,7 +91,7 @@ export function JournalView({
     try {
       const params = new URLSearchParams();
       if (selectedBook !== "all") params.set("book_id", selectedBook);
-      if (subView === "trash") params.set("status", "trashed");
+      if (subView === "trash") params.set("status", "trash");
       const qs = params.toString();
 
       const [bookList, entryList, photoList, tagList] = await Promise.all([
@@ -150,17 +155,9 @@ export function JournalView({
 
   return (
     <div className="space-y-3.5 sm:space-y-5">
-      <TopBarAction>
+      {subView === "trash" && <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{t("nav_trash")}</h1>}
+      {subView !== "trash" && <TopBarAction>
         <div className="flex items-center gap-2">
-          <IconTile
-            icon={Tag}
-            label={t("journal_manage_tags")}
-            showLabel={false}
-            className="!h-10 !w-10"
-            onClick={() => {
-              setShowTagManager(true);
-            }}
-          />
           <IconTile
             icon={Plus}
             label={t("journal_new")}
@@ -173,9 +170,9 @@ export function JournalView({
             }}
           />
         </div>
-      </TopBarAction>
+      </TopBarAction>}
 
-      <FanOutControls>
+      {subView !== "trash" && <FanOutControls>
         <SubtopicStrip label={t("journal_title")}>
             <IconTile
               icon={List}
@@ -205,16 +202,6 @@ export function JournalView({
               active={subView === "map"}
               onClick={() => {
                 setSubView("map");
-              }}
-            />
-            <IconTile
-              icon={Trash2}
-              label={t("journal_view_trash")}
-              size="sm"
-              showLabel={false}
-              active={subView === "trash"}
-              onClick={() => {
-                setSubView("trash");
               }}
             />
             <IconTile
@@ -252,10 +239,9 @@ export function JournalView({
               icon={Layers}
               label={t("journal_all_books")}
               size="sm"
-              active={selectedBook === "all" && subView !== "trash"}
+              active={selectedBook === "all"}
               onClick={() => {
                 setSelectedBook("all");
-                if (subView === "trash") setSubView("timeline");
               }}
             />
             {books.map((book, idx) => (
@@ -264,15 +250,14 @@ export function JournalView({
                 icon={bookIcons[idx % bookIcons.length]}
                 label={book.name}
                 size="sm"
-                active={selectedBook === book.id && subView !== "trash"}
+                active={selectedBook === book.id}
                 onClick={() => {
                   setSelectedBook(book.id);
-                  if (subView === "trash") setSubView("timeline");
                 }}
               />
             ))}
         </SubtopicStrip>
-      </FanOutControls>
+      </FanOutControls>}
 
       {/* Sub-Views */}
       {subView === "tags" || subView === "trackers" || subView === "weather" ? (
@@ -350,7 +335,7 @@ export function JournalView({
                 </h3>
 
                 {entry.body && (
-                  <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  <p className="selectable-content mt-1.5 line-clamp-3 text-sm leading-relaxed text-[var(--text-secondary)]">
                     {entry.body}
                   </p>
                 )}
@@ -358,7 +343,7 @@ export function JournalView({
                 {entry.weather && <JournalWeatherBadge weather={entry.weather} label={t("journal_weather")} />}
 
                 {entryPhotos.length > 0 && (
-                  <div className="mt-3.5 flex gap-2 overflow-x-auto pb-1">
+                  <div className="mt-3.5 flex flex-wrap gap-2 pb-1">
                     {entryPhotos.slice(0, 4).map((p) => (
                       <AuthPhoto
                         key={p.id}

@@ -1,4 +1,4 @@
-import type { ThemeStyleType, ThemeType } from "../types/api";
+import type { TextSizeType, ThemeStyleType, ThemeType } from "../types/api";
 import type { MessageKey } from "./messageKeys";
 
 export interface ThemeStyleOption {
@@ -47,7 +47,7 @@ export const THEME_STYLES: readonly ThemeStyleOption[] = [
     id: "vivid",
     labelKey: "theme_vivid",
     descriptionKey: "theme_desc_vivid",
-    swatch: "linear-gradient(135deg, #0c121b 45%, #14b8a6 55%)",
+    swatch: "linear-gradient(135deg, #0c121b 42%, #22d3ee 68%, #f472b6 100%)",
     lightMetaColor: "#f1f5f9",
     darkMetaColor: "#0c121b",
   },
@@ -64,6 +64,36 @@ export const THEME_STYLES: readonly ThemeStyleOption[] = [
 const VALID_THEME_STYLES = new Set<string>(THEME_STYLES.map((t) => t.id));
 const VALID_THEME_MODES = new Set<string>(["system", "light", "dark"]);
 const THEME_CACHE_KEY = "smruthi_theme_prefs_v1";
+const TEXT_SIZE_CACHE_KEY = "smruthi_text_size_v1";
+const VALID_TEXT_SIZES = new Set<string>(["compact", "standard", "large", "extra_large", "extra_extra_large"]);
+
+export function normalizeTextSize(raw: unknown): TextSizeType {
+  const value = String(raw || "standard").trim().toLowerCase();
+  return VALID_TEXT_SIZES.has(value) ? (value as TextSizeType) : "standard";
+}
+
+export function loadCachedTextSize(): TextSizeType {
+  if (typeof window === "undefined") return "standard";
+  try {
+    return normalizeTextSize(window.localStorage.getItem(TEXT_SIZE_CACHE_KEY));
+  } catch {
+    return "standard";
+  }
+}
+
+export function saveCachedTextSize(size: TextSizeType): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(TEXT_SIZE_CACHE_KEY, normalizeTextSize(size));
+  } catch {
+    // localStorage can be unavailable in restricted browser contexts
+  }
+}
+
+export function applyTextSize(size: TextSizeType): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.setAttribute("data-text-size", normalizeTextSize(size));
+}
 
 export function normalizeThemeStyle(raw: unknown): ThemeStyleType {
   const value = String(raw || "aurora").trim().toLowerCase();

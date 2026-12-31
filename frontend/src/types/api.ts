@@ -1,8 +1,9 @@
-export type NavTab = "journal" | "records" | "books" | "tasks" | "habits" | "voice" | "settings";
+export type NavTab = "journal" | "records" | "books" | "tasks" | "habits" | "voice" | "trash" | "settings";
 
 export type DefaultTabType = "journal" | "records" | "books" | "tasks" | "habits";
 export type ThemeType = "system" | "light" | "dark";
 export type ThemeStyleType = "aurora" | "editorial" | "retro" | "midnight" | "vivid" | "minimal";
+export type TextSizeType = "compact" | "standard" | "large" | "extra_large" | "extra_extra_large";
 export type LanguageType = "kn" | "en";
 export type TaskViewDefaultType = "all" | "today" | "upcoming" | "someday";
 
@@ -24,6 +25,7 @@ export interface AppSettings {
   theme_style: ThemeStyleType;
   language: LanguageType;
   show_icon_labels: boolean;
+  text_size: TextSizeType;
   default_region: string;
   default_journal_book: string;
   default_task_view: TaskViewDefaultType;
