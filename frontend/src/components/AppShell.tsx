@@ -3,6 +3,7 @@ import {
   Archive,
   BookOpen,
   CheckSquare,
+  Download,
   Flame,
   LogOut,
   Mic,
@@ -31,6 +32,11 @@ interface AppShellProps {
   children: ReactNode;
 }
 
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+}
+
 const PRIMARY_NAV_ITEMS: { id: NavTab; labelKey: MessageKey; icon: typeof NotebookPen }[] = [
   { id: "journal", labelKey: "nav_journal", icon: NotebookPen },
   { id: "records", labelKey: "nav_records", icon: Archive },
@@ -57,73 +63,47 @@ export function AppShell({
   const { t, showIconLabels } = useI18n();
   const [trayHost, setTrayHost] = useState<HTMLDivElement | null>(null);
   const [actionHost, setActionHost] = useState<HTMLDivElement | null>(null);
-  const [showSubtopicTray, setShowSubtopicTray] = useState(true);
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
 
   useLayoutEffect(() => {
     const previousRestoration = window.history.scrollRestoration;
     window.history.scrollRestoration = "manual";
     window.scrollTo(0, 0);
+
+    // Android's on-screen keyboard can shrink the visual viewport independently
+    // of the layout viewport. Expose its height so shared sheets can stay usable.
+    const visualViewport = window.visualViewport;
+    const updateViewportHeight = () => {
+      document.documentElement.style.setProperty(
+        "--visual-viewport-height",
+        `${visualViewport?.height ?? window.innerHeight}px`,
+      );
+    };
+    updateViewportHeight();
+    visualViewport?.addEventListener("resize", updateViewportHeight);
+    window.addEventListener("resize", updateViewportHeight);
+
     return () => {
+      visualViewport?.removeEventListener("resize", updateViewportHeight);
+      window.removeEventListener("resize", updateViewportHeight);
+      document.documentElement.style.removeProperty("--visual-viewport-height");
       window.history.scrollRestoration = previousRestoration;
     };
   }, []);
 
   useEffect(() => {
-    setShowSubtopicTray(true);
-  }, [activeTab]);
-
-  useEffect(() => {
-    const mobileViewport = window.matchMedia("(max-width: 639px)");
-    let previousScrollY = window.scrollY;
-    let previousDirection = 0;
-    let accumulatedScrollDistance = 0;
-
-    function updateTrayVisibility() {
-      const currentScrollY = Math.max(0, window.scrollY);
-      const pageHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-      const isNearPageEnd = currentScrollY + window.innerHeight >= pageHeight - 48;
-      if (!mobileViewport.matches) {
-        setShowSubtopicTray(true);
-      } else if (currentScrollY <= 24) {
-        setShowSubtopicTray(true);
-      } else if (isNearPageEnd) {
-        // Keep layout height stable at the bottom so collapsing the row cannot bounce scroll position.
-        setShowSubtopicTray(true);
-      } else if (trayHost?.contains(document.activeElement)) {
-        setShowSubtopicTray(true);
-      } else {
-        const delta = currentScrollY - previousScrollY;
-        const direction = Math.sign(delta);
-        if (Math.abs(delta) >= 2) {
-          if (direction !== previousDirection) accumulatedScrollDistance = 0;
-          previousDirection = direction;
-          accumulatedScrollDistance += Math.abs(delta);
-          if (direction > 0 && showSubtopicTray && accumulatedScrollDistance >= 32) {
-            setShowSubtopicTray(false);
-          } else if (direction < 0 && !showSubtopicTray && accumulatedScrollDistance >= 20) {
-            setShowSubtopicTray(true);
-          }
-        }
-      }
-      previousScrollY = currentScrollY;
-      if (!mobileViewport.matches || currentScrollY <= 24 || isNearPageEnd || trayHost?.contains(document.activeElement)) {
-        previousDirection = 0;
-        accumulatedScrollDistance = 0;
-      }
-    }
-
-    function handleViewportChange() {
-      previousScrollY = window.scrollY;
-      setShowSubtopicTray(true);
-    }
-
-    window.addEventListener("scroll", updateTrayVisibility, { passive: true });
-    mobileViewport.addEventListener("change", handleViewportChange);
-    return () => {
-      window.removeEventListener("scroll", updateTrayVisibility);
-      mobileViewport.removeEventListener("change", handleViewportChange);
+    const handleInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as InstallPromptEvent);
     };
-  }, [showSubtopicTray, trayHost]);
+    const handleInstalled = () => setInstallPrompt(null);
+    window.addEventListener("beforeinstallprompt", handleInstallPrompt);
+    window.addEventListener("appinstalled", handleInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
+      window.removeEventListener("appinstalled", handleInstalled);
+    };
+  }, []);
 
   function handleNavClick(tab: NavTab) {
     if (tab !== activeTab) onSelectTab(tab);
@@ -193,6 +173,21 @@ export function AppShell({
               {/* Portal host for the active section's 1-tap primary action (e.g. + Add) */}
               <div ref={setActionHost} className="flex items-center gap-1.5" />
 
+              {installPrompt && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await installPrompt.prompt();
+                    await installPrompt.userChoice;
+                    setInstallPrompt(null);
+                  }}
+                  aria-label={t("pwa_install")}
+                  title={t("pwa_install_summary")}
+                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)] transition active:scale-95"
+                >
+                  <Download className="h-5 w-5" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -271,19 +266,10 @@ export function AppShell({
             })}
           </nav>
 
-          {/* Row 3: Active module subtopics stay in one horizontal strip */}
+          {/* Row 3: Mobile subtopics are selected from a compact dropdown. */}
           {activeTab !== "settings" && activeTab !== "trash" && (
-            <div
-              aria-hidden={!showSubtopicTray}
-              inert={!showSubtopicTray}
-              className={`overflow-hidden border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 transition-[max-height,opacity] duration-200 motion-reduce:transition-none ${
-                showSubtopicTray ? "max-h-24 opacity-100" : "max-h-0 border-transparent opacity-0"
-              }`}
-            >
-              <div
-                ref={setTrayHost}
-                className={`mx-auto max-w-5xl ${showSubtopicTray ? "" : "pointer-events-none"}`}
-              />
+            <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70">
+              <div ref={setTrayHost} className="mx-auto max-w-5xl" />
             </div>
           )}
         </header>

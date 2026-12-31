@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { AppShell } from "./components/AppShell";
 import { AuthGate } from "./components/AuthGate";
 import { BackendRestartBanner } from "./components/BackendRestartBanner";
 import { PwaUpdateBanner } from "./components/PwaUpdateBanner";
 import { UniversalSearchModal } from "./components/UniversalSearchModal";
-import { BooksView } from "./features/books/BooksView";
-import { HabitsView } from "./features/habits/HabitsView";
-import { JournalView } from "./features/journal/JournalView";
-import { RecordsView } from "./features/records/RecordsView";
-import { SettingsView } from "./features/settings/SettingsView";
-import { TasksView, type TaskPrefill } from "./features/tasks/TasksView";
-import { VoiceView } from "./features/voice/VoiceView";
+import type { TaskPrefill } from "./features/tasks/TasksView";
+
+const BooksView = lazy(() => import("./features/books/BooksView").then((module) => ({ default: module.BooksView })));
+const HabitsView = lazy(() => import("./features/habits/HabitsView").then((module) => ({ default: module.HabitsView })));
+const JournalView = lazy(() => import("./features/journal/JournalView").then((module) => ({ default: module.JournalView })));
+const RecordsView = lazy(() => import("./features/records/RecordsView").then((module) => ({ default: module.RecordsView })));
+const SettingsView = lazy(() => import("./features/settings/SettingsView").then((module) => ({ default: module.SettingsView })));
+const TasksView = lazy(() => import("./features/tasks/TasksView").then((module) => ({ default: module.TasksView })));
+const VoiceView = lazy(() => import("./features/voice/VoiceView").then((module) => ({ default: module.VoiceView })));
 import { apiGet, apiPost, apiPut, setOnUnauthorized, setToken } from "./lib/apiClient";
 import {
   applyLanguage,
@@ -234,6 +236,7 @@ export function App() {
         onSignOut={handleSignOut}
         toast={toast}
       >
+        <Suspense fallback={<div className="surface-card min-h-40 animate-pulse rounded-2xl p-5" role="status" aria-label="Loading screen" />}>
         {(activeTab === "journal" || activeTab === "trash") && (
           <JournalView
             initialSubView={activeTab === "trash" ? "trash" : "calendar"}
@@ -306,6 +309,7 @@ export function App() {
             showToast={showToast}
           />
         )}
+        </Suspense>
       </AppShell>
 
       {needsAuth && <AuthGate onSignedIn={() => void bootstrap()} />}

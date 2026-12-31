@@ -16,8 +16,8 @@ export function PwaUpdateBanner() {
   if (!needRefresh) return null;
 
   return (
-    <div className="fixed bottom-20 left-4 right-4 z-50 mx-auto max-w-md lg:bottom-6 lg:left-auto lg:right-6">
-      <div className="surface-card flex items-center justify-between gap-3 rounded-2xl border-[var(--accent-primary)] p-3.5 shadow-xl">
+    <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-3 right-3 z-50 mx-auto max-w-md sm:left-auto sm:right-5">
+      <div className="surface-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[var(--accent-primary)] p-3.5 shadow-xl">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
             <RefreshCw className="h-4 w-4" />
@@ -31,7 +31,7 @@ export function PwaUpdateBanner() {
           <button
             type="button"
             onClick={() => updateServiceWorker(true)}
-            className="btn-accent rounded-xl px-3 py-1.5 text-xs font-semibold"
+            className="btn-accent min-h-11 rounded-xl px-4 py-2 text-sm font-semibold"
           >
             {t("pwa_reload")}
           </button>
@@ -39,7 +39,7 @@ export function PwaUpdateBanner() {
             type="button"
             onClick={() => setNeedRefresh(false)}
             aria-label={t("pwa_dismiss")}
-            className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
           >
             <X className="h-4 w-4" />
           </button>

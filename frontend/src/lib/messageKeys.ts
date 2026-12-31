@@ -167,6 +167,8 @@ export const MESSAGE_KEYS = [
   "auth_unlock",
   "auth_session_note",
   "auth_signin_failed",
+  "pwa_install",
+  "pwa_install_summary",
   "pwa_update_available",
   "pwa_update_summary",
   "pwa_reload",

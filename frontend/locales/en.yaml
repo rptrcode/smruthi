@@ -167,6 +167,8 @@ auth_unlock: Unlock Smruthi
 auth_session_note: Session stays unlocked on this installed device until you sign out.
 auth_signin_failed: Sign-in failed
 pwa_update_available: Update available
+pwa_install: Install Smruthi
+pwa_install_summary: Add Smruthi to your home screen for a full-screen app experience.
 pwa_update_summary: Reload to get the latest Smruthi PWA.
 pwa_reload: Reload
 pwa_dismiss: Dismiss update
@@ -312,7 +314,7 @@ theme_desc_retro: Warm walnut & vintage amber
 theme_midnight: Midnight
 theme_desc_midnight: Obsidian & electric violet
 theme_vivid: Vivid
-theme_desc_vivid: Crisp slate, electric teal & magenta
+theme_desc_vivid: Deep navy with saturated blue, pink, amber & teal
 theme_minimal: Minimal
 theme_desc_minimal: Pure monochrome ink
 books_empty_subtitle: Add your current read or wishlist title to get started.

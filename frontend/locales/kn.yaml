@@ -167,6 +167,8 @@ auth_unlock: ಸ್ಮೃತಿ ತೆರೆಯಿರಿ
 auth_session_note: ನೀವು ಸೈನ್ ಔಟ್ ಮಾಡುವವರೆಗೆ ಈ ಸ್ಥಾಪಿತ ಸಾಧನದಲ್ಲಿ ಸೆಷನ್ ತೆರೆದಿರುತ್ತದೆ.
 auth_signin_failed: ಸೈನ್ ಇನ್ ವಿಫಲವಾಗಿದೆ
 pwa_update_available: ನವೀಕರಣ ಲಭ್ಯವಿದೆ
+pwa_install: ಸ್ಮೃತಿಯನ್ನು ಸ್ಥಾಪಿಸಿ
+pwa_install_summary: ಪೂರ್ಣ-ಪರದೆ ಅನುಭವಕ್ಕಾಗಿ ಸ್ಮೃತಿಯನ್ನು ನಿಮ್ಮ ಮುಖಪುಟಕ್ಕೆ ಸೇರಿಸಿ.
 pwa_update_summary: ಹೊಸ ಸ್ಮೃತಿ PWA ಪಡೆಯಲು ಮರುಲೋಡ್ ಮಾಡಿ.
 pwa_reload: ಮರುಲೋಡ್
 pwa_dismiss: ನವೀಕರಣವನ್ನು ಮುಚ್ಚಿ
@@ -312,7 +314,7 @@ theme_desc_retro: ಬೆಚ್ಚಗಿನ ವಾಲ್‌ನಟ್ ಮತ್ತ
 theme_midnight: ಮಿಡ್‌ನೈಟ್
 theme_desc_midnight: ಅಬ್ಸಿಡಿಯನ್ ಮತ್ತು ಪ್ರಕಾಶಮಾನ ನೇರಳೆ
 theme_vivid: ವಿವಿಡ್
-theme_desc_vivid: ಸ್ಲೇಟ್, ತೇಜಸ್ವಿ ಟೀಲ್ ಮತ್ತು ಮ್ಯಾಜೆಂಟಾ
+theme_desc_vivid: ಗಾಢ ನೇವಿ ಹಿನ್ನೆಲೆಯ ಮೇಲೆ ತೇಜಸ್ವಿ ನೀಲಿ, ಗುಲಾಬಿ, ಅಂಬರ್ ಮತ್ತು ಟೀಲ್
 theme_minimal: ಮಿನಿಮಲ್
 theme_desc_minimal: ಸರಳ ಏಕವರ್ಣದ ಶಾಯಿ
 books_empty_subtitle: ನಿಮ್ಮ ಓದುತ್ತಿರುವ ಪುಸ್ತಕ ಅಥವಾ ಆಸೆಪಟ್ಟಿಯ ಪುಸ್ತಕವನ್ನು ಸೇರಿಸಿ.

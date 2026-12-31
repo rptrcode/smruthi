@@ -7,6 +7,16 @@ On 2027-01-01, deployed the owner-triggered backend reload. Installed the update
 
 ## Desktop and OCI
 
+On 2027-01-01, deployed the PWA keyboard-aware sheet sizing, lazy feature-screen loading, Chrome install action, and safe-area-aware update banner. The shared shell reads `visualViewport` height for modal layout. React and Leaflet are separate vendor chunks, and feature screens are loaded on demand. The JavaScript entry chunk is 317 KB (96 KB gzip), down from 880 KB (251 KB gzip), with no Vite size warning. Frontend tests and the production build passed. Android Chrome acceptance for keyboard behavior, install/update, layout, touch targets, and cold/warm launch remains pending.
+
+
+
+On 2027-01-01, refreshed dark Vivid styling to follow the supplied rich-color reference: deep navy surfaces, bright blue accents, and blue, pink, amber, and teal Journal-card gradients. Updated the theme swatch and English/Kannada description. Frontend tests and production build passed; phone visual acceptance remains pending service-worker update.
+
+On 2027-01-01, an initial scroll-transition guard for the top toolbar did not resolve the reported hide/show loop and is not considered accepted. Mobile behavior now uses a compact selected-view dropdown with a bounded vertical option list, matching the supplied reference. The Journal Entry and other long modal sheets now fill the available mobile viewport while keeping the heading visible and scrolling the form/detail content internally. Frontend tests and production build passed. Public `/api/health` returned 200, and the public JavaScript and CSS hashes matched the local build. Keyboard form acceptance remains unverified. Earlier 320dp override and native 384dp screenshots showed the Journal calendar grid fitting the viewport. Activity Manager launch timing was 158ms cold `TotalTime` and 58ms warm `WaitTime`.
+
+On 2027-01-01, fixed the missing Journal Entry sheet on mobile. The page-entry animation retained a transform on the containing page, which changed the containing block for its fixed backdrop and sheet. The page transition is now opacity-only, and the shared mobile sheet sizing can use the viewport. The installed Galaxy A35 showed the sheet heading and form fields after reopening the PWA. Frontend tests and production build passed, and public assets match the build. Keyboard-open acceptance remains pending.
+
 ### Deployment and public verification
 
 The FastAPI API and PWA run on the desktop host under the user-level `smruthi-api.service`. OCI `colorcode-vm` runs Caddy and forwards allowed routes through the reverse SSH tunnel. A local workspace shell may be unable to resolve the public hostname even while the service is healthy. Use the configured SSH alias to check the public deployment from OCI instead of treating local DNS failure as an application failure:

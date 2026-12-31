@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { useI18n } from "../lib/i18n";
 
-interface IconTileProps {
+export interface IconTileProps {
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
   label: string;
   active?: boolean;

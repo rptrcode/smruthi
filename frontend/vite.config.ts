@@ -89,6 +89,17 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "react-vendor";
+          if (id.includes("node_modules/leaflet/")) return "leaflet-vendor";
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

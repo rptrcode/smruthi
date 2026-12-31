@@ -311,7 +311,7 @@ export function JournalView({
               <article
                 key={entry.id}
                 onClick={() => setDetailEntry(entry)}
-                className="surface-card group cursor-pointer overflow-hidden rounded-3xl p-5 transition hover:-translate-y-0.5 hover:border-[var(--accent-primary)]"
+                className="journal-entry-card surface-card group cursor-pointer overflow-hidden rounded-3xl p-5 transition hover:-translate-y-0.5 hover:border-[var(--accent-primary)]"
               >
                 <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                   <div className="flex items-center gap-2">

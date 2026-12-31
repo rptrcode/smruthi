@@ -224,7 +224,7 @@
     --shadow-card: 0 2px 12px rgba(139, 92, 246, 0.14), 0 12px 28px -14px rgba(10, 6, 30, 0.6);
   }
 
-  /* 5. VIVID — Crisp Slate & Vibrant Teal */
+  /* 5. VIVID — Saturated Blue, Magenta, Amber & Teal */
   :root[data-theme-style="vivid"] {
     --bg-canvas: #f1f5f9;
     --bg-glow: none;
@@ -250,29 +250,30 @@
   }
 
   :root[data-theme="dark"][data-theme-style="vivid"] {
-    --bg-canvas: #0c121b;
+    --bg-canvas: #071426;
     --bg-glow:
-      radial-gradient(circle at 12% -8%, rgba(20, 184, 166, 0.16), transparent 44%),
-      radial-gradient(circle at 90% 4%, rgba(219, 39, 119, 0.14), transparent 40%);
-    --bg-surface: rgba(20, 30, 43, 0.92);
-    --bg-surface-solid: #141e2b;
-    --bg-subtle: #1c293a;
-    --bg-elevated: rgba(12, 18, 27, 0.9);
-    --border-subtle: rgba(148, 163, 184, 0.2);
-    --border-strong: rgba(148, 163, 184, 0.38);
+      radial-gradient(circle at 12% -8%, rgba(37, 99, 235, 0.25), transparent 44%),
+      radial-gradient(circle at 90% 4%, rgba(219, 39, 119, 0.2), transparent 40%),
+      radial-gradient(circle at 72% 90%, rgba(245, 158, 11, 0.1), transparent 38%);
+    --bg-surface: rgba(15, 27, 48, 0.94);
+    --bg-surface-solid: #0f1b30;
+    --bg-subtle: #192b49;
+    --bg-elevated: rgba(7, 20, 38, 0.94);
+    --border-subtle: rgba(148, 190, 255, 0.2);
+    --border-strong: rgba(148, 190, 255, 0.42);
 
     --text-primary: #f8fafc;
-    --text-secondary: #cbd5e1;
-    --text-muted: #94a3b8;
+    --text-secondary: #e2e8f0;
+    --text-muted: #cbd5e1;
 
-    --accent-primary: #22d3ee;
-    --accent-strong: #67e8f9;
-    --accent-soft: rgba(34, 211, 238, 0.18);
-    --accent-contrast: #083344;
+    --accent-primary: #38bdf8;
+    --accent-strong: #60a5fa;
+    --accent-soft: rgba(56, 189, 248, 0.2);
+    --accent-contrast: #071426;
     --accent-warm: #f472b6;
-    --accent-warm-soft: rgba(244, 114, 182, 0.18);
+    --accent-warm-soft: rgba(244, 114, 182, 0.2);
 
-    --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.3), 0 12px 26px -14px rgba(0, 0, 0, 0.5);
+    --shadow-card: 0 4px 18px rgba(2, 8, 23, 0.35), 0 12px 30px -14px rgba(37, 99, 235, 0.3);
   }
 
   /* 6. MINIMAL — Pure Swiss Monochrome */
@@ -379,6 +380,45 @@
   box-shadow: var(--shadow-card);
 }
 
+:root[data-theme="dark"][data-theme-style="vivid"] .journal-entry-card {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 12px 28px rgba(3, 10, 28, 0.24);
+}
+
+:root[data-theme="dark"][data-theme-style="vivid"] .journal-entry-card:nth-child(4n + 1) {
+  background-image: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
+}
+
+:root[data-theme="dark"][data-theme-style="vivid"] .journal-entry-card:nth-child(4n + 2) {
+  background-image: linear-gradient(135deg, #be185d 0%, #ec4899 100%);
+}
+
+:root[data-theme="dark"][data-theme-style="vivid"] .journal-entry-card:nth-child(4n + 3) {
+  background-image: linear-gradient(135deg, #b45309 0%, #f59e0b 100%);
+}
+
+:root[data-theme="dark"][data-theme-style="vivid"] .journal-entry-card:nth-child(4n + 4) {
+  background-image: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+}
+
+:root[data-theme="dark"][data-theme-style="vivid"] .journal-entry-card > div:first-child {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+:root[data-theme="dark"][data-theme-style="vivid"] .journal-entry-card > div:first-child .rounded-full {
+  background-color: rgba(7, 20, 38, 0.28);
+  color: #ffffff;
+}
+
+:root[data-theme="dark"][data-theme-style="vivid"] .journal-entry-card h3 {
+  color: #ffffff;
+}
+
+:root[data-theme="dark"][data-theme-style="vivid"] .journal-entry-card p {
+  color: rgba(255, 255, 255, 0.9);
+}
+
 .glass-bar {
   background-color: var(--bg-elevated);
   backdrop-filter: blur(14px);
@@ -412,8 +452,11 @@
 }
 
 @keyframes smruthi-page-in {
-  from { opacity: 0; transform: translate3d(0, 0.35rem, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  /* Keep this opacity-only. A retained transform makes fixed dialogs in the
+     page use the content area as their containing block instead of the phone
+     viewport, which can leave only the backdrop visible. */
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes smruthi-toast-in {
@@ -426,6 +469,35 @@
 .motion-sheet { animation: smruthi-sheet-in 240ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
 .motion-page { animation: smruthi-page-in 180ms ease-out both; }
 .motion-toast { animation: smruthi-toast-in 180ms ease-out both; }
+
+/* Keep focused controls clear of sticky chrome and within scrollable sheets. */
+:where(input, select, textarea, [contenteditable="true"], button):focus {
+  scroll-margin-block: 1rem;
+}
+
+:where(form, [role="dialog"], .app-modal-portal) {
+  scroll-padding-block: 1rem;
+}
+
+.motion-sheet {
+  max-height: min(92dvh, calc(var(--visual-viewport-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem));
+}
+
+/* Long sheets need an actual viewport-sized box so their scroll region can
+   use the remaining space below the pinned header and above the actions. */
+@media (max-width: 639px) {
+  .motion-sheet:has(> form),
+  .motion-sheet:has(> header),
+  .motion-sheet:has(> div.overflow-y-auto) {
+    height: min(92dvh, calc(var(--visual-viewport-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem));
+  }
+
+  .motion-sheet > form,
+  .motion-sheet > div.overflow-y-auto {
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+}
 
 button,
 [role="button"],

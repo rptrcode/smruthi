@@ -47,9 +47,9 @@ export const THEME_STYLES: readonly ThemeStyleOption[] = [
     id: "vivid",
     labelKey: "theme_vivid",
     descriptionKey: "theme_desc_vivid",
-    swatch: "linear-gradient(135deg, #0c121b 42%, #22d3ee 68%, #f472b6 100%)",
+    swatch: "linear-gradient(135deg, #071426 18%, #3b82f6 42%, #ec4899 65%, #f59e0b 84%, #14b8a6 100%)",
     lightMetaColor: "#f1f5f9",
-    darkMetaColor: "#0c121b",
+    darkMetaColor: "#071426",
   },
   {
     id: "minimal",
