@@ -41,6 +41,15 @@ class DiariumEntryTag:
 
 
 @dataclass(frozen=True)
+class DiariumEvent:
+    source_id: int
+    event_type: int
+    content: str
+    tag: str | None
+    entry_source_id: int
+
+
+@dataclass(frozen=True)
 class EntryImportSummary:
     source_count: int
     created_count: int
@@ -67,4 +76,13 @@ class TagImportSummary:
     already_present_tag_count: int
     updated_entry_count: int
     skipped_missing_entry_count: int
+    dry_run: bool
+
+
+@dataclass(frozen=True)
+class EventImportSummary:
+    source_count: int
+    updated_entry_count: int
+    skipped_missing_entry_count: int
+    skipped_empty_count: int
     dry_run: bool

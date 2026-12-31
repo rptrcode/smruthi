@@ -10,8 +10,9 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { FanOutControls, TopBarAction, useFanOut } from "../../components/FanOutContext";
+import { FanOutControls, TopBarAction } from "../../components/FanOutContext";
 import { IconTile } from "../../components/IconTile";
+import { SubtopicStrip } from "../../components/SubtopicStrip";
 import { apiDelete, apiFetchBlobUrl, apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import type { VoiceNote } from "../../types/api";
@@ -22,7 +23,6 @@ interface VoiceViewProps {
 
 export function VoiceView({ showToast }: VoiceViewProps) {
   const { t, showIconLabels } = useI18n();
-  const { closeFanOut } = useFanOut();
   const [notes, setNotes] = useState<VoiceNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [recording, setRecording] = useState(false);
@@ -222,7 +222,6 @@ export function VoiceView({ showToast }: VoiceViewProps) {
             className="!h-10 !w-10"
             disabled={uploading}
             onClick={() => {
-              closeFanOut();
               void startRecording();
             }}
           />
@@ -230,29 +229,28 @@ export function VoiceView({ showToast }: VoiceViewProps) {
       </TopBarAction>
 
       <FanOutControls>
-        <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:justify-center">
+        <SubtopicStrip label={t("nav_voice")}>
           {recording ? (
             <button
               type="button"
               onClick={() => {
                 stopRecording();
-                closeFanOut();
               }}
               aria-label={t("voice_stop")}
               title={t("voice_stop")}
-              className="inline-flex min-h-[3.35rem] items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3.5 text-sm font-semibold text-white shadow-lg shadow-rose-500/30 animate-pulse"
+              className="inline-flex min-h-[3.35rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-rose-600 px-3.5 text-sm font-semibold text-white shadow-lg shadow-rose-500/30 animate-pulse"
             >
-              <Square className="h-5 w-5 fill-current" />
+              <Square className="h-[18px] w-[18px] fill-current" />
               <span>{mm}:{ss}</span>
             </button>
           ) : (
             <IconTile
               icon={Mic}
               label={t("voice_record")}
+              size="sm"
               tone="danger"
               disabled={uploading}
               onClick={() => {
-                closeFanOut();
                 void startRecording();
               }}
             />
@@ -261,11 +259,11 @@ export function VoiceView({ showToast }: VoiceViewProps) {
           <label
             title={t("voice_upload")}
             aria-label={t("voice_upload")}
-            className={`inline-flex cursor-pointer flex-col items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/80 text-[var(--text-secondary)] transition hover:border-[var(--accent-primary)] active:scale-95 ${
-              showIconLabels ? "min-h-[3.35rem] gap-0.5 px-3 py-1.5 sm:min-w-[4.5rem]" : "h-11 w-11"
+            className={`inline-flex shrink-0 cursor-pointer flex-col items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/80 text-[var(--text-secondary)] transition hover:border-[var(--accent-primary)] active:scale-95 ${
+              showIconLabels ? "min-h-[3.35rem] min-w-[3.5rem] max-w-[5.5rem] gap-0.5 px-3 py-1.5" : "h-11 w-11"
             }`}
           >
-            <Upload className={showIconLabels ? "h-5 w-5" : "h-[22px] w-[22px]"} />
+            <Upload className="h-[18px] w-[18px]" />
             {showIconLabels ? (
               <span className="max-w-full truncate text-[10px] font-semibold leading-tight">
                 {t("voice_upload")}
@@ -280,14 +278,13 @@ export function VoiceView({ showToast }: VoiceViewProps) {
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) {
-                  closeFanOut();
                   void uploadAudioFile(f, f.name);
                 }
               }}
               className="hidden"
             />
           </label>
-        </div>
+        </SubtopicStrip>
       </FanOutControls>
 
       {/* Voice Note Cards */}

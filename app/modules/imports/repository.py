@@ -9,6 +9,7 @@ from pathlib import Path
 from app.modules.imports.models import (
     DiariumEntry,
     DiariumEntryTag,
+    DiariumEvent,
     DiariumMedia,
     DiariumTag,
 )
@@ -149,6 +150,35 @@ class DiariumSqliteRepository:
                     entry_source_id=int(row[0]),
                     tag_source_id=int(row[1]),
                     tracking_value=value or None,
+                )
+        finally:
+            connection.close()
+
+    def iter_events(self, source_path: Path) -> Iterator[DiariumEvent]:
+        """Yield Diarium event rows in stable source order without changing the source."""
+        if not source_path.is_file():
+            raise FileNotFoundError(f"Diarium database not found: {source_path}")
+        resolved = source_path.resolve()
+        connection = sqlite3.connect(f"file:{resolved}?mode=ro", uri=True)
+        try:
+            integrity = connection.execute("PRAGMA quick_check").fetchone()
+            if integrity is None or integrity[0] != "ok":
+                raise ValueError("Diarium SQLite quick_check did not pass")
+            columns = {row[1] for row in connection.execute('PRAGMA table_info("Events")')}
+            required = {"DiaryEventId", "Type", "Content", "Tag", "DiaryEntryId"}
+            if not required.issubset(columns):
+                missing = ", ".join(sorted(required - columns))
+                raise ValueError(f"Diarium Events table is missing required columns: {missing}")
+            rows = connection.execute(
+                "SELECT DiaryEventId, Type, Content, Tag, DiaryEntryId "
+                "FROM Events ORDER BY DiaryEventId"
+            )
+            for row in rows:
+                yield DiariumEvent(
+                    source_id=int(row[0]), event_type=int(row[1]),
+                    content=str(row[2] or "").strip(),
+                    tag=str(row[3]).strip() if row[3] else None,
+                    entry_source_id=int(row[4]),
                 )
         finally:
             connection.close()

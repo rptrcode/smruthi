@@ -101,7 +101,13 @@ export interface JournalEntry {
   tracker_values: JournalTrackerValue[];
   media: JournalMediaOut[];
   location?: EntryLocation | null;
+  weather?: JournalWeather | null;
   trashed_at_ms?: number | null;
+}
+
+export interface JournalWeather {
+  text: string;
+  condition?: string | null;
 }
 
 export interface Attachment {

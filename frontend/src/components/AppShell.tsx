@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Archive,
   BookOpen,
   CheckSquare,
-  ChevronDown,
   Flame,
   LogOut,
   Mic,
@@ -54,54 +53,28 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const { t, showIconLabels } = useI18n();
-  const [fanOutOpen, setFanOutOpen] = useState(false);
   const [trayHost, setTrayHost] = useState<HTMLDivElement | null>(null);
   const [actionHost, setActionHost] = useState<HTMLDivElement | null>(null);
 
-  const closeFanOut = useCallback(() => setFanOutOpen(false), []);
-
-  useEffect(() => {
-    if (activeTab === "settings") {
-      setFanOutOpen(false);
-    }
-  }, [activeTab]);
-
-  useEffect(() => {
-    if (!fanOutOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setFanOutOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [fanOutOpen]);
-
   function handleNavClick(tab: NavTab) {
-    if (tab === activeTab) {
-      setFanOutOpen((prev) => !prev);
-    } else {
-      onSelectTab(tab);
-      setFanOutOpen(true);
-    }
+    if (tab !== activeTab) onSelectTab(tab);
   }
 
   return (
     <FanOutProvider
       trayHost={trayHost}
       actionHost={actionHost}
-      isOpen={fanOutOpen}
-      closeFanOut={closeFanOut}
     >
       <div className="flex min-h-screen w-full flex-col bg-transparent text-[var(--text-primary)]">
         {/* Unified Sticky Top Bar (Zero Horizontal Scroll on Mobile & Desktop) */}
         <header className="glass-bar sticky top-0 z-30 border-b">
           {/* Row 1: Brand + Active Quick Action + Utilities */}
-          <div className="mx-auto grid max-w-5xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2 sm:px-5 sm:py-2.5">
+          <div className="mx-auto grid max-w-5xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-1 sm:px-5 sm:py-1.5">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => {
                   onSelectTab("journal");
-                  setFanOutOpen(false);
                 }}
                 aria-label={t("brand_title")}
                 title={t("brand_title")}
@@ -141,7 +114,6 @@ export function AppShell({
               type="button"
               onClick={() => {
                 onSelectTab("journal");
-                setFanOutOpen(false);
               }}
               className="truncate px-1 text-xl font-bold tracking-tight sm:text-2xl"
             >
@@ -155,7 +127,6 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => {
-                  setFanOutOpen(false);
                   onOpenSearch();
                 }}
                 aria-label={t("search_placeholder")}
@@ -167,7 +138,6 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => {
-                  setFanOutOpen(false);
                   onSelectTab("settings");
                 }}
                 aria-label={t("nav_settings")}
@@ -194,10 +164,10 @@ export function AppShell({
             </div>
           </div>
 
-          {/* Row 2: Fixed 6-Icon Grid (Zero Horizontal Scroll on 360px+ Screens) */}
+          {/* Row 2: Main module toolbar */}
           <nav
             aria-label={t("nav_primary")}
-            className="mx-auto grid max-w-5xl grid-cols-6 gap-1 px-2.5 pb-2 pt-0.5 sm:flex sm:justify-center sm:gap-2 sm:px-5"
+            className="mx-auto grid max-w-5xl grid-cols-6 gap-1 px-2.5 py-1 sm:flex sm:justify-center sm:gap-2 sm:px-5"
           >
             {PRIMARY_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -210,7 +180,6 @@ export function AppShell({
                   onClick={() => handleNavClick(item.id)}
                   aria-label={label}
                   title={label}
-                  aria-expanded={active ? fanOutOpen : undefined}
                   aria-current={active ? "page" : undefined}
                   className={`relative flex w-full flex-col items-center justify-center rounded-xl border transition active:scale-95 ${
                     showIconLabels ? "min-h-[3.25rem] gap-0.5 px-1 py-1 sm:w-[4.5rem]" : "h-11 sm:w-12"
@@ -228,42 +197,21 @@ export function AppShell({
                   ) : (
                     <span className="sr-only">{label}</span>
                   )}
-                  {active && (
-                    <ChevronDown
-                      className={`absolute right-1 top-1 h-2.5 w-2.5 opacity-80 transition-transform duration-200 ${
-                        fanOutOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Drop-Down Grid Fan-Out Tray (Overlay, Zero Horizontal Scroll) */}
-          <div
-            className={`absolute left-0 right-0 top-full z-40 origin-top border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-xl backdrop-blur-xl transition-all duration-200 ${
-              fanOutOpen && activeTab !== "settings"
-                ? "pointer-events-auto translate-y-0 opacity-100"
-                : "pointer-events-none -translate-y-2 opacity-0"
-            }`}
-          >
+          {/* Row 3: Active module subtopics stay in one horizontal strip */}
+          {activeTab !== "settings" && (
+          <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70">
             <div
               ref={setTrayHost}
-              className="mx-auto max-w-5xl px-3 pb-3.5 pt-3 sm:px-5"
+              className="mx-auto max-w-5xl"
             />
           </div>
+          )}
         </header>
-
-        {/* Backdrop to auto-collapse fan-out tray when tapping outside */}
-        {fanOutOpen && activeTab !== "settings" && (
-          <button
-            type="button"
-            aria-label={t("close_options")}
-            onClick={closeFanOut}
-            className="fixed inset-0 z-20 bg-slate-950/25 backdrop-blur-[1px]"
-          />
-        )}
 
         {/* Main Content */}
         <main className="safe-bottom mx-auto w-full max-w-5xl flex-1 px-3 py-3 pb-8 sm:px-5 sm:py-5">

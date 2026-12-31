@@ -21,8 +21,9 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { FanOutControls, TopBarAction, useFanOut } from "../../components/FanOutContext";
+import { FanOutControls, TopBarAction } from "../../components/FanOutContext";
 import { IconTile } from "../../components/IconTile";
+import { SubtopicStrip } from "../../components/SubtopicStrip";
 import { apiDelete, apiGet, apiPost, apiPut } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import { downloadIcsEvent } from "../../lib/icsExport";
@@ -70,7 +71,6 @@ export function TasksView({
   showToast,
 }: TasksViewProps) {
   const { t } = useI18n();
-  const { closeFanOut } = useFanOut();
   const [projects, setProjects] = useState<TaskProject[]>([]);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -454,15 +454,13 @@ export function TasksView({
           showLabel={false}
           className="!h-10 !w-10"
           onClick={() => {
-            closeFanOut();
             setShowNewTask(true);
           }}
         />
       </TopBarAction>
 
       <FanOutControls>
-        <div className="space-y-3">
-          <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5">
+        <SubtopicStrip label={t("nav_tasks")}>
             {(
               [
                 { id: "all", icon: Layers, label: t("tasks_filter_all"), count: counts.all },
@@ -477,36 +475,34 @@ export function TasksView({
                 key={f.id}
                 icon={f.icon}
                 label={f.label}
+                size="sm"
                 tone={"tone" in f ? f.tone : "default"}
                 active={filterView === f.id}
                 badge={f.count}
                 onClick={() => {
                   setFilterView(f.id);
-                  closeFanOut();
                 }}
               />
             ))}
             <IconTile
               icon={Lightbulb}
               label={t("tasks_new_project")}
+              size="sm"
               tone="warm"
               onClick={() => {
-                closeFanOut();
                 setShowOutlineModal(true);
               }}
             />
-          </div>
-
           {projects.length > 0 && (
-            <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[var(--border-subtle)] pt-2.5">
+            <>
+              <span aria-hidden="true" className="mx-1 h-8 w-px shrink-0 bg-[var(--border-subtle)]" />
               <FolderKanban className="mr-1 h-4 w-4 shrink-0 text-[var(--text-muted)]" />
               <button
                 type="button"
                 onClick={() => {
                   setSelectedProjectId("all");
-                  closeFanOut();
                 }}
-                className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${
                   selectedProjectId === "all" ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]" : "text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
                 }`}
               >
@@ -516,9 +512,8 @@ export function TasksView({
                 type="button"
                 onClick={() => {
                   setSelectedProjectId("inbox");
-                  closeFanOut();
                 }}
-                className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${
                   selectedProjectId === "inbox" ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]" : "text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
                 }`}
               >
@@ -530,9 +525,8 @@ export function TasksView({
                   type="button"
                   onClick={() => {
                     setSelectedProjectId(p.id);
-                    closeFanOut();
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${
                     selectedProjectId === p.id
                       ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-primary)]"
                       : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
@@ -542,9 +536,9 @@ export function TasksView({
                   <span>{p.name}</span>
                 </button>
               ))}
-            </div>
+            </>
           )}
-        </div>
+        </SubtopicStrip>
       </FanOutControls>
 
       {/* Body */}

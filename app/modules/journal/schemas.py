@@ -101,6 +101,11 @@ class EntryLocationSchema(BaseModel):
     longitude: float = Field(ge=-180.0, le=180.0)
 
 
+class JournalWeatherSchema(BaseModel):
+    text: str = Field(min_length=1, max_length=120)
+    condition: str | None = Field(default=None, max_length=80)
+
+
 class JournalEntryCreate(BaseModel):
     id: str | None = Field(default=None, min_length=1, max_length=64)
     journal_id: str = Field(default="daily", min_length=1, max_length=64)
@@ -113,6 +118,7 @@ class JournalEntryCreate(BaseModel):
     tracker_values: list[JournalTrackerValueIn] = Field(default_factory=list)
     media: list[MediaAttachmentIn] = Field(default_factory=list)
     location: EntryLocationSchema | None = None
+    weather: JournalWeatherSchema | None = None
 
     @field_validator("entry_at_utc")
     @classmethod
@@ -130,6 +136,7 @@ class JournalEntryUpdate(BaseModel):
     tags: list[str] | None = None
     tracker_values: list[JournalTrackerValueIn] | None = None
     location: EntryLocationSchema | None = None
+    weather: JournalWeatherSchema | None = None
 
     @field_validator("entry_at_utc")
     @classmethod
@@ -150,6 +157,7 @@ class JournalEntryOut(BaseModel):
     media: list[MediaAttachmentOut] = Field(default_factory=list)
     location: EntryLocationSchema | None = None
     trashed_at_ms: int | None = None
+    weather: JournalWeatherSchema | None = None
 
 
 def _normalize_utc_timestamp(value: str | None) -> str | None:

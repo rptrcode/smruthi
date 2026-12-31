@@ -8,11 +8,13 @@ from pathlib import Path
 
 from app.core.config import load_config
 from app.modules.imports.dependencies import (
+    diarium_event_import_service,
     diarium_import_service,
     diarium_media_import_service,
     diarium_tag_import_service,
 )
 from app.modules.imports.schemas import (
+    EventImportSummaryOut,
     EntryImportSummaryOut,
     MediaImportSummaryOut,
     TagImportSummaryOut,
@@ -25,7 +27,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Import selected Diarium tables into Smruthi")
     parser.add_argument(
         "table",
-        choices=("entries", "media", "tags"),
+        choices=("entries", "media", "tags", "events"),
         help="Source table slice to process",
     )
     parser.add_argument(
@@ -92,7 +94,7 @@ def main() -> int:
             target_db,
             config.storage.media_dir,
         )
-    else:
+    elif args.table == "tags":
         result = TagImportSummaryOut.model_validate(
             diarium_tag_import_service().import_tags(
                 source_path=args.source,
@@ -114,6 +116,19 @@ def main() -> int:
             result.updated_entry_count,
             result.skipped_missing_entry_count,
             target_db,
+        )
+    else:
+        result = EventImportSummaryOut.model_validate(
+            diarium_event_import_service().import_events(
+                source_path=args.source, database_path=target_db, apply=args.apply
+            )
+        )
+        logging.getLogger(__name__).info(
+            "%s weather events from %s. Source rows: %d. Entries updated: %d. "
+            "Skipped missing parents: %d. Empty events: %d. Database: %s",
+            "Imported" if args.apply else "Would import", args.source, result.source_count,
+            result.updated_entry_count, result.skipped_missing_entry_count,
+            result.skipped_empty_count, target_db,
         )
     return 0
 

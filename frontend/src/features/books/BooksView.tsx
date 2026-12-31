@@ -17,8 +17,9 @@ import {
   XCircle,
 } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
-import { FanOutControls, TopBarAction, useFanOut } from "../../components/FanOutContext";
+import { FanOutControls, TopBarAction } from "../../components/FanOutContext";
 import { IconTile } from "../../components/IconTile";
+import { SubtopicStrip } from "../../components/SubtopicStrip";
 import { apiDelete, apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
 import { useI18n, type MessageKey } from "../../lib/i18n";
 import type {
@@ -49,7 +50,6 @@ const SHELVES: { id: string; label: string }[] = [
 
 export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksViewProps) {
   const { t } = useI18n();
-  const { closeFanOut } = useFanOut();
   const [summary, setSummary] = useState<BooksSummary | null>(null);
   const [books, setBooks] = useState<BookItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -274,14 +274,13 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
           showLabel={false}
           className="!h-10 !w-10"
           onClick={() => {
-            closeFanOut();
             openEditor(null);
           }}
         />
       </TopBarAction>
 
       <FanOutControls>
-        <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5">
+        <SubtopicStrip label={t("nav_books")}>
           {SHELVES.map((s) => {
             const meta = shelfMeta[s.id] ?? { icon: BookOpen };
             return (
@@ -289,16 +288,16 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                 key={s.id}
                 icon={meta.icon}
                 label={shelfLabel(s.id)}
+                size="sm"
                 active={shelf === s.id}
                 badge={meta.count}
                 onClick={() => {
                   setShelf(s.id);
-                  closeFanOut();
                 }}
               />
             );
           })}
-        </div>
+        </SubtopicStrip>
       </FanOutControls>
 
       {loading ? (

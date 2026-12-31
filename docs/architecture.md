@@ -123,7 +123,7 @@ Each feature module follows a strict internal boundary:
 | Module | HTTP Prefix | Ownership & Public Contracts |
 |---|---|---|
 | `auth` | `/api/auth/*` | Single-owner password credential, Bearer session tokens, sign-in throttling, `require_owner` FastAPI dependency, and CLI owner provisioning (`app/modules/auth/__main__.py`). |
-| `journal` | `/api/journal/*` | Journal books, dated entries (legacy local date/time labels plus optional canonical UTC instants for imported entries), reusable tag and numeric tracker definitions (`journal_tags`), per-entry tracker values (`journal_entry_tracker_values`), colored tags, recoverable Trash (`trashed_at`), canonical city tags, cached Nominatim city search (`city_search.py`, `geocoding.py`), and public contracts for import and photo-GPS location updates. |
+| `journal` | `/api/journal/*` | Journal books, dated entries (legacy local date/time labels plus optional canonical UTC instants for imported entries), optional structured weather text/condition, reusable tag and numeric tracker definitions (`journal_tags`), per-entry tracker values (`journal_entry_tracker_values`), colored tags, recoverable Trash (`trashed_at`), canonical city tags, cached Nominatim city search (`city_search.py`, `geocoding.py`), and public contracts for import and photo-GPS location updates. |
 | `tasks` | `/api/task-projects/*`, `/api/task-labels/*`, `/api/tasks/*` | Projects (`idea`/`active`/`paused`/`completed`), bulk project outline capture, tasks, ordered subtasks, labels, priorities (`P1`–`P4`), recurrence, reminder times, and `source_entry_id` links to Journal notes. |
 | `habits` | `/api/habits/*` | Daily habits and idempotent 7-day date check-ins. |
 | `records` | `/api/records/*` | Unified Personal Memory Vault (`Items`, `Documents`, `Maintenance`, `Health`, `People`, `Places`) with typed attributes JSON, expiry/next-due tracking, and task-reminder handoff. |
@@ -132,7 +132,7 @@ Each feature module follows a strict internal boundary:
 | `settings` | `/api/settings` | UI-configurable owner preferences with defaults in `config/app-settings.defaults.yaml` and owner overrides in `data/user-settings.yaml`, accessed through a focused repository Protocol. |
 | `media` | `/api/media/*`, `/api/voice-notes/*` | UUID disk photo/audio storage (`storage.py`), `client_ref` retry deduplication, optional per-entity `display_order`, EXIF GPS extraction (`photo_metadata.py`, `photo_locations.py`), cached `128px`/`256px` JPEG thumbnails (`thumbnails.py`), and save-before-transcribe voice notes (`transcriber.py`: `stub` / `faster-whisper`). |
 | `backups` | `/api/backups/status` + CLI | Versioned SQLite + `data/media/` `.tar.gz` / `.tar.gz.age` snapshot and isolated restore verification (`app/modules/backups/__main__.py`). |
-| `imports` | Host CLI only | Read-only, table-by-table source adapters that map external diary records through destination modules' public contracts. Diarium `Entries`, `Tags`, and `EntryTags` map into Journal, while `Media` maps into Media-owned attachments. No HTTP import endpoint or general portable import/export schema is defined yet. |
+| `imports` | Host CLI only | Read-only, table-by-table source adapters that map external diary records through destination modules' public contracts. Diarium `Entries`, `Tags`, `EntryTags`, and weather `Events` map into Journal, while `Media` maps into Media-owned attachments. No HTTP import endpoint or general portable import/export schema is defined yet. |
 | `push` *(Planned, Phase 5.9C)* | `/api/push/*` | VAPID Web Push subscription storage and background reminder scheduler dispatching Task/Record notifications and snooze callbacks. |
 
 ---
@@ -174,7 +174,7 @@ The frontend is a **React + TypeScript + Vite + Tailwind CSS + `lucide-react` + 
 
 ### Frontend Module Structure (`frontend/src/`)
 
-- **App Shell & Components (`frontend/src/components/`):** `AppShell.tsx` (responsive desktop sidebar + mobile bottom nav + toast), `AuthGate.tsx`, `UniversalSearchModal.tsx`, `PwaUpdateBanner.tsx`.
+- **App Shell & Components (`frontend/src/components/`):** `AppShell.tsx` (responsive desktop sidebar + mobile bottom nav, with a slim brand row, primary toolbar row, and persistent single-line horizontally scrollable module subtopic row + toast), `SubtopicStrip.tsx` for consistent no-wrap module controls, `AuthGate.tsx`, `UniversalSearchModal.tsx`, and `PwaUpdateBanner.tsx`.
 - **Shared Core (`frontend/src/lib/`, `frontend/src/types/`):** Typed `apiClient.ts` (`localStorage` persistent Bearer auth, `apiGet`/`apiPost`/`apiPut`/`apiDelete`/`apiUpload`/`apiFetchBlobUrl`) and shared API schemas in `types/api.ts`.
 - **Feature Modules (`frontend/src/features/<feature>/`):** Typed React components & hooks mirroring backend modules (`journal` with bundled Leaflet OSM Map/Calendar/City/Trash, `records`, `books`, `tasks`, `habits`, `voice`, `settings`).
 
@@ -256,6 +256,11 @@ flowchart LR
 2. The import service maps accepted fields into Journal requests, using stable namespaced entry IDs and a canonical UTC timestamp for imported instants.
 3. The importer calls Journal's public contract. It does not query or mutate Journal-owned tables directly, and a dry run is the default.
 4. Additional source tables are reviewed and migrated as separate slices after their meaning and target feature are accepted.
+
+### Diarium Event Migration
+1. The host-only CLI reads `Events` in stable source-ID order and currently accepts source type `0`, identified in the supplied database as weather snapshots.
+2. Non-empty event content and its optional condition tag are stored as structured Journal weather metadata on the matching active entry through Journal's public update contract. Missing/trashed parents and empty rows are reported.
+3. Equality checks make reruns safe. The PWA renders a condition icon and source weather text using theme colors. This first slice does not add weather-based filtering or charts.
 
 ### Diarium Media Migration
 1. The host-only import CLI reads `Media` blobs in source-entry and `Index` order from the read-only database.

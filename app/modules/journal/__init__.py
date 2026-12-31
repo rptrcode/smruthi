@@ -2,12 +2,12 @@
 
 from pathlib import Path
 
-from app.modules.journal.models import JournalEntry
+from app.modules.journal.models import JournalEntry, JournalWeather
 from app.modules.journal.models import JournalTag, JournalTagKind
 from app.modules.journal.repository import SqliteJournalRepository, initialize_schema
 from app.modules.journal.router import router
 from app.modules.journal.service import JournalService
-from app.modules.journal.schemas import JournalEntryCreate
+from app.modules.journal.schemas import EntryLocationSchema, JournalEntryCreate
 from app.modules.journal.dependencies import get_journal_service
 
 __all__ = [
@@ -17,9 +17,12 @@ __all__ = [
     "photo_locations",
     "JournalService",
     "JournalEntryCreate",
+    "EntryLocationSchema",
+    "JournalWeather",
     "get_journal_service",
     "get_entry",
     "create_entry",
+    "apply_imported_weather",
     "list_tags",
     "upsert_tag_definition",
     "apply_imported_entry_tags",
@@ -46,6 +49,11 @@ def get_entry(path: Path, entry_id: str) -> JournalEntry | None:
 def create_entry(path: Path, payload: JournalEntryCreate) -> JournalEntry:
     """Create a journal entry through the journal module's public contract."""
     return JournalService(SqliteJournalRepository(path)).create_entry(payload)
+
+
+def apply_imported_weather(path: Path, entry_id: str, weather: JournalWeather) -> JournalEntry | None:
+    """Apply imported weather through Journal's public feature contract."""
+    return JournalService(SqliteJournalRepository(path)).apply_imported_weather(entry_id, weather)
 
 
 def list_tags(path: Path) -> list[JournalTag]:

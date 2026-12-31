@@ -5,18 +5,23 @@ from pathlib import Path
 from app.modules.imports.repository import DiariumSqliteRepository
 from app.modules.imports.service import (
     DiariumImportService,
+    DiariumEventImportService,
     DiariumMediaImportService,
     DiariumTagImportService,
 )
 from app.modules.journal import (
+    JournalEntry,
+    JournalEntryCreate,
+    JournalTag,
+    JournalTagKind,
+    JournalWeather,
     apply_imported_entry_tags,
     create_entry,
     get_entry,
     list_tags,
     upsert_tag_definition,
+    apply_imported_weather,
 )
-from app.modules.journal.models import JournalEntry, JournalTag, JournalTagKind
-from app.modules.journal.schemas import JournalEntryCreate
 from app.modules.media import get_imported_attachment, import_attachment
 
 
@@ -29,9 +34,18 @@ class JournalModuleGateway:
     def create_entry(self, database_path: Path, payload: JournalEntryCreate) -> JournalEntry:
         return create_entry(database_path, payload)
 
+    def apply_imported_weather(
+        self, database_path: Path, entry_id: str, weather: JournalWeather
+    ) -> JournalEntry | None:
+        return apply_imported_weather(database_path, entry_id, weather)
+
 
 def diarium_import_service() -> DiariumImportService:
     return DiariumImportService(DiariumSqliteRepository(), JournalModuleGateway())
+
+
+def diarium_event_import_service() -> DiariumEventImportService:
+    return DiariumEventImportService(DiariumSqliteRepository(), JournalModuleGateway())
 
 
 class MediaModuleGateway:

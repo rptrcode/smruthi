@@ -66,6 +66,7 @@ def test_create_get_and_delete_entry(client: TestClient) -> None:
             "latitude": 12.9763,
             "longitude": 77.5929,
         },
+        "weather": {"text": "26 / 17 °C", "condition": "partly-cloudy-day"},
         "media": [
             {
                 "type": "PHOTO",
@@ -80,10 +81,12 @@ def test_create_get_and_delete_entry(client: TestClient) -> None:
     assert entry["title"] == "Evening walk in Cubbon Park"
     assert len(entry["media"]) == 1
     assert entry["location"]["place_name"] == "Cubbon Park, Bengaluru"
+    assert entry["weather"] == {"text": "26 / 17 °C", "condition": "partly-cloudy-day"}
 
     fetched = client.get(f"/api/journal/entries/{entry['id']}")
     assert fetched.status_code == 200
     assert fetched.json()["id"] == entry["id"]
+    assert fetched.json()["weather"] == entry["weather"]
 
     deleted = client.delete(f"/api/journal/entries/{entry['id']}")
     assert deleted.status_code == 204

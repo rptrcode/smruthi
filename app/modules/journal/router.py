@@ -12,6 +12,7 @@ from app.modules.journal.geocoding import NominatimCitySearch
 from app.modules.journal.models import EntryStatus, JournalEntry
 from app.modules.journal.schemas import (
     EntryLocationSchema,
+    JournalWeatherSchema,
     JournalBookOut,
     JournalEntryCreate,
     JournalEntryOut,
@@ -90,6 +91,10 @@ def _serialize_entry(entry: JournalEntry) -> JournalEntryOut:
             )
             if entry.location
             else None
+        ),
+        weather=(
+            JournalWeatherSchema(text=entry.weather.text, condition=entry.weather.condition)
+            if entry.weather else None
         ),
     )
 

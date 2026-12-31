@@ -14,8 +14,9 @@ import {
   Trash2,
   Trophy,
 } from "lucide-react";
-import { FanOutControls, useFanOut } from "../../components/FanOutContext";
+import { FanOutControls } from "../../components/FanOutContext";
 import { IconTile } from "../../components/IconTile";
+import { SubtopicStrip } from "../../components/SubtopicStrip";
 import { apiDelete, apiGet, apiPost } from "../../lib/apiClient";
 import { useI18n, type MessageKey } from "../../lib/i18n";
 import type { Habit } from "../../types/api";
@@ -48,7 +49,6 @@ const PERIOD_MODES: Array<{ id: HabitPeriodMode; labelKey: MessageKey; icon: typ
 
 export function HabitsView({ showToast }: HabitsViewProps) {
   const { t } = useI18n();
-  const { closeFanOut } = useFanOut();
   const [mode, setMode] = useState<HabitPeriodMode>("weekly");
   const [offset, setOffset] = useState(0);
   const [habits, setHabits] = useState<Habit[]>([]);
@@ -153,20 +153,20 @@ export function HabitsView({ showToast }: HabitsViewProps) {
   return (
     <div className="space-y-4 sm:space-y-6">
       <FanOutControls>
-        <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5" role="tablist" aria-label={t("habits_period_view")}>
+        <SubtopicStrip label={t("habits_period_view")}>
           {PERIOD_MODES.map((item) => (
             <IconTile
               key={item.id}
               icon={item.icon}
               label={t(item.labelKey)}
+              size="sm"
               active={mode === item.id}
               onClick={() => {
                 handleModeChange(item.id);
-                closeFanOut();
               }}
             />
           ))}
-        </div>
+        </SubtopicStrip>
       </FanOutControls>
 
       {/* Hero Summary Card */}

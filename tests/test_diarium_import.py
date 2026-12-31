@@ -13,6 +13,7 @@ from app.modules.imports.service import (
     DiariumImportService,
     DiariumMediaImportService,
     DiariumTagImportService,
+    DiariumEventImportService,
 )
 from app.modules.imports.repository import DiariumSqliteRepository
 from app.modules.journal import (
@@ -22,6 +23,7 @@ from app.modules.journal import (
     initialize_schema,
     list_tags,
     upsert_tag_definition,
+    apply_imported_weather,
 )
 from app.modules.journal.repository import SqliteJournalRepository
 from app.modules.journal.schemas import (
@@ -32,6 +34,7 @@ from app.modules.journal.schemas import (
     JournalTagUpdate,
 )
 from app.modules.journal.service import JournalService
+from app.modules.journal.router import _serialize_entry
 from app.modules.media import get_imported_attachment, import_attachment, initialize_schema as initialize_media_schema
 from app.modules.media.repository import SqliteMediaRepository
 from app.modules.search.repository import SqliteSearchRepository
@@ -43,6 +46,60 @@ class JournalGateway:
 
     def create_entry(self, database_path: Path, payload):
         return create_entry(database_path, payload)
+
+    def apply_imported_weather(self, database_path: Path, entry_id: str, weather):
+        return apply_imported_weather(database_path, entry_id, weather)
+
+
+def test_diarium_events_weather_dry_run_apply_and_resume(tmp_path: Path) -> None:
+    source_path = tmp_path / "diarium-events.sqlite"
+    target_path = tmp_path / "smruthi-events.sqlite"
+    entry_id = _dotnet_ticks(datetime(2022, 5, 14, 16, 20, tzinfo=timezone.utc))
+    second_entry_id = _dotnet_ticks(datetime(2022, 5, 16, 16, 20, tzinfo=timezone.utc))
+    missing_id = _dotnet_ticks(datetime(2022, 5, 15, 16, 20, tzinfo=timezone.utc))
+    with sqlite3.connect(source_path) as connection:
+        connection.execute(
+            "CREATE TABLE Events (DiaryEventId INTEGER PRIMARY KEY, Type INTEGER NOT NULL, "
+            "Content TEXT NOT NULL, Tag TEXT, DiaryEntryId INTEGER NOT NULL)"
+        )
+        connection.executemany(
+            "INSERT INTO Events VALUES (?, ?, ?, ?, ?)",
+            [(1, 0, "28°C", None, entry_id), (2, 0, "26 / 17 °C", "partly-cloudy-day", second_entry_id),
+             (3, 0, "", None, entry_id), (4, 0, "rain", "rain", missing_id)],
+        )
+    initialize_schema(target_path, seed_if_empty=False)
+    create_entry(target_path, JournalEntryCreate(
+        id=f"diarium-{entry_id}", title="Weather day", body="Existing note", entry_date="2022-05-14"
+    ))
+    create_entry(target_path, JournalEntryCreate(
+        id=f"diarium-{second_entry_id}", title="Second weather day", body="", entry_date="2022-05-16"
+    ))
+    service = DiariumEventImportService(DiariumSqliteRepository(), JournalGateway())
+
+    preview = service.import_events(source_path=source_path, database_path=target_path)
+    assert preview.source_count == 4
+    assert preview.updated_entry_count == 2
+    assert preview.skipped_missing_entry_count == 1
+    assert preview.skipped_empty_count == 1
+    assert get_entry(target_path, f"diarium-{entry_id}").body == "Existing note"
+    assert get_entry(target_path, f"diarium-{entry_id}").weather is None
+
+    applied = service.import_events(source_path=source_path, database_path=target_path, apply=True)
+    assert applied.updated_entry_count == 2
+    preserved_entry = get_entry(target_path, f"diarium-{entry_id}")
+    assert preserved_entry.body == "Existing note"
+    assert preserved_entry.weather.text == "28°C"
+    imported_entry = get_entry(target_path, f"diarium-{second_entry_id}")
+    assert imported_entry.weather.text == "26 / 17 °C"
+    assert imported_entry.weather.condition == "partly-cloudy-day"
+    serialized = _serialize_entry(imported_entry)
+    assert serialized.weather is not None
+    assert serialized.weather.model_dump() == {
+        "text": "26 / 17 °C",
+        "condition": "partly-cloudy-day",
+    }
+    rerun = service.import_events(source_path=source_path, database_path=target_path, apply=True)
+    assert rerun.updated_entry_count == 0
 
 
 class MediaGateway:

@@ -15,6 +15,7 @@ from app.modules.journal.models import (
     JournalTag,
     JournalTagKind,
     JournalTrackerValue,
+    JournalWeather,
     MediaAttachment,
 )
 
@@ -38,6 +39,7 @@ CREATE TABLE IF NOT EXISTS journal_entries (
     location_region TEXT,
     location_lat REAL,
     location_lng REAL,
+    weather_json TEXT,
     created_seq INTEGER NOT NULL
 );
 
@@ -194,6 +196,8 @@ def initialize_schema(db_path: Path, *, seed_if_empty: bool = True) -> None:
         entry_columns = {row[1] for row in conn.execute("PRAGMA table_info(journal_entries)")}
         if "entry_at_utc" not in entry_columns:
             conn.execute("ALTER TABLE journal_entries ADD COLUMN entry_at_utc TEXT")
+        if "weather_json" not in entry_columns:
+            conn.execute("ALTER TABLE journal_entries ADD COLUMN weather_json TEXT")
         for row in conn.execute("SELECT tags_json FROM journal_entries"):
             try:
                 names = json.loads(row["tags_json"] or "[]")
@@ -492,8 +496,8 @@ class SqliteJournalRepository:
                 INSERT INTO journal_entries (
                     id, journal_id, title, body, entry_date, time_label, entry_at_utc,
                     tags_json, location_place, location_region, location_lat,
-                    location_lng, created_seq
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    location_lng, weather_json, created_seq
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     entry_id,
@@ -508,6 +512,7 @@ class SqliteJournalRepository:
                     loc.region if loc else None,
                     loc.latitude if loc else None,
                     loc.longitude if loc else None,
+                    json.dumps({"text": entry.weather.text, "condition": entry.weather.condition}) if entry.weather else None,
                     next_seq,
                 ),
             )
@@ -559,6 +564,7 @@ class SqliteJournalRepository:
             media=saved_media,
             tracker_values=tracker_values_by_entry.get(entry_id, []),
             location=entry.location,
+            weather=entry.weather,
         )
 
     def update_entry(self, entry: JournalEntry) -> JournalEntry | None:
@@ -577,7 +583,8 @@ class SqliteJournalRepository:
                     location_place = ?,
                     location_region = ?,
                     location_lat = ?,
-                    location_lng = ?
+                    location_lng = ?,
+                    weather_json = ?
                 WHERE id = ? AND NOT EXISTS (
                     SELECT 1 FROM journal_trash WHERE entry_id = journal_entries.id
                 )
@@ -594,6 +601,7 @@ class SqliteJournalRepository:
                     loc.region if loc else None,
                     loc.latitude if loc else None,
                     loc.longitude if loc else None,
+                    json.dumps({"text": entry.weather.text, "condition": entry.weather.condition}) if entry.weather else None,
                     entry.id,
                 ),
             )
@@ -727,5 +735,9 @@ class SqliteJournalRepository:
             media=media,
             tracker_values=tracker_values or [],
             location=location,
+            weather=(
+                JournalWeather(**json.loads(row["weather_json"]))
+                if row["weather_json"] else None
+            ),
             trashed_at_ms=row["trashed_at_ms"],
         )

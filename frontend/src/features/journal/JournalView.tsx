@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   Calendar,
+  CloudSun,
   Compass,
   Heart,
   Layers,
@@ -9,14 +10,16 @@ import {
   List,
   Map as MapIcon,
   MapPin,
+  BarChart3,
   NotebookPen,
   Plus,
   Tag,
   Trash2,
 } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
-import { FanOutControls, TopBarAction, useFanOut } from "../../components/FanOutContext";
+import { FanOutControls, TopBarAction } from "../../components/FanOutContext";
 import { IconTile } from "../../components/IconTile";
+import { SubtopicStrip } from "../../components/SubtopicStrip";
 import { apiGet } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import { consumeSharedDraft, type SharedDraft } from "../../lib/shareTarget";
@@ -28,6 +31,8 @@ import { JournalEditorModal } from "./JournalEditorModal";
 import { JournalTagChip } from "./JournalTagChip";
 import { JournalTagManagerModal } from "./JournalTagManagerModal";
 import { JournalMap } from "./JournalMap";
+import { JournalWeatherBadge } from "./JournalWeatherBadge";
+import { JournalFeatureViews } from "./JournalFeatureViews";
 
 interface JournalViewProps {
   defaultBookId: string;
@@ -38,7 +43,7 @@ interface JournalViewProps {
   showToast: (msg: string) => void;
 }
 
-type SubView = "timeline" | "calendar" | "map" | "trash";
+type SubView = "timeline" | "calendar" | "map" | "trash" | "tags" | "trackers" | "weather";
 
 export function JournalView({
   defaultBookId,
@@ -49,7 +54,6 @@ export function JournalView({
   showToast,
 }: JournalViewProps) {
   const { t } = useI18n();
-  const { closeFanOut } = useFanOut();
   const [books, setBooks] = useState<JournalBook[]>([]);
   const [tagDefinitions, setTagDefinitions] = useState<JournalTag[]>([]);
   const [selectedBook, setSelectedBook] = useState<string>("all");
@@ -154,7 +158,6 @@ export function JournalView({
             showLabel={false}
             className="!h-10 !w-10"
             onClick={() => {
-              closeFanOut();
               setShowTagManager(true);
             }}
           />
@@ -165,7 +168,6 @@ export function JournalView({
             showLabel={false}
             className="!h-10 !w-10"
             onClick={() => {
-              closeFanOut();
               setNewEntryDate(undefined);
               setEditingEntry(null);
             }}
@@ -174,54 +176,86 @@ export function JournalView({
       </TopBarAction>
 
       <FanOutControls>
-        <div className="space-y-2.5">
-          <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5">
+        <SubtopicStrip label={t("journal_title")}>
             <IconTile
               icon={List}
               label={t("journal_view_list")}
+              size="sm"
+              showLabel={false}
               active={subView === "timeline"}
               onClick={() => {
                 setSubView("timeline");
-                closeFanOut();
               }}
             />
             <IconTile
               icon={Calendar}
               label={t("journal_view_calendar")}
+              size="sm"
+              showLabel={false}
               active={subView === "calendar"}
               onClick={() => {
                 setSubView("calendar");
-                closeFanOut();
               }}
             />
             <IconTile
               icon={MapIcon}
               label={t("journal_view_map")}
+              size="sm"
+              showLabel={false}
               active={subView === "map"}
               onClick={() => {
                 setSubView("map");
-                closeFanOut();
               }}
             />
             <IconTile
               icon={Trash2}
               label={t("journal_view_trash")}
+              size="sm"
+              showLabel={false}
               active={subView === "trash"}
               onClick={() => {
                 setSubView("trash");
-                closeFanOut();
               }}
             />
-          </div>
-          <div className="grid grid-cols-4 gap-2 border-t border-[var(--border-subtle)] pt-2.5 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5">
+            <IconTile
+              icon={Tag}
+              label={t("journal_view_tags")}
+              size="sm"
+              showLabel={false}
+              active={subView === "tags"}
+              onClick={() => {
+                setSubView("tags");
+              }}
+            />
+            <IconTile
+              icon={BarChart3}
+              label={t("journal_view_trackers")}
+              size="sm"
+              showLabel={false}
+              active={subView === "trackers"}
+              onClick={() => {
+                setSubView("trackers");
+              }}
+            />
+            <IconTile
+              icon={CloudSun}
+              label={t("journal_view_weather")}
+              size="sm"
+              showLabel={false}
+              active={subView === "weather"}
+              onClick={() => {
+                setSubView("weather");
+              }}
+            />
+          <span aria-hidden="true" className="mx-1 h-8 w-px shrink-0 bg-[var(--border-subtle)]" />
             <IconTile
               icon={Layers}
               label={t("journal_all_books")}
+              size="sm"
               active={selectedBook === "all" && subView !== "trash"}
               onClick={() => {
                 setSelectedBook("all");
                 if (subView === "trash") setSubView("timeline");
-                closeFanOut();
               }}
             />
             {books.map((book, idx) => (
@@ -229,20 +263,32 @@ export function JournalView({
                 key={book.id}
                 icon={bookIcons[idx % bookIcons.length]}
                 label={book.name}
+                size="sm"
                 active={selectedBook === book.id && subView !== "trash"}
                 onClick={() => {
                   setSelectedBook(book.id);
                   if (subView === "trash") setSubView("timeline");
-                  closeFanOut();
                 }}
               />
             ))}
-          </div>
-        </div>
+        </SubtopicStrip>
       </FanOutControls>
 
       {/* Sub-Views */}
-      {subView === "calendar" ? (
+      {subView === "tags" || subView === "trackers" || subView === "weather" ? (
+        loading ? (
+          <div className="surface-card h-48 animate-pulse rounded-3xl" />
+        ) : (
+          <JournalFeatureViews
+            view={subView}
+            entries={entries}
+            tagDefinitions={tagDefinitions}
+            photosByEntryId={photosByEntryId}
+            onOpenEntry={setDetailEntry}
+            onManageTags={() => setShowTagManager(true)}
+          />
+        )
+      ) : subView === "calendar" ? (
         <JournalCalendar
           entries={entries}
           photosByEntryId={photosByEntryId}
@@ -308,6 +354,8 @@ export function JournalView({
                     {entry.body}
                   </p>
                 )}
+
+                {entry.weather && <JournalWeatherBadge weather={entry.weather} label={t("journal_weather")} />}
 
                 {entryPhotos.length > 0 && (
                   <div className="mt-3.5 flex gap-2 overflow-x-auto pb-1">

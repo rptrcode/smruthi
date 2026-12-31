@@ -18,6 +18,7 @@ nav_primary: ಮುಖ್ಯ ನ್ಯಾವಿಗೇಶನ್
 close_options: ಆಯ್ಕೆಗಳನ್ನು ಮುಚ್ಚಿ
 journal_eyebrow: ನೆನಪುಗಳು ಮತ್ತು ಬರಹಗಳು
 journal_title: ದಿನಚರಿ
+journal_weather: ಹವಾಮಾನ
 journal_new: ಹೊಸ ಬರಹ
 journal_all_books: ಎಲ್ಲಾ
 journal_filter_placeholder: 'ಶೀರ್ಷಿಕೆ, ಬರಹ ಅಥವಾ #ಟ್ಯಾಗ್ ಹುಡುಕಿ…'
@@ -25,6 +26,11 @@ journal_view_list: ಪಟ್ಟಿ
 journal_view_calendar: ಕ್ಯಾಲೆಂಡರ್
 journal_view_map: ನಕ್ಷೆ
 journal_view_trash: ಕಸ
+journal_view_tags: ಟ್ಯಾಗ್‌ಗಳು
+journal_view_trackers: ಟ್ರ್ಯಾಕರ್‌ಗಳು
+journal_view_weather: ಹವಾಮಾನ
+journal_view_entries: ಬರಹಗಳು
+journal_feature_empty: ಇಲ್ಲಿ ತೋರಿಸಲು ಇನ್ನೂ ಏನೂ ಇಲ್ಲ.
 journal_manage_tags: ಟ್ಯಾಗ್‌ಗಳು ಮತ್ತು ಟ್ರ್ಯಾಕರ್‌ಗಳನ್ನು ನಿರ್ವಹಿಸಿ
 journal_tag_definitions: ವ್ಯಾಖ್ಯಾನಗಳು
 journal_tag_name: ಹೆಸರು

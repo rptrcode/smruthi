@@ -19,6 +19,7 @@ from app.modules.journal.models import (
     JournalTag,
     JournalTagKind,
     JournalTrackerValue,
+    JournalWeather,
     MediaAttachment,
 )
 from app.modules.journal.schemas import (
@@ -227,6 +228,10 @@ class JournalService:
             tracker_values=tracker_values,
             media=media,
             location=location,
+            weather=(
+                JournalWeather(text=payload.weather.text, condition=payload.weather.condition)
+                if payload.weather else None
+            ),
         )
         return self._repo.create_entry(entry)
 
@@ -292,6 +297,14 @@ class JournalService:
         else:
             location = existing.location
 
+        if "weather" in fields_set:
+            weather = (
+                JournalWeather(text=payload.weather.text.strip(), condition=payload.weather.condition)
+                if payload.weather is not None else None
+            )
+        else:
+            weather = existing.weather
+
         if "location" in fields_set and location is not None:
             tags = _with_city_tag(tags, location.place_name)
         self._ensure_tag_definitions(tags)
@@ -308,11 +321,21 @@ class JournalService:
             tracker_values=tracker_values,
             media=existing.media,
             location=location,
+            weather=weather,
         )
         saved = self._repo.update_entry(updated)
         if saved is None:
             raise NotFoundError(f"Journal entry '{entry_id}' not found")
         return saved
+
+    def apply_imported_weather(self, entry_id: str, weather: JournalWeather) -> JournalEntry | None:
+        """Set source-imported weather on an active entry without changing other fields."""
+        entry = self._repo.get_entry(entry_id)
+        if entry is None or entry.trashed_at_ms is not None:
+            return None
+        if entry.weather == weather:
+            return entry
+        return self._repo.update_entry(replace(entry, weather=weather))
 
     def _ensure_tag_definitions(self, names: list[str]) -> None:
         for name in names:

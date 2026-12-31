@@ -18,8 +18,9 @@ import {
   X,
 } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
-import { FanOutControls, TopBarAction, useFanOut } from "../../components/FanOutContext";
+import { FanOutControls, TopBarAction } from "../../components/FanOutContext";
 import { IconTile } from "../../components/IconTile";
+import { SubtopicStrip } from "../../components/SubtopicStrip";
 import { apiDelete, apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
 import { useI18n, type MessageKey } from "../../lib/i18n";
 import { downloadIcsEvent } from "../../lib/icsExport";
@@ -48,7 +49,6 @@ export function RecordsView({
   showToast,
 }: RecordsViewProps) {
   const { t } = useI18n();
-  const { closeFanOut } = useFanOut();
   const [summary, setSummary] = useState<RecordsSummary | null>(null);
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -213,33 +213,32 @@ export function RecordsView({
           showLabel={false}
           className="!h-10 !w-10"
           onClick={() => {
-            closeFanOut();
             openEditor(null);
           }}
         />
       </TopBarAction>
 
       <FanOutControls>
-        <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5">
+        <SubtopicStrip label={t("nav_records")}>
           <IconTile
             icon={Layers}
             label={t("records_all")}
+            size="sm"
             active={selectedType === "all"}
             badge={summary?.total}
             onClick={() => {
               setSelectedType("all");
-              closeFanOut();
             }}
           />
           <IconTile
             icon={AlertTriangle}
             label={t("records_expiring")}
+            size="sm"
             tone="warm"
             active={selectedType === "expiring"}
             badge={summary?.expiring_soon}
             onClick={() => {
               setSelectedType("expiring");
-              closeFanOut();
             }}
           />
           {(Object.entries(RECORD_META) as [RecordType, (typeof RECORD_META)[RecordType]][]).map(([type, meta]) => (
@@ -247,15 +246,15 @@ export function RecordsView({
               key={type}
               icon={meta.icon}
               label={recordTypeLabel(type)}
+              size="sm"
               active={selectedType === type}
               badge={summary?.by_type?.[type]}
               onClick={() => {
                 setSelectedType(type);
-                closeFanOut();
               }}
             />
           ))}
-        </div>
+        </SubtopicStrip>
       </FanOutControls>
 
       {loading ? (

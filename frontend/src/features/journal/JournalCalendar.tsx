@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
 import { useI18n, type MessageKey } from "../../lib/i18n";
@@ -46,6 +46,7 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
   const [mode, setMode] = useState<CalendarMode>("year");
   const [anchorDate, setAnchorDate] = useState(() => new Date(now.getFullYear(), now.getMonth(), now.getDate()));
   const [chooserDate, setChooserDate] = useState<string | null>(null);
+  const focusTargetRef = useRef<HTMLElement | null>(null);
 
   const entriesByDate = useMemo(() => {
     const map: Record<string, JournalEntry[]> = {};
@@ -59,6 +60,7 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
 
   const year = anchorDate.getFullYear();
   const month = anchorDate.getMonth();
+  const anchorIso = toIsoDate(year, month, anchorDate.getDate());
   const quarter = Math.floor(month / 3);
   const chooserEntries = chooserDate ? entriesByDate[chooserDate] || [] : [];
   const dateTitle = anchorDate.toLocaleDateString(dateLocale, { month: "long", day: "numeric", year: "numeric" });
@@ -67,6 +69,10 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
   const weekTitle = `${weekStart.toLocaleDateString(dateLocale, { month: "short", day: "numeric" })} – ${weekEnd.toLocaleDateString(dateLocale, { month: "short", day: "numeric", year: "numeric" })}`;
   const quarterTitle = `Q${quarter + 1} ${year}`;
   const title = mode === "day" ? dateTitle : mode === "week" ? weekTitle : mode === "month" ? anchorDate.toLocaleDateString(dateLocale, { month: "long", year: "numeric" }) : mode === "quarter" ? quarterTitle : String(year);
+
+  useEffect(() => {
+    focusTargetRef.current?.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+  }, [mode, anchorIso]);
 
   function chooseDate(iso: string) {
     const dayEntries = entriesByDate[iso] || [];
@@ -112,6 +118,9 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
             return (
               <button
                 key={iso}
+                ref={(element) => {
+                  if (iso === anchorIso) focusTargetRef.current = element;
+                }}
                 type="button"
                 aria-label={`${iso}${dayEntries.length ? `, ${dayEntries.length} ${t(dayEntries.length === 1 ? "calendar_entry" : "calendar_entries")}` : `, ${t("calendar_add_entry")}`}`}
                 onClick={() => chooseDate(iso)}
@@ -145,7 +154,13 @@ export function JournalCalendar({ entries, photosByEntryId, onOpenEntry, onAddEn
   function renderDayList(iso: string) {
     const dayEntries = entriesByDate[iso] || [];
     return (
-      <section key={iso} className="surface-card rounded-2xl p-4">
+      <section
+        key={iso}
+        ref={(element) => {
+          if (iso === anchorIso) focusTargetRef.current = element;
+        }}
+        className="surface-card rounded-2xl p-4"
+      >
         <h3 className="mb-3 text-sm font-semibold">{parseIsoDate(iso).toLocaleDateString(dateLocale, { weekday: "long", month: "long", day: "numeric" })}</h3>
         {dayEntries.length ? (
           <div className="space-y-2">

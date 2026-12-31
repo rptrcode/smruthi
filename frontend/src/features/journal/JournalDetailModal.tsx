@@ -16,6 +16,7 @@ import { useI18n } from "../../lib/i18n";
 import type { Attachment, JournalBook, JournalEntry, JournalTag } from "../../types/api";
 import { journalEntryLocalDate, journalEntryLocalTime } from "../../lib/journalTime";
 import { JournalTagChip } from "./JournalTagChip";
+import { JournalWeatherBadge } from "./JournalWeatherBadge";
 
 interface JournalDetailModalProps {
   entry: JournalEntry;
@@ -161,6 +162,8 @@ export function JournalDetailModal({
               {entry.body}
             </p>
           )}
+
+          {entry.weather && <JournalWeatherBadge weather={entry.weather} label={t("journal_weather")} />}
 
           {entry.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">

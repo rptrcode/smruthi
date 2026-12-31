@@ -4,10 +4,14 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Protocol
 
-from app.modules.imports.models import DiariumEntry, DiariumEntryTag, DiariumMedia, DiariumTag
-from app.modules.journal.models import JournalEntry
-from app.modules.journal.models import JournalTag, JournalTagKind
-from app.modules.journal.schemas import JournalEntryCreate
+from app.modules.imports.models import DiariumEntry, DiariumEntryTag, DiariumEvent, DiariumMedia, DiariumTag
+from app.modules.journal import (
+    JournalEntry,
+    JournalEntryCreate,
+    JournalTag,
+    JournalTagKind,
+    JournalWeather,
+)
 
 
 class DiariumEntryReader(Protocol):
@@ -19,10 +23,13 @@ class DiariumEntryReader(Protocol):
 
     def iter_entry_tags(self, source_path: Path) -> Iterator[DiariumEntryTag]: ...
 
+    def iter_events(self, source_path: Path) -> Iterator[DiariumEvent]: ...
+
 
 class JournalEntryGateway(Protocol):
     def get_entry(self, database_path: Path, entry_id: str) -> JournalEntry | None: ...
     def create_entry(self, database_path: Path, payload: JournalEntryCreate) -> JournalEntry: ...
+    def apply_imported_weather(self, database_path: Path, entry_id: str, weather: JournalWeather) -> JournalEntry | None: ...
 
 
 class MediaAttachmentGateway(Protocol):

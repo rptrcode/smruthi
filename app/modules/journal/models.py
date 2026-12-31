@@ -49,6 +49,12 @@ class EntryLocation:
 
 
 @dataclass(frozen=True)
+class JournalWeather:
+    text: str
+    condition: str | None = None
+
+
+@dataclass(frozen=True)
 class JournalEntry:
     id: str
     journal_id: str
@@ -62,3 +68,4 @@ class JournalEntry:
     tracker_values: list[JournalTrackerValue] = field(default_factory=list)
     location: EntryLocation | None = None
     trashed_at_ms: int | None = None
+    weather: JournalWeather | None = None

@@ -34,3 +34,13 @@ class TagImportSummaryOut(BaseModel):
     updated_entry_count: int = Field(ge=0)
     skipped_missing_entry_count: int = Field(ge=0)
     dry_run: bool
+
+
+class EventImportSummaryOut(BaseModel):
+    model_config = ConfigDict(frozen=True, from_attributes=True)
+
+    source_count: int = Field(ge=0)
+    updated_entry_count: int = Field(ge=0)
+    skipped_missing_entry_count: int = Field(ge=0)
+    skipped_empty_count: int = Field(ge=0)
+    dry_run: bool

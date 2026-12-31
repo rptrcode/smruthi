@@ -17,12 +17,19 @@ from app.modules.imports.interfaces import (
 from app.modules.imports.models import (
     DiariumEntry,
     DiariumEntryTag,
+    DiariumEvent,
+    EventImportSummary,
     EntryImportSummary,
     MediaImportSummary,
     TagImportSummary,
 )
-from app.modules.journal.schemas import EntryLocationSchema, JournalEntryCreate
-from app.modules.journal.models import JournalTag, JournalTagKind
+from app.modules.journal import (
+    EntryLocationSchema,
+    JournalEntryCreate,
+    JournalTag,
+    JournalTagKind,
+    JournalWeather,
+)
 
 logger = logging.getLogger(__name__)
 _DOTNET_EPOCH = datetime(1, 1, 1, tzinfo=timezone.utc)
@@ -357,6 +364,62 @@ class DiariumTagImportService:
             already_present_tag_count=already_present_tag_count,
             updated_entry_count=updated_entry_count,
             skipped_missing_entry_count=skipped_missing_entry_count,
+            dry_run=not apply,
+        )
+
+
+class DiariumEventImportService:
+    """Import Diarium weather snapshots into structured Journal entry metadata."""
+
+    def __init__(self, reader: DiariumEntryReader, journal: JournalEntryGateway) -> None:
+        self._reader = reader
+        self._journal = journal
+
+    def import_events(
+        self, *, source_path: Path, database_path: Path, apply: bool = False
+    ) -> EventImportSummary:
+        source_count = skipped_missing_entry_count = skipped_empty_count = 0
+        grouped: dict[int, list[DiariumEvent]] = {}
+        for event in self._reader.iter_events(source_path):
+            source_count += 1
+            if event.event_type != 0:
+                raise ValueError(f"Unsupported Diarium event type {event.event_type}.")
+            if not event.content:
+                skipped_empty_count += 1
+                continue
+            grouped.setdefault(event.entry_source_id, []).append(event)
+
+        updated_entry_count = 0
+        for source_entry_id, events in grouped.items():
+            if len(events) > 1:
+                raise ValueError(
+                    f"Diarium Entry ID {source_entry_id} has multiple weather events, "
+                    "which the current Journal weather model cannot represent."
+                )
+            entry_id = f"diarium-{source_entry_id}"
+            entry = self._journal.get_entry(database_path, entry_id)
+            if entry is None or entry.trashed_at_ms is not None:
+                skipped_missing_entry_count += len(events)
+                continue
+            event = events[0]
+            weather = JournalWeather(text=event.content, condition=event.tag)
+            if entry.weather == weather:
+                continue
+            updated_entry_count += 1
+            if apply:
+                self._journal.apply_imported_weather(database_path, entry_id, weather)
+
+        logger.info(
+            "Diarium Events import inspected %d rows, updated %d entries, skipped %d missing parents, "
+            "skipped %d empty events, dry_run=%s",
+            source_count, updated_entry_count, skipped_missing_entry_count,
+            skipped_empty_count, not apply,
+        )
+        return EventImportSummary(
+            source_count=source_count,
+            updated_entry_count=updated_entry_count,
+            skipped_missing_entry_count=skipped_missing_entry_count,
+            skipped_empty_count=skipped_empty_count,
             dry_run=not apply,
         )
 

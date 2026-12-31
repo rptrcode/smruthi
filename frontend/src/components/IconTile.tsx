@@ -7,7 +7,7 @@ interface IconTileProps {
   active?: boolean;
   badge?: number;
   tone?: "default" | "accent" | "warm" | "danger";
-  size?: "md" | "lg";
+  size?: "sm" | "md" | "lg";
   showLabel?: boolean;
   disabled?: boolean;
   onClick?: () => void;
@@ -32,13 +32,19 @@ export function IconTile({
   const renderLabel = showLabel && showIconLabels;
 
   const sizeClass = renderLabel
-    ? "min-h-[3.35rem] w-full sm:w-auto sm:min-w-[4.25rem] flex-col gap-0.5 rounded-xl px-1.5 py-1.5"
-    : size === "lg"
+    ? size === "sm"
+      ? "min-h-[3.35rem] min-w-[3.5rem] max-w-[5.5rem] shrink-0 flex-col gap-0.5 rounded-xl px-1.5 py-1.5"
+      : "min-h-[3.35rem] w-full sm:w-auto sm:min-w-[4.25rem] flex-col gap-0.5 rounded-xl px-1.5 py-1.5"
+    : size === "sm"
+      ? "h-11 w-11 rounded-xl"
+      : size === "lg"
       ? "h-12 w-12 rounded-2xl"
       : "h-11 w-11 rounded-xl";
   const iconClass = renderLabel
     ? "h-5 w-5 shrink-0"
-    : size === "lg"
+    : size === "sm"
+      ? "h-[18px] w-[18px]"
+      : size === "lg"
       ? "h-6 w-6"
       : "h-[22px] w-[22px]";
 
