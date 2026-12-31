@@ -40,6 +40,8 @@ def test_owner_auth_provision_sign_in_protect_and_sign_out(
         ):
             assert client.get(path).status_code == 401, f"Expected 401 on {path}"
 
+        assert client.post("/api/system/restart", json={}).status_code == 401
+
         # Wrong password rejected
         bad = client.post("/api/auth/sign-in", json={"password": "wrong-password-attempt"})
         assert bad.status_code == 401

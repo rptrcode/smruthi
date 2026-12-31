@@ -170,6 +170,12 @@ pwa_update_available: Update available
 pwa_update_summary: Reload to get the latest Smruthi PWA.
 pwa_reload: Reload
 pwa_dismiss: Dismiss update
+backend_restart_available: Backend update ready
+backend_restart_summary: Restart the service to load changed backend files.
+backend_restart_action: Reload service
+backend_restart_pending: Restarting…
+backend_restart_waiting: The app will reload when the service is back.
+backend_restart_failed: Could not restart the service. Try again or check the host.
 search_all_placeholder: Search journal, records, books, tasks, habits…
 search_hint: Type to search across all your Smruthi memories, vault records, books, tasks, and habits.
 searching: Searching…

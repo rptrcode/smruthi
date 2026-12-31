@@ -1,6 +1,6 @@
 smruthi.siritech.cc {
     @smruthi {
-        path / /share-target /assets/* /icons/* /manifest.webmanifest /sw.js /workbox-*.js /api/health /api/auth/status /api/auth/sign-in /api/auth/sign-out /api/journal/books /api/journal/cities /api/journal/reverse-geocode /api/journal/entries /api/journal/entries/* /api/journal/tags /api/journal/tags/* /api/task-projects /api/task-projects/* /api/task-labels /api/task-labels/* /api/tasks /api/tasks/* /api/habits /api/habits/* /api/records /api/records/* /api/books /api/books/* /api/search /api/settings /api/settings/* /api/media /api/media/* /api/voice-notes /api/voice-notes/* /api/push/* /api/backups/status
+        path / /share-target /assets/* /icons/* /manifest.webmanifest /sw.js /workbox-*.js /api/health /api/auth/status /api/auth/sign-in /api/auth/sign-out /api/system/backend-status /api/system/restart /api/journal/books /api/journal/cities /api/journal/reverse-geocode /api/journal/entries /api/journal/entries/* /api/journal/tags /api/journal/tags/* /api/task-projects /api/task-projects/* /api/task-labels /api/task-labels/* /api/tasks /api/tasks/* /api/habits /api/habits/* /api/records /api/records/* /api/books /api/books/* /api/search /api/settings /api/settings/* /api/media /api/media/* /api/voice-notes /api/voice-notes/* /api/push/* /api/backups/status
     }
 
     handle @smruthi {

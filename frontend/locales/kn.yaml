@@ -170,6 +170,12 @@ pwa_update_available: ನವೀಕರಣ ಲಭ್ಯವಿದೆ
 pwa_update_summary: ಹೊಸ ಸ್ಮೃತಿ PWA ಪಡೆಯಲು ಮರುಲೋಡ್ ಮಾಡಿ.
 pwa_reload: ಮರುಲೋಡ್
 pwa_dismiss: ನವೀಕರಣವನ್ನು ಮುಚ್ಚಿ
+backend_restart_available: ಬ್ಯಾಕೆಂಡ್ ನವೀಕರಣ ಸಿದ್ಧವಾಗಿದೆ
+backend_restart_summary: ಬದಲಾದ ಬ್ಯಾಕೆಂಡ್ ಫೈಲ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸೇವೆಯನ್ನು ಮರುಪ್ರಾರಂಭಿಸಿ.
+backend_restart_action: ಸೇವೆ ಮರುಪ್ರಾರಂಭಿಸಿ
+backend_restart_pending: ಮರುಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ…
+backend_restart_waiting: ಸೇವೆ ಮರಳಿದಾಗ ಆಪ್ ಮರುಲೋಡ್ ಆಗುತ್ತದೆ.
+backend_restart_failed: ಸೇವೆಯನ್ನು ಮರುಪ್ರಾರಂಭಿಸಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಹೋಸ್ಟ್ ಪರಿಶೀಲಿಸಿ.
 search_all_placeholder: ದಿನಚರಿ, ದಾಖಲೆ, ಪುಸ್ತಕ, ಕಾರ್ಯ, ಅಭ್ಯಾಸ ಹುಡುಕಿ…
 search_hint: ನಿಮ್ಮ ಸ್ಮೃತಿಗಳು, ದಾಖಲೆಗಳು, ಪುಸ್ತಕಗಳು, ಕಾರ್ಯಗಳು ಮತ್ತು ಅಭ್ಯಾಸಗಳಲ್ಲಿ ಹುಡುಕಲು ಟೈಪ್ ಮಾಡಿ.
 searching: ಹುಡುಕಲಾಗುತ್ತಿದೆ…

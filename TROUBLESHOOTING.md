@@ -29,6 +29,13 @@ Record resolved non-trivial bugs, dependency conflicts, Android/device quirks, a
 - **Fix:** Deploy the updated [deploy/oci/Smruthi.Caddyfile](deploy/oci/Smruthi.Caddyfile) to `/etc/caddy/smruthi/Smruthi.Caddyfile` on `colorcode-vm`, run `sudo caddy validate --config /etc/caddy/Caddyfile`, and run `sudo systemctl reload caddy`.
 - **Prevention / Verification:** After adding any new `/api/<module>` route, confirm `tests/test_caddy_routes.py` passes, deploy `Smruthi.Caddyfile` to OCI, and verify `curl -s -o /dev/null -w "%{http_code}\n" https://smruthi.siritech.cc/api/<module>` returns `401` (not `404`).
 
+## Public hostname does not resolve from the workspace shell
+
+- **Symptoms:** Local `curl https://smruthi.siritech.cc/...` reports `Could not resolve host`, or the workspace blocks direct outbound DNS/network access, while `ssh colorcode-vm` succeeds.
+- **Root Cause:** The workspace execution environment may restrict direct DNS or network access. This does not establish that the public app or Caddy is unavailable.
+- **Fix:** Use the configured OCI SSH alias to make the same HTTPS request from the edge host, for example `ssh colorcode-vm 'curl -fsS https://smruthi.siritech.cc/api/health'`. Check route status codes and asset hashes there. The OCI host runs Caddy. The API process is the desktop user service `smruthi-api.service`.
+- **Prevention / Verification:** When a direct local public request fails, try the `colorcode-vm` SSH path before reporting deployment blocked. If SSH itself is blocked by the sandbox, retry the authorized check with elevated access. Record which host performed each public verification in `docs/operations.md`.
+
 ---
 
 ## Android camera photo capture silently fails to attach in Journal / Records / Books / Tasks

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "./components/AppShell";
 import { AuthGate } from "./components/AuthGate";
+import { BackendRestartBanner } from "./components/BackendRestartBanner";
 import { PwaUpdateBanner } from "./components/PwaUpdateBanner";
 import { UniversalSearchModal } from "./components/UniversalSearchModal";
 import { BooksView } from "./features/books/BooksView";
@@ -51,6 +52,7 @@ export function App() {
   }>({});
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [healthOnline, setHealthOnline] = useState(true);
+  const [backendStatus, setBackendStatus] = useState<{ restart_required: boolean; restart_supported: boolean } | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -123,6 +125,28 @@ export function App() {
     void bootstrap();
     return () => setOnUnauthorized(null);
   }, [bootstrap]);
+
+  useEffect(() => {
+    if (!authStatus?.owner_provisioned || !authStatus.authenticated) {
+      setBackendStatus(null);
+      return;
+    }
+    let stopped = false;
+    const checkBackendStatus = async () => {
+      try {
+        const status = await apiGet<{ restart_required: boolean; restart_supported: boolean }>("/api/system/backend-status");
+        if (!stopped) setBackendStatus(status);
+      } catch {
+        if (!stopped) setBackendStatus(null);
+      }
+    };
+    void checkBackendStatus();
+    const interval = window.setInterval(() => void checkBackendStatus(), 30_000);
+    return () => {
+      stopped = true;
+      window.clearInterval(interval);
+    };
+  }, [authStatus?.authenticated, authStatus?.owner_provisioned]);
 
   useEffect(() => {
     if (settings.theme !== "system" || !window.matchMedia) return;
@@ -293,6 +317,7 @@ export function App() {
       />
 
       <PwaUpdateBanner />
+      {authStatus?.owner_provisioned && authStatus.authenticated && <BackendRestartBanner status={backendStatus} />}
     </I18nProvider>
   );
 }

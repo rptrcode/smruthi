@@ -24,7 +24,7 @@ from app.core.exceptions import (
     NotFoundError,
     SignInThrottledError,
 )
-from app.modules import auth, backups, books, habits, journal, media, push, records, search, settings, tasks
+from app.modules import auth, backups, books, habits, journal, media, push, records, search, settings, system, tasks
 from app.modules.push.service import dispatch_due_reminders
 
 
@@ -54,6 +54,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.config = config
     application.state.database_path = path
     application.state.user_settings_path = path.parent / "user-settings.yaml"
+    application.state.backend_lifecycle = system.BackendLifecycleService(ROOT_DIR)
     application.state.auth = auth.configure_auth(
         path,
         enabled=config.auth.enabled,
@@ -108,6 +109,7 @@ app.include_router(settings.router, dependencies=owner_guard)
 app.include_router(media.router, dependencies=owner_guard)
 app.include_router(push.router, dependencies=owner_guard)
 app.include_router(backups.router, dependencies=owner_guard)
+app.include_router(system.router)
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 FRONTEND_DIST_DIR = ROOT_DIR / "frontend" / "dist"

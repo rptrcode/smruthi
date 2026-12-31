@@ -2,7 +2,7 @@
 
 Authoritative architecture blueprint for **ಸ್ಮೃತಿ (Smruthi)**: a single-owner, self-hosted personal journal, memory vault, book tracker, task organizer, and habit app.
 
-Smruthi uses a **unified Progressive Web App (PWA)** as its single primary client across desktop and mobile, backed by a desktop-hosted modular FastAPI + SQLite monolith exposed over HTTPS via an OCI Caddy reverse proxy. See [ADR 004](adr/004-pwa-primary-client.md) for the PWA consolidation decision, [ADR 005](adr/005-yaml-preferences-and-locales.md) for YAML preferences and locale catalogs, and [the roadmap](roadmap.md#59-full-fledged-pwa-replacing-android-client) for Phase 5.9 rollout status.
+Smruthi uses a **unified Progressive Web App (PWA)** as its single primary client across desktop and mobile, backed by a desktop-hosted modular FastAPI + SQLite monolith exposed over HTTPS via an OCI Caddy reverse proxy. See [ADR 004](adr/004-pwa-primary-client.md) for the PWA consolidation decision, [ADR 005](adr/005-yaml-preferences-and-locales.md) for YAML preferences and locale catalogs, [ADR 008](adr/008-owner-triggered-api-restart.md) for owner-triggered API reloads, and [the roadmap](roadmap.md#59-full-fledged-pwa-replacing-android-client) for Phase 5.9 rollout status.
 
 > **Development policy (pre-live data):** Smruthi is in active pre-release development. Update schemas, FastAPI contracts, and PWA code cleanly together without backward-compatibility shims or incremental SQLite migrations until a live-data release gate is declared.
 
@@ -40,7 +40,10 @@ flowchart LR
             Domain["Domain Modules\nJournal · Records · Books\nTasks · Habits · Search"]:::service
             MediaSvc["Media & Voice Service\nEXIF GPS · Thumbnails\nfaster-whisper"]:::service
             PushSvc["Push & Reminder Scheduler\n(VAPID, Phase 5.9C)"]:::service
+            Lifecycle["System Lifecycle\nBackend source drift"]:::service
         end
+
+        Systemd["systemd --user\nsmruthi-api.service"]:::gateway
 
         subgraph Persistence["Persistence & Config"]
             DB[("SQLite\ndata/smruthi_core.db")]:::store
@@ -64,6 +67,8 @@ flowchart LR
     Tunnel --> AuthGuard
     AuthGuard --> Domain
     AuthGuard --> MediaSvc
+    AuthGuard --> Lifecycle
+    Lifecycle -.->|Schedules delayed restart| Systemd
     Domain --> DB
     Domain --> Config
     MediaSvc --> DB
@@ -92,7 +97,7 @@ flowchart LR
 | Component | Location | Responsibility |
 |---|---|---|
 | **Web PWA (Desktop & Mobile)** | `frontend/` (React + TypeScript + Vite + `vite-plugin-pwa` built to `frontend/dist/`, served by FastAPI) | Single installable rich visual client for desktop and phone: Journal, Records, Books, Tasks, Habits, Voice Notes, Universal Search, Settings, offline `IndexedDB` cache/sync, Web Push reminders, `.ics` calendar export, and Android Share Target. |
-| **FastAPI Monolith** | `app/` (`smruthi-api.service`, `127.0.0.1:9170`) | Source of truth for domain rules, owner auth, REST contracts, SQLite persistence, media storage/thumbnails, city geocoding cache, voice transcription orchestration, and backup status. |
+| **FastAPI Monolith** | `app/` (`smruthi-api.service`, `127.0.0.1:9170`) | Source of truth for domain rules, owner auth, REST contracts, SQLite persistence, media storage/thumbnails, city geocoding cache, voice transcription orchestration, backup status, and owner-triggered reload when backend Python source changes. |
 | **Reverse SSH Tunnel** | `deploy/desktop/smruthi-tunnel.service` | Keeps a hardened `smruthi-tunnel` SSH forward open from desktop `127.0.0.1:9170` to OCI loopback `127.0.0.1:19170`. |
 | **OCI Caddy Edge** | `deploy/oci/Smruthi.Caddyfile` | Terminates automatic HTTPS for `smruthi.siritech.cc` and enforces a strict path allowlist (verified by `tests/test_caddy_routes.py`), returning `404` for unlisted paths. |
 | **Legacy Android Client (Frozen)** | `android/` | Retained untouched as a temporary fallback until Phase 5.9D phone acceptance passes, then removed. No new features target `android/`. |
@@ -123,6 +128,7 @@ Each feature module follows a strict internal boundary:
 | Module | HTTP Prefix | Ownership & Public Contracts |
 |---|---|---|
 | `auth` | `/api/auth/*` | Single-owner password credential, Bearer session tokens, sign-in throttling, `require_owner` FastAPI dependency, and CLI owner provisioning (`app/modules/auth/__main__.py`). |
+| `system` | `/api/system/*` | Compares current `app/**/*.py` source with the process startup snapshot and schedules a delayed restart of the fixed `smruthi-api.service` user unit. Restart requires a valid owner Bearer session and is enabled only by the service environment. This module has no database repository because it owns no persisted domain data. |
 | `journal` | `/api/journal/*` | Journal books, dated entries (legacy local date/time labels plus optional canonical UTC instants for imported entries), optional structured weather text/condition, reusable tag and numeric tracker definitions (`journal_tags`), per-entry tracker values (`journal_entry_tracker_values`), colored tags, recoverable Trash (`trashed_at`), canonical city tags, cached Nominatim city search (`city_search.py`, `geocoding.py`), and public contracts for import and photo-GPS location updates. |
 | `tasks` | `/api/task-projects/*`, `/api/task-labels/*`, `/api/tasks/*` | Projects (`idea`/`active`/`paused`/`completed`), bulk project outline capture, tasks, ordered subtasks, labels, priorities (`P1`–`P4`), recurrence, reminder times, and `source_entry_id` links to Journal notes. |
 | `habits` | `/api/habits/*` | Daily habits and idempotent 7-day date check-ins. |
@@ -161,7 +167,8 @@ Each feature module follows a strict internal boundary:
 
 ## 4. Security & Authentication Architecture
 
-- **Single-Owner Auth:** All feature routers except `/api/health` and `/api/auth/*` are protected by `owner_guard = [Depends(auth.require_owner)]`. Sign-in enforces rate limiting (`SignInThrottledError`) and issues opaque Bearer session tokens with configurable TTL (`auth.session_hours`).
+- **Single-Owner Auth:** Feature routers except `/api/health`, `/api/auth/*`, and the non-sensitive `/api/system/backend-status` are protected by `owner_guard = [Depends(auth.require_owner)]`. The restart operation performs its own mandatory owner-session check. Sign-in enforces rate limiting (`SignInThrottledError`) and issues opaque Bearer session tokens with configurable TTL (`auth.session_hours`).
+- **Service Restart Control:** `/api/system/restart` explicitly verifies a current owner session even if normal API auth is disabled. The PWA only exposes the action when the owner is signed in and the service reports backend source drift. The API schedules a three-second systemd user timer for the fixed service name so the HTTP response can finish before the manager restarts the process. Deployment must opt in with `SMRUTHI_SERVICE_RESTART_ENABLED=true`.
 - **PWA Session Persistence (Phase 5.9A):** The PWA persists the owner Bearer token in `localStorage` (replacing `sessionStorage`) so closing and reopening the installed standalone PWA on mobile does not force re-login. Optional WebAuthn/Passkey unlock is tracked as a follow-on.
 - **Network Edge Hardening:** The desktop API binds strictly to `127.0.0.1:9170` and is only reachable publicly through OCI Caddy (`smruthi.siritech.cc`) over automatic HTTPS. Caddy enforces an explicit route allowlist (`deploy/oci/Smruthi.Caddyfile`) verified by automated tests (`tests/test_caddy_routes.py`), including `/manifest.webmanifest` and `/sw.js` in Phase 5.9A.
 - **Web Push Security (Phase 5.9C):** Push subscriptions are authenticated per-owner, signed with server-held VAPID keys in `config.yaml`, and push payloads carry minimal metadata to avoid leaking private journal text through push relays.
@@ -174,7 +181,7 @@ The frontend is a **React + TypeScript + Vite + Tailwind CSS + `lucide-react` + 
 
 ### Frontend Module Structure (`frontend/src/`)
 
-- **App Shell & Components (`frontend/src/components/`):** `AppShell.tsx` (responsive desktop sidebar + mobile bottom nav, with a slim brand row, primary toolbar row, and persistent single-line horizontally scrollable module subtopic row + toast), `SubtopicStrip.tsx` for consistent no-wrap module controls, `AuthGate.tsx`, `UniversalSearchModal.tsx`, and `PwaUpdateBanner.tsx`.
+- **App Shell & Components (`frontend/src/components/`):** `AppShell.tsx` (responsive desktop sidebar + mobile bottom nav, with a slim brand row, primary toolbar row, wrapping module subtopic controls, and toast), `SubtopicStrip.tsx` for shared module controls, `AuthGate.tsx`, `UniversalSearchModal.tsx`, `PwaUpdateBanner.tsx`, and owner-visible `BackendRestartBanner.tsx` when backend source changes need a service restart.
 - **Shared Core (`frontend/src/lib/`, `frontend/src/types/`):** Typed `apiClient.ts` (`localStorage` persistent Bearer auth, `apiGet`/`apiPost`/`apiPut`/`apiDelete`/`apiUpload`/`apiFetchBlobUrl`) and shared API schemas in `types/api.ts`.
 - **Feature Modules (`frontend/src/features/<feature>/`):** Typed React components & hooks mirroring backend modules (`journal` with bundled Leaflet OSM Map/Calendar/City/Trash, `records`, `books`, `tasks`, `habits`, `voice`, `settings`).
 
@@ -287,6 +294,11 @@ flowchart LR
 1. The Settings view sends validated preference changes through `/api/settings`.
 2. The settings service uses its repository Protocol to merge shipped YAML defaults with owner overrides and atomically persist the updated override file.
 3. The API response becomes the client session state. Local storage retains only startup/offline display caches, not the source of truth.
+
+### Owner-Triggered Backend Reload
+1. The system lifecycle service captures a content fingerprint of `app/**/*.py` at API startup and reports only whether the current source differs.
+2. The signed-in PWA polls `/api/system/backend-status` and displays a restart control only when source drift exists and the deployment opted into managed restarts.
+3. The owner POSTs `/api/system/restart`. The backend schedules the fixed user service restart through a delayed systemd timer, and the PWA reloads after health checks observe the process restart and recovery.
 
 ---
 
@@ -401,3 +413,4 @@ flowchart LR
 | [ADR 005](adr/005-yaml-preferences-and-locales.md) | YAML user preferences and locale catalogs | Stores preference defaults and owner overrides in YAML, bundles Kannada and English UI copy as YAML locale catalogs, and keeps algorithmic invariants in code. |
 | [ADR 006](adr/006-diarium-entry-import-and-utc-time.md) | Table-by-table Diarium import and UTC instants | Maps source tables through Journal and Media contracts, keeps the source database read-only, and defers a general portable archive contract. |
 | [ADR 007](adr/007-journal-tag-catalog-and-trackers.md) | Journal tag catalog and numeric trackers | Adds reusable Journal-owned tag/tracker definitions, keeps entry tag labels stable, stores editable numeric tracker values, and maps Diarium relationships through the Journal contract. |
+| [ADR 008](adr/008-owner-triggered-api-restart.md) | Owner-triggered API restart from the PWA | Detects backend source drift and allows a signed-in owner to schedule a delayed restart of the fixed systemd user service. |

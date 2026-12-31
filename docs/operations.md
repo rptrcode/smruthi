@@ -1,6 +1,24 @@
 # Operations
 
+The PWA can offer an authenticated owner a backend restart action when `app/**/*.py` source has changed since API startup. The desktop user unit must set `SMRUTHI_SERVICE_RESTART_ENABLED=true`. The API schedules a delayed restart through the user systemd manager, and the PWA reloads after health checks observe recovery. This control is limited to `smruthi-api.service`; deployments using another process manager must leave the feature disabled. The route also needs to remain in the OCI Caddy allowlist and pass `tests/test_caddy_routes.py`.
+
+On 2027-01-01, deployed the owner-triggered backend reload. Installed the updated desktop `smruthi-api.service` unit with restart support enabled, reloaded the user manager, and restarted the API. Deployed the Caddy allowlist to `colorcode-vm`, kept `/etc/caddy/smruthi/Smruthi.Caddyfile.bak-20270101-backend-reload`, validated the full Caddy configuration, and reloaded Caddy. From the OCI host, public `/api/health` and `/api/system/backend-status` returned 200, unauthenticated `POST /api/system/restart` returned 401, and `/` returned 200. Public JavaScript and CSS SHA-256 hashes matched `frontend/dist`. The owner then changed backend source, saw the PWA restart prompt, tapped it, and confirmed Smruthi returned. The desktop service is active and both local and public backend status now report `restart_required: false`. Public checks were run from `colorcode-vm` because workspace-shell DNS is restricted.
+
+
 ## Desktop and OCI
+
+### Deployment and public verification
+
+The FastAPI API and PWA run on the desktop host under the user-level `smruthi-api.service`. OCI `colorcode-vm` runs Caddy and forwards allowed routes through the reverse SSH tunnel. A local workspace shell may be unable to resolve the public hostname even while the service is healthy. Use the configured SSH alias to check the public deployment from OCI instead of treating local DNS failure as an application failure:
+
+```sh
+ssh colorcode-vm 'curl -fsS https://smruthi.siritech.cc/api/health'
+ssh colorcode-vm 'curl -sS -o /dev/null -w "%{http_code}\n" https://smruthi.siritech.cc/api/settings'
+```
+
+The unauthenticated settings request should return `401`. For an app deployment, install the checked-in desktop unit to `~/.config/systemd/user/smruthi-api.service` when its definition changed, run `systemctl --user daemon-reload`, restart the API when backend code or process-loaded assets changed, and verify local health. Then check public health and a changed API route or PWA asset through `colorcode-vm`. Compare public hashed JavaScript and CSS SHA-256 values with `frontend/dist` for frontend changes.
+
+For Caddy changes, copy the app's OCI Caddyfile to a temporary path on `colorcode-vm`, validate that candidate, preserve a backup of its configured live Caddyfile, install the candidate, validate `/etc/caddy/Caddyfile`, reload Caddy, and verify `systemctl is-active caddy`. If full validation fails, restore the backup before exiting. Run public route checks from `colorcode-vm` after the reload.
 
 On 2026-12-31, deployed the PWA mobile shell viewport, safe-area, and auto-hiding Journal subtopic row updates. The row collapses while scrolling down on narrow screens and returns while scrolling up, with keyboard focus and reduced-motion behavior preserved. It stays open near the page end to avoid scroll-height feedback and repeated flicker. The desktop API restarted successfully, the shared OCI tunnel remained active, public `/api/health` returned 200, and the public JavaScript and CSS asset hashes matched the local production build. The public health check briefly returned 502 while the API was restarting, then recovered. On-device scroll acceptance remains pending.
 

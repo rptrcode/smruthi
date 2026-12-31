@@ -55,7 +55,12 @@ export class ApiError extends Error {
 }
 
 function isOnlineOnlyPath(path: string): boolean {
-  return path.startsWith("/api/auth/") || path.startsWith("/api/journal/cities") || path === "/api/health";
+  return (
+    path.startsWith("/api/auth/") ||
+    path.startsWith("/api/journal/cities") ||
+    path.startsWith("/api/system/") ||
+    path === "/api/health"
+  );
 }
 
 function isNetworkFailure(err: unknown): boolean {
