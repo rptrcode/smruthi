@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { apiGet } from "../lib/apiClient";
+import { useI18n, type MessageKey } from "../lib/i18n";
 import type { SearchEntityType, SearchHit, SearchResponse } from "../types/api";
 
 interface UniversalSearchModalProps {
@@ -18,16 +19,17 @@ interface UniversalSearchModalProps {
   onSelectHit: (hit: SearchHit) => void;
 }
 
-const ENTITY_META: Record<SearchEntityType, { label: string; icon: typeof NotebookPen; color: string }> = {
-  journal: { label: "Journal", icon: NotebookPen, color: "text-amber-500 bg-amber-500/15" },
-  record: { label: "Records", icon: Archive, color: "text-emerald-500 bg-emerald-500/15" },
-  book: { label: "Books", icon: BookOpen, color: "text-indigo-500 bg-indigo-500/15" },
-  book_note: { label: "Highlights", icon: Quote, color: "text-violet-500 bg-violet-500/15" },
-  task: { label: "Tasks", icon: CheckSquare, color: "text-sky-500 bg-sky-500/15" },
-  habit: { label: "Habits", icon: Flame, color: "text-rose-500 bg-rose-500/15" },
+const ENTITY_META: Record<SearchEntityType, { labelKey: MessageKey; icon: typeof NotebookPen; color: string }> = {
+  journal: { labelKey: "search_entity_journal", icon: NotebookPen, color: "text-amber-500 bg-amber-500/15" },
+  record: { labelKey: "search_entity_records", icon: Archive, color: "text-emerald-500 bg-emerald-500/15" },
+  book: { labelKey: "search_entity_books", icon: BookOpen, color: "text-indigo-500 bg-indigo-500/15" },
+  book_note: { labelKey: "search_entity_highlights", icon: Quote, color: "text-violet-500 bg-violet-500/15" },
+  task: { labelKey: "search_entity_tasks", icon: CheckSquare, color: "text-sky-500 bg-sky-500/15" },
+  habit: { labelKey: "search_entity_habits", icon: Flame, color: "text-rose-500 bg-rose-500/15" },
 };
 
 export function UniversalSearchModal({ open, onClose, onSelectHit }: UniversalSearchModalProps) {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<SearchResponse | null>(null);
@@ -107,7 +109,7 @@ export function UniversalSearchModal({ open, onClose, onSelectHit }: UniversalSe
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search journal, records, books, tasks, habits…"
+            placeholder={t("search_all_placeholder")}
             className="w-full bg-transparent text-base outline-none placeholder:text-[var(--text-muted)]"
           />
           <button
@@ -122,17 +124,17 @@ export function UniversalSearchModal({ open, onClose, onSelectHit }: UniversalSe
         <div className="overflow-y-auto p-3">
           {!query.trim() && (
             <div className="py-10 text-center text-sm text-[var(--text-muted)]">
-              Type to search across all your Smruthi memories, vault records, books, tasks, and habits.
+              {t("search_hint")}
             </div>
           )}
 
           {loading && (
-            <div className="py-8 text-center text-sm text-[var(--text-muted)]">Searching…</div>
+            <div className="py-8 text-center text-sm text-[var(--text-muted)]">{t("searching")}</div>
           )}
 
           {!loading && results && results.total === 0 && (
             <div className="py-10 text-center text-sm text-[var(--text-muted)]">
-              No matches found for “{results.query}”.
+              {t("search_no_matches").replace("{query}", results.query)}
             </div>
           )}
 
@@ -147,7 +149,7 @@ export function UniversalSearchModal({ open, onClose, onSelectHit }: UniversalSe
                     <div key={type}>
                       <div className="mb-1.5 flex items-center gap-2 px-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                         <Icon className="h-3.5 w-3.5" />
-                        <span>{meta.label}</span>
+                        <span>{t(meta.labelKey)}</span>
                       </div>
                       <div className="space-y-1">
                         {hits.map((hit) => {
@@ -169,7 +171,7 @@ export function UniversalSearchModal({ open, onClose, onSelectHit }: UniversalSe
                               }`}
                             >
                               <div className="min-w-0 flex-1">
-                                <div className="truncate text-sm font-semibold">{hit.title || "(Untitled)"}</div>
+                                <div className="truncate text-sm font-semibold">{hit.title || t("search_untitled")}</div>
                                 {(hit.subtitle || hit.snippet) && (
                                   <div className="mt-0.5 line-clamp-1 text-xs text-[var(--text-muted)]">
                                     {hit.subtitle}

@@ -180,11 +180,11 @@ export function TasksView({
   }
 
   async function handleDeleteTask(task: TaskItem) {
-    if (!window.confirm(`Delete task “${task.title}”?`)) return;
+    if (!window.confirm(t("tasks_delete_confirm").replace("{title}", task.title))) return;
     try {
       await apiDelete(`/api/tasks/${encodeURIComponent(task.id)}`);
       setTasks((prev) => prev.filter((t) => t.id !== task.id));
-      showToast("Task deleted");
+      showToast(t("tasks_deleted"));
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Delete failed");
     }
@@ -239,7 +239,7 @@ export function TasksView({
       setTaskSourceEntryId(null);
       setTaskSubtasksRaw("");
       setShowNewTask(false);
-      showToast("Task created");
+      showToast(t("tasks_created"));
       await loadData();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to create task");
@@ -271,7 +271,7 @@ export function TasksView({
       setOutlineDesc("");
       setOutlineLines("");
       setShowOutlineModal(false);
-      showToast("Project outline created");
+      showToast(t("tasks_outline_created"));
       await loadData();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Outline creation failed");
@@ -378,7 +378,7 @@ export function TasksView({
                         void handleAddSubtask(task.id);
                       }
                     }}
-                    placeholder="Add subtask…"
+                    placeholder={t("tasks_subtask_placeholder")}
                     className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs outline-none"
                   />
                   <button
@@ -405,10 +405,10 @@ export function TasksView({
                     date: task.due_date!,
                     time: task.reminder_time,
                   });
-                  showToast("Calendar invite (.ics) downloaded");
+                  showToast(t("tasks_calendar_invite_downloaded"));
                 }}
-                title="Add to Calendar (.ics)"
-                aria-label="Add to Calendar"
+                title={t("tasks_add_calendar")}
+                aria-label={t("tasks_add_calendar")}
                 className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)]"
               >
                 <CalendarPlus className="h-3.5 w-3.5" />
@@ -417,7 +417,7 @@ export function TasksView({
             <button
               type="button"
               onClick={() => handleDeleteTask(task)}
-              aria-label="Delete task"
+              aria-label={t("tasks_delete")}
               className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-500"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -557,15 +557,15 @@ export function TasksView({
       ) : filteredTasks.length === 0 ? (
         <div className="surface-card flex flex-col items-center justify-center rounded-3xl px-6 py-16 text-center">
           <CheckSquare className="h-10 w-10 text-sky-400" />
-          <h2 className="mt-3 text-lg font-semibold">All clear here</h2>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">No tasks match the current filter.</p>
+          <h2 className="mt-3 text-lg font-semibold">{t("tasks_empty_title_local")}</h2>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">{t("tasks_empty_desc")}</p>
         </div>
       ) : layoutMode === "board" ? (
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            { title: "Overdue & Today", items: filteredTasks.filter((t) => t.due_date && t.due_date <= today) },
-            { title: "Upcoming", items: filteredTasks.filter((t) => t.due_date && t.due_date > today) },
-            { title: "Someday / Unscheduled", items: filteredTasks.filter((t) => !t.due_date) },
+            { title: t("tasks_overdue_today"), items: filteredTasks.filter((t) => t.due_date && t.due_date <= today) },
+            { title: t("tasks_upcoming"), items: filteredTasks.filter((t) => t.due_date && t.due_date > today) },
+            { title: t("tasks_someday"), items: filteredTasks.filter((t) => !t.due_date) },
           ].map((col) => (
             <div key={col.title} className="surface-card rounded-3xl p-4">
               <div className="mb-3 flex items-center justify-between">
@@ -577,7 +577,7 @@ export function TasksView({
               <div className="space-y-2.5">
                 {col.items.map(renderTaskRow)}
                 {col.items.length === 0 && (
-                  <p className="py-6 text-center text-xs text-[var(--text-muted)]">Nothing here</p>
+                  <p className="py-6 text-center text-xs text-[var(--text-muted)]">{t("tasks_nothing_here")}</p>
                 )}
               </div>
             </div>
@@ -626,7 +626,7 @@ export function TasksView({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold">New Task</h2>
+              <h2 className="text-lg font-bold">{t("tasks_new_task_title")}</h2>
               <button type="button" onClick={() => setShowNewTask(false)} className="rounded-xl p-1.5 hover:bg-[var(--bg-subtle)]">
                 <X className="h-5 w-5" />
               </button>
@@ -636,7 +636,7 @@ export function TasksView({
                 type="text"
                 value={taskTitle}
                 onChange={(e) => setTaskTitle(e.target.value)}
-                placeholder="What needs to be done?"
+                placeholder={t("tasks_title_placeholder")}
                 required
                 autoFocus
                 className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2.5 text-sm font-semibold outline-none focus:border-[var(--accent-primary)]"
@@ -645,12 +645,12 @@ export function TasksView({
                 rows={2}
                 value={taskDesc}
                 onChange={(e) => setTaskDesc(e.target.value)}
-                placeholder="Notes or details (optional)"
+                placeholder={t("tasks_notes_placeholder")}
                 className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2 text-sm outline-none"
               />
               <div className="grid grid-cols-2 gap-3">
                 <label className="space-y-1 text-xs">
-                  <span className="font-semibold text-[var(--text-muted)]">Due Date</span>
+                  <span className="font-semibold text-[var(--text-muted)]">{t("tasks_due_date")}</span>
                   <input
                     type="date"
                     value={taskDue}
@@ -659,7 +659,7 @@ export function TasksView({
                   />
                 </label>
                 <label className="space-y-1 text-xs">
-                  <span className="font-semibold text-[var(--text-muted)]">Reminder</span>
+                  <span className="font-semibold text-[var(--text-muted)]">{t("tasks_reminder")}</span>
                   <input
                     type="time"
                     value={taskReminder}
@@ -668,13 +668,13 @@ export function TasksView({
                   />
                 </label>
                 <label className="space-y-1 text-xs">
-                  <span className="font-semibold text-[var(--text-muted)]">Project</span>
+                  <span className="font-semibold text-[var(--text-muted)]">{t("tasks_project")}</span>
                   <select
                     value={taskProjectId}
                     onChange={(e) => setTaskProjectId(e.target.value)}
                     className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm"
                   >
-                    <option value="">Inbox</option>
+                    <option value="">{t("tasks_inbox")}</option>
                     {projects.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
@@ -683,45 +683,45 @@ export function TasksView({
                   </select>
                 </label>
                 <label className="space-y-1 text-xs">
-                  <span className="font-semibold text-[var(--text-muted)]">Priority</span>
+                  <span className="font-semibold text-[var(--text-muted)]">{t("tasks_priority")}</span>
                   <select
                     value={taskPriority}
                     onChange={(e) => setTaskPriority(Number(e.target.value))}
                     className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm"
                   >
-                    <option value={1}>P1 — Urgent</option>
-                    <option value={2}>P2 — High</option>
-                    <option value={3}>P3 — Medium</option>
-                    <option value={4}>P4 — Normal</option>
+                    <option value={1}>{t("tasks_priority_urgent")}</option>
+                    <option value={2}>{t("tasks_priority_high")}</option>
+                    <option value={3}>{t("tasks_priority_medium")}</option>
+                    <option value={4}>{t("tasks_priority_normal")}</option>
                   </select>
                 </label>
               </div>
               <label className="block space-y-1 text-xs">
-                <span className="font-semibold text-[var(--text-muted)]">Recurrence</span>
+                <span className="font-semibold text-[var(--text-muted)]">{t("tasks_recurrence")}</span>
                 <select
                   value={taskRecurrence}
                   onChange={(e) => setTaskRecurrence(e.target.value as RecurrenceType)}
                   className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm"
                 >
-                  <option value="none">None</option>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
+                  <option value="none">{t("tasks_recurrence_none")}</option>
+                  <option value="daily">{t("tasks_recurrence_daily")}</option>
+                  <option value="weekly">{t("tasks_recurrence_weekly")}</option>
+                  <option value="monthly">{t("tasks_recurrence_monthly")}</option>
                 </select>
               </label>
               <textarea
                 rows={3}
                 value={taskSubtasksRaw}
                 onChange={(e) => setTaskSubtasksRaw(e.target.value)}
-                placeholder="Subtasks (one per line, optional)"
+                placeholder={t("tasks_subtasks_placeholder")}
                 className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2 text-xs outline-none"
               />
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowNewTask(false)} className="rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm">
-                  Cancel
+                  {t("books_cancel")}
                 </button>
                 <button type="submit" className="btn-accent rounded-xl px-5 py-2 text-sm font-semibold">
-                  Create Task
+                  {t("tasks_create_task")}
                 </button>
               </div>
             </form>
@@ -740,7 +740,7 @@ export function TasksView({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold">New Idea / Project Outline</h2>
+              <h2 className="text-lg font-bold">{t("tasks_new_project_outline")}</h2>
               <button type="button" onClick={() => setShowOutlineModal(false)} className="rounded-xl p-1.5 hover:bg-[var(--bg-subtle)]">
                 <X className="h-5 w-5" />
               </button>
@@ -750,7 +750,7 @@ export function TasksView({
                 type="text"
                 value={outlineName}
                 onChange={(e) => setOutlineName(e.target.value)}
-                placeholder="Project name (e.g., Home Solar Setup)"
+                placeholder={t("tasks_project_name_placeholder")}
                 required
                 className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2.5 text-sm font-semibold outline-none"
               />
@@ -760,9 +760,9 @@ export function TasksView({
                   onChange={(e) => setOutlineStatus(e.target.value as ProjectStatus)}
                   className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm"
                 >
-                  <option value="idea">Idea</option>
-                  <option value="active">Active</option>
-                  <option value="paused">Paused</option>
+                  <option value="idea">{t("tasks_project_idea")}</option>
+                  <option value="active">{t("tasks_project_active")}</option>
+                  <option value="paused">{t("tasks_project_paused")}</option>
                 </select>
                 <input
                   type="color"
@@ -775,22 +775,22 @@ export function TasksView({
                 rows={2}
                 value={outlineDesc}
                 onChange={(e) => setOutlineDesc(e.target.value)}
-                placeholder="Goal or brief description"
+                placeholder={t("tasks_goal_placeholder")}
                 className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2 text-sm outline-none"
               />
               <textarea
                 rows={5}
                 value={outlineLines}
                 onChange={(e) => setOutlineLines(e.target.value)}
-                placeholder={"Tasks (one per line; indent with 2 spaces for subtasks):\nGet 3 vendor quotes\n  Compare inverter warranties\n  Verify subsidy process"}
+                placeholder={t("tasks_outline_placeholder")}
                 className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2.5 font-mono text-xs outline-none"
               />
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowOutlineModal(false)} className="rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm">
-                  Cancel
+                  {t("books_cancel")}
                 </button>
                 <button type="submit" className="btn-accent rounded-xl px-5 py-2 text-sm font-semibold">
-                  Save Outline
+                  {t("tasks_save_outline")}
                 </button>
               </div>
             </form>

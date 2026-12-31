@@ -49,12 +49,13 @@ export function JournalView({
   const { closeFanOut } = useFanOut();
   const [books, setBooks] = useState<JournalBook[]>([]);
   const [selectedBook, setSelectedBook] = useState<string>("all");
-  const [subView, setSubView] = useState<SubView>("timeline");
+  const [subView, setSubView] = useState<SubView>("calendar");
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [photos, setPhotos] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
   const [detailEntry, setDetailEntry] = useState<JournalEntry | null>(null);
   const [editingEntry, setEditingEntry] = useState<JournalEntry | null | undefined>(undefined);
+  const [newEntryDate, setNewEntryDate] = useState<string | undefined>(undefined);
   const [sharedDraft, setSharedDraft] = useState<SharedDraft | null>(null);
 
   useEffect(() => {
@@ -100,6 +101,7 @@ export function JournalView({
 
   useEffect(() => {
     if (openNewTrigger && openNewTrigger > 0) {
+      setNewEntryDate(undefined);
       setEditingEntry(null);
     }
   }, [openNewTrigger]);
@@ -142,6 +144,7 @@ export function JournalView({
           className="!h-10 !w-10"
           onClick={() => {
             closeFanOut();
+            setNewEntryDate(undefined);
             setEditingEntry(null);
           }}
         />
@@ -217,7 +220,15 @@ export function JournalView({
 
       {/* Sub-Views */}
       {subView === "calendar" ? (
-        <JournalCalendar entries={entries} photosByEntryId={photosByEntryId} onOpenEntry={setDetailEntry} />
+        <JournalCalendar
+          entries={entries}
+          photosByEntryId={photosByEntryId}
+          onOpenEntry={setDetailEntry}
+          onAddEntry={(date) => {
+            setNewEntryDate(date);
+            setEditingEntry(null);
+          }}
+        />
       ) : subView === "map" ? (
         <JournalMap entries={entries} photosByEntryId={photosByEntryId} onOpenEntry={setDetailEntry} />
       ) : loading ? (
@@ -230,12 +241,12 @@ export function JournalView({
         <div className="surface-card flex flex-col items-center justify-center rounded-3xl px-6 py-16 text-center">
           <NotebookPen className="h-10 w-10 text-[var(--accent-primary)]" />
           <h2 className="mt-3 text-lg font-semibold">
-            {subView === "trash" ? "Trash is empty" : "No journal entries found"}
+            {subView === "trash" ? t("journal_empty_trash") : t("journal_empty_title")}
           </h2>
           <p className="mt-1 max-w-sm text-sm text-[var(--text-muted)]">
             {subView === "trash"
-              ? "Deleted entries stay safely recoverable here."
-              : "Tap New Entry to capture today’s reflection, city, and photos."}
+              ? t("journal_empty_trash_desc")
+              : t("journal_empty_desc")}
           </p>
         </div>
       ) : (
@@ -331,14 +342,17 @@ export function JournalView({
         <JournalEditorModal
           books={books}
           defaultBookId={selectedBook !== "all" ? selectedBook : defaultBookId}
+          initialEntryDate={editingEntry === null ? newEntryDate : undefined}
           entry={editingEntry}
           sharedDraft={editingEntry === null ? sharedDraft : null}
           onClose={() => {
             setSharedDraft(null);
+            setNewEntryDate(undefined);
             setEditingEntry(undefined);
           }}
           onSaved={() => {
             setSharedDraft(null);
+            setNewEntryDate(undefined);
             setEditingEntry(undefined);
             void loadData();
           }}

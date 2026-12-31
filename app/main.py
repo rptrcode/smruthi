@@ -28,10 +28,10 @@ from app.modules import auth, backups, books, habits, journal, media, push, reco
 from app.modules.push.service import dispatch_due_reminders
 
 
-async def _push_reminder_loop(db_path: Path, config) -> None:
+async def _push_reminder_loop(db_path: Path, user_settings_path: Path, config) -> None:
     while True:
         try:
-            dispatch_due_reminders(db_path, config.push)
+            dispatch_due_reminders(db_path, user_settings_path, config.push)
         except Exception:
             pass
         await asyncio.sleep(60)
@@ -49,11 +49,11 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     habits.initialize_schema(path)
     records.initialize_schema(path)
     books.initialize_schema(path)
-    settings.initialize_schema(path)
     media.initialize_schema(path)
     push.initialize_schema(path)
     application.state.config = config
     application.state.database_path = path
+    application.state.user_settings_path = path.parent / "user-settings.yaml"
     application.state.auth = auth.configure_auth(
         path,
         enabled=config.auth.enabled,
@@ -61,7 +61,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     )
     reminder_task = None
     if config.push.vapid_public_key and config.push.vapid_private_key:
-        reminder_task = asyncio.create_task(_push_reminder_loop(path, config))
+        reminder_task = asyncio.create_task(
+            _push_reminder_loop(path, application.state.user_settings_path, config)
+        )
     try:
         yield
     finally:

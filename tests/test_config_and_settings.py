@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from app.core.config import load_config
@@ -124,6 +125,11 @@ def test_app_settings_get_update_reset_and_validation(
         assert data["habit_reminder_time"] == "21:15"
         assert data["default_region"] == "Karnataka"
         assert data["updated_at"] is not None
+        settings_file = db_file.parent / "user-settings.yaml"
+        stored_settings = yaml.safe_load(settings_file.read_text(encoding="utf-8"))
+        assert stored_settings["language"] == "en"
+        assert stored_settings["default_tab"] == "books"
+        assert settings_file.stat().st_mode & 0o777 == 0o600
 
         sys_info = client.get("/api/settings/system-info")
         assert sys_info.status_code == 200
@@ -155,3 +161,4 @@ def test_app_settings_get_update_reset_and_validation(
         assert reset.json()["task_reminders_enabled"] is True
         assert reset.json()["habit_reminder_time"] == "20:00"
         assert reset.json()["updated_at"] is None
+        assert not settings_file.exists()

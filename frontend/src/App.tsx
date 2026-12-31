@@ -19,6 +19,7 @@ import {
   saveCachedIconLabels,
 } from "./lib/i18n";
 import { requestPersistentStorage } from "./lib/offlineDb";
+import { DEFAULT_APP_SETTINGS } from "./lib/settingsDefaults";
 import { flushOutbox, startAutoSync, useSyncStatus } from "./lib/syncEngine";
 import { applyTheme, loadCachedTheme } from "./lib/theme";
 import type { AppSettings, AuthStatus, LanguageType, NavTab, SearchHit } from "./types/api";
@@ -30,20 +31,11 @@ applyTheme(CACHED_THEME.theme, CACHED_THEME.theme_style, false);
 applyLanguage(CACHED_LANG, false);
 
 const DEFAULT_SETTINGS: AppSettings = {
-  default_tab: "journal",
+  ...DEFAULT_APP_SETTINGS,
   theme: CACHED_THEME.theme,
   theme_style: CACHED_THEME.theme_style,
   language: CACHED_LANG,
   show_icon_labels: CACHED_ICON_LABELS,
-  default_region: "Karnataka",
-  default_journal_book: "daily",
-  default_task_view: "all",
-  default_task_priority: 4,
-  show_completed_tasks: false,
-  task_reminders_enabled: true,
-  default_task_reminder_time: "09:00",
-  habit_reminder_enabled: true,
-  habit_reminder_time: "20:00",
 };
 
 export function App() {

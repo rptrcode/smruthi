@@ -154,10 +154,10 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
     try {
       if (editingBook) {
         await apiPut(`/api/books/${encodeURIComponent(editingBook.id)}`, payload);
-        showToast("Book updated");
+        showToast(t("books_book_updated"));
       } else {
         await apiPost("/api/books", payload);
-        showToast("Book added");
+        showToast(t("books_book_added"));
       }
       setEditingBook(undefined);
       await loadData();
@@ -175,7 +175,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
       });
       setBooks((prev) => prev.map((b) => (b.id === book.id ? updated : b)));
       if (detailBook?.id === book.id) setDetailBook(updated);
-      showToast(`Progress updated to p.${next}`);
+      showToast(t("books_progress_updated").replace("{page}", String(next)));
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Progress update failed");
     }
@@ -194,7 +194,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
       setNoteContent("");
       setNotePage("");
       setNoteChapter("");
-      showToast("Highlight saved");
+      showToast(t("books_highlight_saved"));
       await openBookDetail(detailBook.id);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to save note");
@@ -211,11 +211,11 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
   }
 
   async function handleDeleteBook(book: BookItem) {
-    if (!window.confirm(`Delete “${book.title}” from your library?`)) return;
+    if (!window.confirm(t("books_delete_confirm").replace("{title}", book.title))) return;
     try {
       await apiDelete(`/api/books/${encodeURIComponent(book.id)}`);
       setDetailBook(null);
-      showToast("Book deleted");
+      showToast(t("books_book_deleted"));
       await loadData();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Delete failed");
@@ -233,7 +233,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
         await apiUpload("/api/media/upload", fd);
       }
       await openBookDetail(bookId);
-      showToast("Photo added");
+      showToast(t("books_photo_added"));
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Upload failed");
     }
@@ -310,8 +310,8 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
       ) : books.length === 0 ? (
         <div className="surface-card flex flex-col items-center justify-center rounded-3xl px-6 py-16 text-center">
           <BookOpen className="h-10 w-10 text-[var(--accent-primary)]" />
-          <h2 className="mt-3 text-lg font-semibold">No books on this shelf</h2>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">Add your current read or wishlist title to get started.</p>
+          <h2 className="mt-3 text-lg font-semibold">{t("books_empty_title")}</h2>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">{t("books_empty_subtitle")}</p>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -324,7 +324,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
               <div>
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-semibold capitalize text-[var(--accent-primary)]">
-                    {book.status.replace("_", " ")}
+                    {shelfLabel(book.status)}
                   </span>
                   {book.rating && (
                     <span className="inline-flex items-center gap-0.5 font-semibold text-amber-500">
@@ -338,7 +338,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                 {book.lent_to && (
                   <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
                     <UserCheck className="h-3 w-3" />
-                    Lent to {book.lent_to}
+                    {t("books_lent_to_label").replace("{name}", book.lent_to)}
                   </div>
                 )}
               </div>
@@ -347,7 +347,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                 <div className="mb-1 flex items-center justify-between text-xs text-[var(--text-muted)]">
                   <span>
                     {book.current_page}
-                    {book.total_pages ? ` / ${book.total_pages}p` : "p"}
+                    {book.total_pages ? ` / ${book.total_pages} ${t("books_pages_short")}` : t("books_pages_short")}
                   </span>
                   <span className="font-semibold text-[var(--text-primary)]">{book.progress_percent}%</span>
                 </div>
@@ -366,7 +366,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                     }}
                     className="mt-3 w-full rounded-xl bg-[var(--bg-subtle)] py-1.5 text-xs font-semibold hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)]"
                   >
-                    +10 pages
+                    +10 {t("books_pages_short")}
                   </button>
                 )}
               </div>
@@ -389,10 +389,10 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
               <div>
                 <h2 className="text-xl font-bold">{detailBook.title}</h2>
                 <p className="text-sm text-[var(--text-muted)]">
-                  {detailBook.author || "Unknown author"} · {detailBook.format} · {detailBook.language}
+                  {detailBook.author || t("books_unknown_author")} · {t(detailBook.format === "physical" ? "books_media_physical" : detailBook.format === "ebook" ? "books_media_ebook" : "books_media_audiobook")} · {detailBook.language}
                 </p>
               </div>
-              <button type="button" onClick={() => setDetailBook(null)} className="rounded-xl p-1.5 hover:bg-[var(--bg-subtle)]">
+              <button type="button" onClick={() => setDetailBook(null)} aria-label={t("global_close")} className="rounded-xl p-1.5 hover:bg-[var(--bg-subtle)]">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -400,10 +400,10 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
             <div className="space-y-5 overflow-y-auto px-6 py-5">
               <div className="flex items-center justify-between gap-4 rounded-2xl bg-[var(--bg-subtle)] p-4">
                 <div>
-                  <div className="text-xs text-[var(--text-muted)]">Reading Progress</div>
+                  <div className="text-xs text-[var(--text-muted)]">{t("books_progress")}</div>
                   <div className="text-lg font-bold">
                     {detailBook.current_page}
-                    {detailBook.total_pages ? ` / ${detailBook.total_pages} pages` : " pages"} ({detailBook.progress_percent}%)
+                    {detailBook.total_pages ? ` / ${detailBook.total_pages} ${t("books_page_count")}` : ` ${t("books_page_count")}`} ({detailBook.progress_percent}%)
                   </div>
                 </div>
                 <button
@@ -411,7 +411,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                   onClick={() => void handleQuickBump(detailBook, 10)}
                   className="btn-accent rounded-xl px-3.5 py-2 text-xs font-semibold"
                 >
-                  +10 pages
+                  +10 {t("books_pages_short")}
                 </button>
               </div>
 
@@ -421,21 +421,21 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
               <div>
                 <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   <Quote className="h-3.5 w-3.5 text-violet-500" />
-                  Quotes & Notes ({detailBook.notes.length})
+                  {t("books_notes_title")} ({detailBook.notes.length})
                 </h3>
                 <form onSubmit={handleAddNote} className="mb-3 space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 p-3.5">
                   <div className="grid grid-cols-3 gap-2">
                     <select value={noteType} onChange={(e) => setNoteType(e.target.value as BookNoteType)} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs">
-                      <option value="quote">Quote</option>
-                      <option value="note">Note</option>
-                      <option value="summary">Summary</option>
+                      <option value="quote">{t("books_note_quote")}</option>
+                      <option value="note">{t("books_note_note")}</option>
+                      <option value="summary">{t("books_note_summary")}</option>
                     </select>
-                    <input type="number" value={notePage} onChange={(e) => setNotePage(e.target.value)} placeholder="Page #" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs" />
-                    <input type="text" value={noteChapter} onChange={(e) => setNoteChapter(e.target.value)} placeholder="Chapter" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs" />
+                    <input type="number" value={notePage} onChange={(e) => setNotePage(e.target.value)} placeholder={t("books_page_number")} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs" />
+                    <input type="text" value={noteChapter} onChange={(e) => setNoteChapter(e.target.value)} placeholder={t("books_chapter")} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs" />
                   </div>
-                  <textarea rows={2} value={noteContent} onChange={(e) => setNoteContent(e.target.value)} placeholder="Save a quote, highlight, or takeaway…" required className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-xs outline-none" />
+                  <textarea rows={2} value={noteContent} onChange={(e) => setNoteContent(e.target.value)} placeholder={t("books_note_placeholder")} required className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-xs outline-none" />
                   <div className="flex justify-end">
-                    <button type="submit" className="btn-accent rounded-xl px-3.5 py-1.5 text-xs font-semibold">Save Note</button>
+                    <button type="submit" className="btn-accent rounded-xl px-3.5 py-1.5 text-xs font-semibold">{t("books_save_note")}</button>
                   </div>
                 </form>
 
@@ -449,7 +449,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                           {n.chapter ? ` · ${n.chapter}` : ""}
                         </span>
                         <button type="button" onClick={() => void handleDeleteNote(detailBook.id, n.id)} className="text-red-500 hover:underline">
-                          Delete
+                          {t("books_note_delete")}
                         </button>
                       </div>
                       <p className="mt-1.5 whitespace-pre-wrap text-[var(--text-secondary)]">{n.content}</p>
@@ -461,10 +461,10 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
               {/* Cover / Page Photos */}
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Cover & Page Photos ({detailPhotos.length})</h3>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t("books_cover_page_photos")} ({detailPhotos.length})</h3>
                   <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold">
                     <ImagePlus className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                    <span>Upload</span>
+                    <span>{t("books_upload")}</span>
                     <input type="file" accept="image/*" multiple onChange={(e) => handleUploadPhoto(detailBook.id, e.target.files)} className="hidden" />
                   </label>
                 </div>
@@ -486,7 +486,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
             <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-6 py-3.5">
               <button type="button" onClick={() => handleDeleteBook(detailBook)} className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold text-red-500 hover:bg-red-500/10">
                 <Trash2 className="h-3.5 w-3.5" />
-                Delete
+                {t("books_delete")}
               </button>
               <button
                 type="button"
@@ -498,7 +498,7 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
                 className="btn-accent inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
               >
                 <Edit3 className="h-3.5 w-3.5" />
-                Edit Book
+                {t("books_edit")}
               </button>
             </div>
           </div>
@@ -516,41 +516,41 @@ export function BooksView({ openBookId, onClearOpenBookId, showToast }: BooksVie
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-6 py-4">
-              <h2 className="text-lg font-bold">{editingBook ? "Edit Book" : "Add Book"}</h2>
-              <button type="button" onClick={() => setEditingBook(undefined)} className="rounded-xl p-1.5 hover:bg-[var(--bg-subtle)]">
+              <h2 className="text-lg font-bold">{editingBook ? t("books_edit_title") : t("books_add_title")}</h2>
+              <button type="button" onClick={() => setEditingBook(undefined)} aria-label={t("global_close")} className="rounded-xl p-1.5 hover:bg-[var(--bg-subtle)]">
                 <X className="h-5 w-5" />
               </button>
             </div>
             <form onSubmit={handleSaveBook} className="space-y-3 overflow-y-auto px-6 py-5">
-              <input type="text" value={fTitle} onChange={(e) => setFTitle(e.target.value)} placeholder="Book title" required className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2.5 text-sm font-semibold" />
-              <input type="text" value={fAuthor} onChange={(e) => setFAuthor(e.target.value)} placeholder="Author" className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-2 text-sm" />
+              <input type="text" value={fTitle} onChange={(e) => setFTitle(e.target.value)} placeholder={t("books_title_placeholder")} required className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2.5 text-sm font-semibold" />
+              <input type="text" value={fAuthor} onChange={(e) => setFAuthor(e.target.value)} placeholder={t("books_author_placeholder")} className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-2 text-sm" />
               <div className="grid grid-cols-2 gap-3">
                 <select value={fStatus} onChange={(e) => setFStatus(e.target.value as BookStatus)} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm">
-                  <option value="reading">Reading</option>
-                  <option value="to_read">To Read</option>
-                  <option value="finished">Finished</option>
-                  <option value="wishlist">Wishlist</option>
-                  <option value="paused">Paused</option>
-                  <option value="dnf">DNF</option>
+                  <option value="reading">{t("books_shelf_reading")}</option>
+                  <option value="to_read">{t("books_shelf_to_read")}</option>
+                  <option value="finished">{t("books_shelf_finished")}</option>
+                  <option value="wishlist">{t("books_shelf_wishlist")}</option>
+                  <option value="paused">{t("books_shelf_paused")}</option>
+                  <option value="dnf">{t("books_shelf_dnf")}</option>
                 </select>
                 <select value={fFormat} onChange={(e) => setFFormat(e.target.value as BookFormat)} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm">
-                  <option value="physical">Physical</option>
-                  <option value="ebook">E-Book</option>
-                  <option value="audiobook">Audiobook</option>
+                  <option value="physical">{t("books_media_physical")}</option>
+                  <option value="ebook">{t("books_media_ebook")}</option>
+                  <option value="audiobook">{t("books_media_audiobook")}</option>
                 </select>
-                <input type="number" value={fCurrentPage} onChange={(e) => setFCurrentPage(e.target.value)} placeholder="Current page" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
-                <input type="number" value={fTotalPages} onChange={(e) => setFTotalPages(e.target.value)} placeholder="Total pages" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
-                <input type="text" value={fLanguage} onChange={(e) => setFLanguage(e.target.value)} placeholder="Language" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
-                <input type="number" min={1} max={5} value={fRating} onChange={(e) => setFRating(e.target.value)} placeholder="Rating (1-5)" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
+                <input type="number" value={fCurrentPage} onChange={(e) => setFCurrentPage(e.target.value)} placeholder={t("books_current_page")} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
+                <input type="number" value={fTotalPages} onChange={(e) => setFTotalPages(e.target.value)} placeholder={t("books_total_pages")} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
+                <input type="text" value={fLanguage} onChange={(e) => setFLanguage(e.target.value)} placeholder={t("books_language")} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
+                <input type="number" min={1} max={5} value={fRating} onChange={(e) => setFRating(e.target.value)} placeholder={t("books_rating")} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <input type="text" value={fLentTo} onChange={(e) => setFLentTo(e.target.value)} placeholder="Lent to (optional)" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
-                <input type="text" value={fShelfLoc} onChange={(e) => setFShelfLoc(e.target.value)} placeholder="Shelf location" className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
+                <input type="text" value={fLentTo} onChange={(e) => setFLentTo(e.target.value)} placeholder={t("books_lent_to")} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
+                <input type="text" value={fShelfLoc} onChange={(e) => setFShelfLoc(e.target.value)} placeholder={t("books_shelf_location")} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-sm" />
               </div>
-              <textarea rows={3} value={fReview} onChange={(e) => setFReview(e.target.value)} placeholder="Review / impressions" className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2 text-sm" />
+              <textarea rows={3} value={fReview} onChange={(e) => setFReview(e.target.value)} placeholder={t("books_review_placeholder")} className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2 text-sm" />
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setEditingBook(undefined)} className="rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm">Cancel</button>
-                <button type="submit" className="btn-accent rounded-xl px-5 py-2 text-sm font-semibold">Save Book</button>
+                <button type="button" onClick={() => setEditingBook(undefined)} className="rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm">{t("books_cancel")}</button>
+                <button type="submit" className="btn-accent rounded-xl px-5 py-2 text-sm font-semibold">{t("books_save_book")}</button>
               </div>
             </form>
           </div>

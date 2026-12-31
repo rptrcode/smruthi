@@ -29,12 +29,14 @@ def main() -> int:
         result = create_snapshot(
             db_path=config.storage.db_path,
             media_dir=config.storage.media_dir,
+            user_settings_path=config.storage.db_path.parent / "user-settings.yaml",
             backup_dir=args.output_dir or config.backup.dir,
             age_recipient=config.backup.age_recipient,
         )
         print(
             f"Snapshot created: {result.archive_path} "
-            f"({result.size_bytes} bytes, {result.media_file_count} media files, encrypted={result.encrypted})"
+            f"({result.size_bytes} bytes, {result.media_file_count} media files, "
+            f"settings_included={result.settings_included}, encrypted={result.encrypted})"
         )
         return 0
 

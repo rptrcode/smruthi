@@ -14,7 +14,7 @@
 - **Backend:** Modular FastAPI monolith under `app/modules/<feature>/` (`models.py`, `schemas.py`, `repository.py`, `service.py`, `router.py`, `dependencies.py`) with shared infrastructure in `app/core/`.
 - **Client (Unified React + TypeScript + Vite PWA):** Responsive Web PWA built with React, TypeScript, Vite, Tailwind CSS, `lucide-react`, and `vite-plugin-pwa` (Workbox) under `frontend/` (`frontend/dist/` served by FastAPI) is the primary client for both desktop and mobile (see [ADR 004](docs/adr/004-pwa-primary-client.md)). The legacy Kotlin + Jetpack Compose Android app (`android/`) is **frozen** and retained untouched until Phase 5.9D phone cutover acceptance passes.
 - **Single-owner personal app:** No multi-tenant or multi-user complexity unless explicitly requested.
-- **Two-tier configuration:** Server/deployment config lives in `config.yaml` (see `config.example.yaml`, loaded via `app/core/config.py` with env overrides). User-facing app preferences live in SQLite via `app/modules/settings/` (`/api/settings`) and are edited in the app's **Settings** UI.
+- **Configuration and UI copy:** Server/deployment config lives in `config.yaml` (see `config.example.yaml`, loaded via `app/core/config.py` with env overrides). User preference defaults live in `config/app-settings.defaults.yaml`; owner overrides are persisted by `app/modules/settings/` through `/api/settings` in `data/user-settings.yaml`. User-facing fixed UI copy belongs in `frontend/locales/{kn,en}.yaml`, with Kannada as the first-run default. Keep algorithmic/domain invariants in code unless the user gives a concrete configuration use case. Include the user settings YAML in backup and restore flows.
 
 ## Desktop & Mobile PWA Parity (Android Frozen)
 

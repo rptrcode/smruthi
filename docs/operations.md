@@ -21,7 +21,7 @@ Run these commands from the repository root on the desktop host. Choose unused p
   --target-media-dir /path/to/restore/media
 ```
 
-Set `backup.age_recipient` in [server configuration](../config.example.yaml) to create encrypted archives with `age` installed. Pass `--age-identity /path/to/identity` when restoring an encrypted archive. The [backup CLI](../app/modules/backups/__main__.py) defines the available flags. Web Settings reports existing snapshots. An isolated restore is the verification step. Track Google Drive recovery in the [feature catalog](features.md).
+Set `backup.age_recipient` in [server configuration](../config.example.yaml) to create encrypted archives with `age` installed. Pass `--age-identity /path/to/identity` when restoring an encrypted archive. The [backup CLI](../app/modules/backups/__main__.py) defines the available flags. Snapshots include `data/user-settings.yaml` alongside the database when the settings file exists. Web Settings reports existing snapshots. An isolated restore is the verification step. Track Google Drive recovery in the [feature catalog](features.md).
 
 ## Journal city search and preview configuration
 

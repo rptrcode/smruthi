@@ -72,10 +72,10 @@ def test_dispatch_due_reminders_sends_once_per_task_slot(client: TestClient) -> 
     push_cfg = PushSettings(vapid_public_key="pub", vapid_private_key="priv")
     now = datetime(2026, 12, 27, 8, 30)
 
-    first = dispatch_due_reminders(db_path, push_cfg, now=now, sender=lambda _s, payload, _c: delivered.append(payload))
+    first = dispatch_due_reminders(db_path, client.app.state.user_settings_path, push_cfg, now=now, sender=lambda _s, payload, _c: delivered.append(payload))
     assert first == 1
     assert any("Water plants" in p["title"] for p in delivered)
 
     # Second run in the same minute is deduplicated
-    second = dispatch_due_reminders(db_path, push_cfg, now=now, sender=lambda _s, payload, _c: delivered.append(payload))
+    second = dispatch_due_reminders(db_path, client.app.state.user_settings_path, push_cfg, now=now, sender=lambda _s, payload, _c: delivered.append(payload))
     assert second == 0

@@ -73,7 +73,7 @@ export function VoiceView({ showToast }: VoiceViewProps) {
       fd.append("file", file, filename);
       if (durationSec !== undefined) fd.append("duration_seconds", String(durationSec));
       await apiUpload("/api/voice-notes", fd);
-      showToast("Voice note uploaded for local transcription");
+      showToast(t("voice_uploaded_local"));
       await loadNotes();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Upload failed");
@@ -84,7 +84,7 @@ export function VoiceView({ showToast }: VoiceViewProps) {
 
   async function startRecording() {
     if (!navigator.mediaDevices?.getUserMedia) {
-      showToast("Microphone recording requires HTTPS or localhost.");
+      showToast(t("voice_https_required"));
       return;
     }
     try {
@@ -136,7 +136,7 @@ export function VoiceView({ showToast }: VoiceViewProps) {
     if (audioUrls[note.id]) return;
     const url = await apiFetchBlobUrl(note.audio_url);
     if (url) setAudioUrls((prev) => ({ ...prev, [note.id]: url }));
-    else showToast("Could not load audio stream");
+    else showToast(t("voice_stream_failed"));
   }
 
   async function handleSaveTranscript(note: VoiceNote) {
@@ -150,7 +150,7 @@ export function VoiceView({ showToast }: VoiceViewProps) {
         delete next[note.id];
         return next;
       });
-      showToast("Transcript saved");
+      showToast(t("voice_transcript_saved"));
       await loadNotes();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Save failed");
@@ -160,7 +160,7 @@ export function VoiceView({ showToast }: VoiceViewProps) {
   async function handleRetry(noteId: string) {
     try {
       await apiPost(`/api/voice-notes/${encodeURIComponent(noteId)}/retry`, {});
-      showToast("Retry queued");
+      showToast(t("voice_retry_queued"));
       await loadNotes();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Retry failed");
@@ -174,10 +174,10 @@ export function VoiceView({ showToast }: VoiceViewProps) {
           journal_id: "daily",
           tags: ["voice"],
         });
-        showToast("Promoted to Journal entry");
+        showToast(t("voice_promoted_journal"));
       } else {
         await apiPost(`/api/voice-notes/${encodeURIComponent(noteId)}/to-task`, { priority: 4 });
-        showToast("Promoted to Task");
+        showToast(t("voice_promoted_task"));
       }
       await loadNotes();
     } catch (err) {
@@ -186,11 +186,11 @@ export function VoiceView({ showToast }: VoiceViewProps) {
   }
 
   async function handleDelete(noteId: string) {
-    if (!window.confirm("Delete this voice note and audio file?")) return;
+    if (!window.confirm(t("voice_delete_confirm"))) return;
     try {
       await apiDelete(`/api/voice-notes/${encodeURIComponent(noteId)}`);
       setNotes((prev) => prev.filter((n) => n.id !== noteId));
-      showToast("Voice note deleted");
+      showToast(t("voice_deleted"));
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Delete failed");
     }
@@ -300,8 +300,8 @@ export function VoiceView({ showToast }: VoiceViewProps) {
       ) : notes.length === 0 ? (
         <div className="surface-card flex flex-col items-center justify-center rounded-3xl px-6 py-16 text-center">
           <Mic className="h-10 w-10 text-rose-400" />
-          <h2 className="mt-3 text-lg font-semibold">No voice notes yet</h2>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">Tap Record Voice Note above to capture a thought hands-free.</p>
+          <h2 className="mt-3 text-lg font-semibold">{t("voice_empty_title")}</h2>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">{t("voice_empty_desc")}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -330,7 +330,7 @@ export function VoiceView({ showToast }: VoiceViewProps) {
                       className="inline-flex items-center gap-1 rounded-xl bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
-                      Retry
+                      {t("voice_retry")}
                     </button>
                   )}
                   <button
@@ -353,20 +353,20 @@ export function VoiceView({ showToast }: VoiceViewProps) {
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--accent-soft)]"
                   >
                     <Play className="h-3.5 w-3.5" />
-                    Load Audio Player
+                    {t("voice_load_audio")}
                   </button>
                 )}
               </div>
 
               {note.error_message && (
-                <p className="mt-2 text-xs text-rose-500">Error: {note.error_message}</p>
+                <p className="mt-2 text-xs text-rose-500">{t("voice_error").replace("{message}", note.error_message)}</p>
               )}
 
               <textarea
                 rows={3}
                 value={drafts[note.id] ?? note.effective_transcript}
                 onChange={(e) => setDrafts((prev) => ({ ...prev, [note.id]: e.target.value }))}
-                placeholder="Transcript appears here once ready…"
+                placeholder={t("voice_transcript_placeholder")}
                 className="mt-3 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]"
               />
 
@@ -377,7 +377,7 @@ export function VoiceView({ showToast }: VoiceViewProps) {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] px-3.5 py-1.5 text-xs font-semibold"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  Save Transcript
+                  {t("voice_save_transcript")}
                 </button>
                 <button
                   type="button"
@@ -385,7 +385,7 @@ export function VoiceView({ showToast }: VoiceViewProps) {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/15 px-3.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-500/25 dark:text-amber-300"
                 >
                   <NotebookPen className="h-3.5 w-3.5" />
-                  To Journal
+                  {t("voice_to_journal")}
                 </button>
                 <button
                   type="button"
@@ -393,7 +393,7 @@ export function VoiceView({ showToast }: VoiceViewProps) {
                   className="btn-accent inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold"
                 >
                   <CheckSquare className="h-3.5 w-3.5" />
-                  To Task
+                  {t("voice_to_task")}
                 </button>
               </div>
             </article>

@@ -1,0 +1,436 @@
+brand_title: ಸ್ಮೃತಿ
+brand_subtitle: ದಿನಚರಿ · ದಾಖಲೆ · ಅಭ್ಯಾಸ
+search_placeholder: ಹುಡುಕಿ…
+connected: ಸಂಪರ್ಕಿತ
+offline: ಆಫ್‌ಲೈನ್
+sign_out: ಹೊರನಡೆಯಿರಿ
+pending_sync: ಸಿಂಕ್ ಬಾಕಿ
+switch_lang: English ಗೆ ಬದಲಿಸಿ
+lang_badge: EN
+nav_journal: ದಿನಚರಿ
+nav_records: ದಾಖಲೆ
+nav_books: ಪುಸ್ತಕ
+nav_tasks: ಕಾರ್ಯ
+nav_habits: ಅಭ್ಯಾಸ
+nav_voice: ಧ್ವನಿ
+nav_settings: ಸಿದ್ಧತೆ
+nav_primary: ಮುಖ್ಯ ನ್ಯಾವಿಗೇಶನ್
+close_options: ಆಯ್ಕೆಗಳನ್ನು ಮುಚ್ಚಿ
+journal_eyebrow: ನೆನಪುಗಳು ಮತ್ತು ಬರಹಗಳು
+journal_title: ದಿನಚರಿ
+journal_new: ಹೊಸ ಬರಹ
+journal_all_books: ಎಲ್ಲಾ
+journal_filter_placeholder: 'ಶೀರ್ಷಿಕೆ, ಬರಹ ಅಥವಾ #ಟ್ಯಾಗ್ ಹುಡುಕಿ…'
+journal_view_list: ಪಟ್ಟಿ
+journal_view_calendar: ಕ್ಯಾಲೆಂಡರ್
+journal_view_map: ನಕ್ಷೆ
+journal_view_trash: ಕಸ
+calendar_view_day: ದಿನ
+calendar_view_week: ವಾರ
+calendar_view_month: ತಿಂಗಳು
+calendar_view_quarter: ತ್ರೈಮಾಸಿಕ
+calendar_view_year: ವರ್ಷ
+calendar_view_label: ಕ್ಯಾಲೆಂಡರ್ ನೋಟ
+calendar_today: ಇಂದು
+calendar_current_month: ಈ ತಿಂಗಳು
+calendar_previous_period: ಹಿಂದಿನ ಅವಧಿ
+calendar_next_period: ಮುಂದಿನ ಅವಧಿ
+calendar_entries_on: ಈ ದಿನದ ಬರಹಗಳು
+calendar_untitled_entry: ಶೀರ್ಷಿಕೆ ಇಲ್ಲದ ಬರಹ
+calendar_add_entry_for_date: ಈ ದಿನಕ್ಕೆ ದಿನಚರಿ ಬರಹ ಸೇರಿಸಿ
+calendar_add_entry: ದಿನಚರಿ ಬರಹ ಸೇರಿಸಿ
+calendar_entry: ಬರಹ
+calendar_entries: ಬರಹಗಳು
+journal_empty_title: ಯಾವುದೇ ಬರಹಗಳಿಲ್ಲ
+journal_empty_trash: ಕಸದ ಬುಟ್ಟಿ ಖಾಲಿಯಾಗಿದೆ
+records_eyebrow: ವೈಯಕ್ತಿಕ ದಾಖಲೆ ಸಂಗ್ರಹ
+records_title: ದಾಖಲೆಗಳು
+records_new: ಹೊಸ ದಾಖಲೆ
+records_all: ಎಲ್ಲಾ
+records_expiring: ಮುಕ್ತಾಯ
+records_search_placeholder: ವಸ್ತು, ದಾಖಲೆ, ಸ್ಥಳ ಹುಡುಕಿ…
+records_view_grid: ಗ್ರಿಡ್
+records_view_list: ಪಟ್ಟಿ
+records_type_item: ವಸ್ತು
+records_type_document: ದಾಖಲೆ
+records_type_maintenance: ನಿರ್ವಹಣೆ
+records_type_health: ಆರೋಗ್ಯ
+records_type_person: ಜನರು
+records_type_place: ಸ್ಥಳ
+books_eyebrow: ವೈಯಕ್ತಿಕ ಗ್ರಂಥಾಲಯ
+books_title: ಪುಸ್ತಕಗಳು
+books_new: ಪುಸ್ತಕ ಸೇರಿಸಿ
+books_stat_reading: ಓದುತ್ತಿರುವ
+books_stat_finished: ಮುಗಿದವು
+books_stat_pages: ಪುಟಗಳು
+books_stat_lent: ಕೊಟ್ಟವು
+books_search_placeholder: ಶೀರ್ಷಿಕೆ, ಲೇಖಕ ಅಥವಾ ಟ್ಯಾಗ್ ಹುಡುಕಿ…
+books_shelf_all: ಎಲ್ಲಾ
+books_shelf_reading: ಓದುತ್ತಿರುವ
+books_shelf_to_read: ಓದಬೇಕು
+books_shelf_finished: ಮುಗಿದವು
+books_shelf_wishlist: ಆಸಕ್ತಿ
+books_shelf_paused: ತಡೆ
+books_shelf_dnf: ಬಿಟ್ಟವು
+books_empty_title: ಈ ಶೆಲ್ಫ್‌ನಲ್ಲಿ ಪುಸ್ತಕಗಳಿಲ್ಲ
+tasks_eyebrow: ಯೋಜನೆಗಳು ಮತ್ತು ಕಾರ್ಯಗಳು
+tasks_title: ಕಾರ್ಯಗಳು
+tasks_new_project: ಯೋಜನೆ
+tasks_new: ಹೊಸ ಕಾರ್ಯ
+tasks_filter_all: ಎಲ್ಲಾ
+tasks_filter_today: ಇಂದು
+tasks_filter_overdue: ಬಾಕಿ
+tasks_filter_upcoming: ಮುಂಬರುವ
+tasks_filter_someday: ಮುಂದೊಮ್ಮೆ
+tasks_filter_done: ಮುಗಿದವು
+tasks_layout_tree: ಪಟ್ಟಿ
+tasks_layout_board: ಬೋರ್ಡ್
+tasks_all_projects: ಎಲ್ಲಾ
+tasks_inbox: ಇನ್‌ಬಾಕ್ಸ್
+tasks_empty_title: ಎಲ್ಲವೂ ಪೂರ್ಣಗೊಂಡಿದೆ
+habits_eyebrow: ದೈನಂದಿನ ಲಯ
+habits_title: ಅಭ್ಯಾಸಗಳು
+habits_placeholder: 'ಹೊಸ ಅಭ್ಯಾಸ ಸೇರಿಸಿ (ಉದಾ: ಬೆಳಗಿನ ನಡಿಗೆ)…'
+habits_add: ಸೇರಿಸಿ
+habits_current: ಈಗಿನ
+habits_today_progress: ಇಂದಿನ ಪ್ರಗತಿ
+habits_weekly: ವಾರ
+habits_monthly: ತಿಂಗಳು
+habits_quarterly: ತ್ರೈಮಾಸಿಕ
+habits_yearly: ವರ್ಷ
+habits_period_view: ಅಭ್ಯಾಸ ಅವಧಿ ನೋಟ
+habits_previous_period: ಹಿಂದಿನ ಅವಧಿ
+habits_next_period: ಮುಂದಿನ ಅವಧಿ
+voice_eyebrow: ಧ್ವನಿ ಮತ್ತು ಲಿಪ್ಯಂತರ
+voice_title: ಧ್ವನಿ ಟಿಪ್ಪಣಿ
+voice_record: ಮುದ್ರಿಸಿ
+voice_stop: ನಿಲ್ಲಿಸಿ
+voice_upload: ಅಪ್‌ಲೋಡ್
+settings_title: ಸಿದ್ಧತೆಗಳು
+settings_subtitle: ಬಳಕೆದಾರರ ಆದ್ಯತೆಗಳು (SQLite) ಮತ್ತು ಸರ್ವರ್ ಮಾಹಿತಿ.
+settings_reset: ಮರುಹೊಂದಿಸಿ
+settings_save: ಉಳಿಸಿ
+settings_saving: ಉಳಿಸಲಾಗುತ್ತಿದೆ…
+settings_appearance: ನೋಟ ಮತ್ತು ಭಾಷೆ
+settings_appearance_desc: ಭಾಷೆ, ಐಕಾನ್ ಪಠ್ಯ, ಬಣ್ಣದ ಮೋಡ್ ಮತ್ತು ಥೀಮ್ ಆಯ್ಕೆಮಾಡಿ.
+settings_language: ಭಾಷೆ
+settings_show_icon_labels: ಐಕಾನ್ ಪಠ್ಯ ತೋರಿಸಿ
+settings_show_icon_labels_desc: ಮೇಲಿನ ಬಾರ್ ಮತ್ತು ಆಯ್ಕೆಗಳ ಐಕಾನ್‌ಗಳ ಕೆಳಗೆ ಸಣ್ಣ ಪಠ್ಯ ತೋರಿಸಿ.
+settings_color_mode: ಬಣ್ಣದ ಮೋಡ್
+settings_theme_style: ಥೀಮ್ ಶೈಲಿ
+settings_mode_system: ಸಿಸ್ಟಮ್
+settings_mode_light: ಬೆಳಕು
+settings_mode_dark: ಕತ್ತಲು
+settings_defaults: ಪೂರ್ವನಿಯೋಜಿತ
+settings_reminders: ಜ್ಞಾಪನೆಗಳು
+settings_show_completed_tasks: ಪೂರ್ಣಗೊಂಡ ಕಾರ್ಯಗಳನ್ನು ತೋರಿಸಿ
+auth_app_subtitle: ವೈಯಕ್ತಿಕ ದಿನಚರಿ, ನೆನಪು ಸಂಗ್ರಹ ಮತ್ತು ದೈನಂದಿನ ಲಯ
+auth_owner_password: ಮಾಲೀಕರ ಪಾಸ್‌ವರ್ಡ್
+auth_password_placeholder: ಮಾಲೀಕರ ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ
+auth_unlocking: ತೆರೆಯಲಾಗುತ್ತಿದೆ…
+auth_unlock: ಸ್ಮೃತಿ ತೆರೆಯಿರಿ
+auth_session_note: ನೀವು ಸೈನ್ ಔಟ್ ಮಾಡುವವರೆಗೆ ಈ ಸ್ಥಾಪಿತ ಸಾಧನದಲ್ಲಿ ಸೆಷನ್ ತೆರೆದಿರುತ್ತದೆ.
+auth_signin_failed: ಸೈನ್ ಇನ್ ವಿಫಲವಾಗಿದೆ
+pwa_update_available: ನವೀಕರಣ ಲಭ್ಯವಿದೆ
+pwa_update_summary: ಹೊಸ ಸ್ಮೃತಿ PWA ಪಡೆಯಲು ಮರುಲೋಡ್ ಮಾಡಿ.
+pwa_reload: ಮರುಲೋಡ್
+pwa_dismiss: ನವೀಕರಣವನ್ನು ಮುಚ್ಚಿ
+search_all_placeholder: ದಿನಚರಿ, ದಾಖಲೆ, ಪುಸ್ತಕ, ಕಾರ್ಯ, ಅಭ್ಯಾಸ ಹುಡುಕಿ…
+search_hint: ನಿಮ್ಮ ಸ್ಮೃತಿಗಳು, ದಾಖಲೆಗಳು, ಪುಸ್ತಕಗಳು, ಕಾರ್ಯಗಳು ಮತ್ತು ಅಭ್ಯಾಸಗಳಲ್ಲಿ ಹುಡುಕಲು ಟೈಪ್ ಮಾಡಿ.
+searching: ಹುಡುಕಲಾಗುತ್ತಿದೆ…
+search_no_matches: “{query}” ಗೆ ಹೊಂದಾಣಿಕೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ.
+search_entity_journal: ದಿನಚರಿ
+search_entity_records: ದಾಖಲೆಗಳು
+search_entity_books: ಪುಸ್ತಕಗಳು
+search_entity_highlights: ಮುಖ್ಯಾಂಶಗಳು
+search_entity_tasks: ಕಾರ್ಯಗಳು
+search_entity_habits: ಅಭ್ಯಾಸಗಳು
+search_untitled: ಶೀರ್ಷಿಕೆ ಇಲ್ಲದ ಬರಹ
+global_close: ಮುಚ್ಚಿ
+journal_empty_trash_desc: ಅಳಿಸಿದ ಬರಹಗಳನ್ನು ಇಲ್ಲಿ ಮರುಪಡೆಯಬಹುದು.
+journal_empty_desc: ಇಂದಿನ ಚಿಂತನೆಗಳು, ಸ್ಥಳ ಮತ್ತು ಚಿತ್ರಗಳನ್ನು ದಾಖಲಿಸಲು ಹೊಸ ಬರಹ ಒತ್ತಿ.
+map_entry: ಸ್ಥಳವಿರುವ ದಿನಚರಿ ಬರಹ
+map_entries: ಸ್ಥಳವಿರುವ ದಿನಚರಿ ಬರಹಗಳು
+map_fit_all: ಎಲ್ಲವನ್ನೂ ಹೊಂದಿಸಿ
+journal_edit_entry: ದಿನಚರಿ ಬರಹ ಸಂಪಾದಿಸಿ
+journal_new_entry: ಹೊಸ ದಿನಚರಿ ಬರಹ
+field_book: ಪುಸ್ತಕ
+field_date: ದಿನಾಂಕ
+field_time: ಸಮಯ
+journal_title_placeholder: ನಿಮ್ಮ ನೆನಪಿಗೆ ಶೀರ್ಷಿಕೆ ನೀಡಿ…
+journal_body_placeholder: ನಿಮ್ಮ ಆಲೋಚನೆಗಳು, ಪ್ರತಿಬಿಂಬಗಳು ಅಥವಾ ಕಥೆ ಬರೆಯಿರಿ…
+tags_placeholder: ಟ್ಯಾಗ್‌ಗಳು (ಅಲ್ಪವಿರಾಮದಿಂದ ಬೇರ್ಪಡಿಸಿ)
+field_location: ಸ್ಥಳ
+location_locating: ಸ್ಥಳ ಪತ್ತೆಹಚ್ಚಲಾಗುತ್ತಿದೆ…
+location_use_current: ಪ್ರಸ್ತುತ ಸ್ಥಳ ಬಳಸಿ
+global_clear: ಅಳಿಸಿ
+location_selected: ಆಯ್ಕೆ ಮಾಡಿದ ಸ್ಥಳ
+city_search_placeholder: ನಗರ ಹುಡುಕಿ (ಉದಾ., ಬೆಂಗಳೂರು, ಮೈಸೂರು)…
+global_search: ಹುಡುಕಿ
+location_search_credit: ನಗರ ಹುಡುಕಾಟ OpenStreetMap Nominatim ಮೂಲಕ.
+photo_take_camera: ಚಿತ್ರ ತೆಗೆಯಿರಿ (ಕ್ಯಾಮೆರಾ)
+photo_count_selected: '{count} ಚಿತ್ರಗಳನ್ನು ಆಯ್ಕೆಮಾಡಲಾಗಿದೆ'
+photo_choose_gallery: ಗ್ಯಾಲರಿಯಿಂದ ಆಯ್ಕೆಮಾಡಿ
+global_cancel: ರದ್ದುಮಾಡಿ
+global_saving: ಉಳಿಸಲಾಗುತ್ತಿದೆ…
+global_save_changes: ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ
+journal_create_entry: ಬರಹ ರಚಿಸಿ
+location_browser_unsupported: ಈ ಸಾಧನದಲ್ಲಿ ಬ್ರೌಸರ್ ಸ್ಥಳ ಪತ್ತೆ ಬೆಂಬಲಿಸುವುದಿಲ್ಲ.
+location_detected: 'ಸ್ಥಳ ಪತ್ತೆಯಾಗಿದೆ: {place}'
+location_saved_coordinates: GPS ನಿರ್ದೇಶಾಂಕಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ (ಸ್ಥಳದ ಹೆಸರು ಲಭ್ಯವಿಲ್ಲ)
+location_detect_failed: ಪ್ರಸ್ತುತ ಸ್ಥಳ ಪತ್ತೆ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.
+city_search_min_length: ಕನಿಷ್ಠ 2 ಅಕ್ಷರಗಳನ್ನು ನಮೂದಿಸಿ.
+city_search_no_results: ಹೊಂದುವ ನಗರಗಳು ಕಂಡುಬಂದಿಲ್ಲ.
+city_search_failed: ನಗರ ಹುಡುಕಾಟ ವಿಫಲವಾಗಿದೆ
+global_searching: ಹುಡುಕಲಾಗುತ್ತಿದೆ…
+journal_photo_uploaded: ಚಿತ್ರ ಅಪ್‌ಲೋಡ್ ಆಯಿತು
+journal_photo_removed: ಚಿತ್ರ ತೆಗೆದುಹಾಕಲಾಗಿದೆ
+journal_remove_photo_confirm: ಈ ಬರಹದಿಂದ ಚಿತ್ರವನ್ನು ತೆಗೆದುಹಾಕಬೇಕೆ?
+journal_entry_restored: ಬರಹವನ್ನು ಕಸದಿಂದ ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ
+journal_move_to_trash_confirm: ಈ ದಿನಚರಿ ಬರಹವನ್ನು ಕಸಕ್ಕೆ ಸರಿಸಬೇಕೆ?
+journal_moved_to_trash: ಕಸಕ್ಕೆ ಸರಿಸಲಾಗಿದೆ
+global_uploading: ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ…
+journal_add_photo: ಚಿತ್ರ ಸೇರಿಸಿ
+journal_photos: ಚಿತ್ರಗಳು
+journal_remove_photo: ಚಿತ್ರ ತೆಗೆದುಹಾಕಿ
+journal_restore_entry: ಬರಹ ಮರುಸ್ಥಾಪಿಸಿ
+journal_move_to_trash: ಕಸಕ್ಕೆ ಸರಿಸಿ
+journal_create_task: ಕಾರ್ಯ ರಚಿಸಿ
+journal_edit_action: ಬರಹ ಸಂಪಾದಿಸಿ
+journal_full_resolution_photo: ಪೂರ್ಣ ರೆಸಲ್ಯೂಶನ್ ನೆನಪು
+journal_city_search_saved: ಸ್ಥಳ ಹುಡುಕಾಟ ಫಲಿತಾಂಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ
+journal_close: ಮುಚ್ಚಿ
+journal_upload_failed: ಅಪ್‌ಲೋಡ್ ವಿಫಲವಾಗಿದೆ
+journal_remove_failed: ತೆಗೆದುಹಾಕಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ
+journal_action_failed: ಕ್ರಿಯೆ ವಿಫಲವಾಗಿದೆ
+settings_save_success: ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ
+settings_save_failed: ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ
+settings_reset_confirm: ಎಲ್ಲಾ ಅಪ್ಲಿಕೇಶನ್ ಆದ್ಯತೆಗಳನ್ನು ಪೂರ್ವನಿಯೋಜಿತಕ್ಕೆ ಮರುಹೊಂದಿಸಬೇಕೆ?
+settings_reset_success: ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಮರುಹೊಂದಿಸಲಾಗಿದೆ
+settings_reset_failed: ಮರುಹೊಂದಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ
+settings_default_tab: ಪೂರ್ವನಿಯೋಜಿತ ವಿಭಾಗ
+settings_default_journal_book: ಪೂರ್ವನಿಯೋಜಿತ ದಿನಚರಿ ಪುಸ್ತಕ
+settings_default_task_view: ಪೂರ್ವನಿಯೋಜಿತ ಕಾರ್ಯ ನೋಟ
+settings_default_task_priority: ಪೂರ್ವನಿಯೋಜಿತ ಕಾರ್ಯ ಆದ್ಯತೆ
+settings_default_region: ಪೂರ್ವನಿಯೋಜಿತ ಪ್ರದೇಶ
+settings_priority_urgent: P1 — ತುರ್ತು
+settings_priority_high: P2 — ಹೆಚ್ಚು
+settings_priority_medium: P3 — ಮಧ್ಯಮ
+settings_priority_normal: P4 — ಸಾಮಾನ್ಯ
+settings_task_reminders: ಕಾರ್ಯ ಜ್ಞಾಪನೆಗಳು
+settings_habit_reminders: ಅಭ್ಯಾಸ ಜ್ಞಾಪನೆಗಳು
+settings_default_time: ಪೂರ್ವನಿಯೋಜಿತ ಸಮಯ
+settings_evening_nudge: ಸಂಜೆಯ ನೆನಪು
+settings_push_title: ಫೋನ್ / ಬ್ರೌಸರ್ ಪುಶ್ ಅಧಿಸೂಚನೆಗಳು (VAPID)
+settings_push_unsupported: ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಬೆಂಬಲವಿಲ್ಲ.
+settings_push_configure: ಸರ್ವರ್ config.yaml ನಲ್ಲಿ VAPID ಕೀಗಳನ್ನು ಹೊಂದಿಸಿ.
+settings_push_enabled_device: ಈ ಸಾಧನದಲ್ಲಿ ಸಕ್ರಿಯವಾಗಿದೆ ({count} ಸಾಧನಗಳು ಚಂದಾದಾರರಾಗಿವೆ).
+settings_push_enable_help: ಅಧಿಸೂಚನೆಗಳಲ್ಲಿ ಕಾರ್ಯ ಮತ್ತು ಅಭ್ಯಾಸ ಜ್ಞಾಪನೆಗಳನ್ನು ಪಡೆಯಲು ಸಕ್ರಿಯಗೊಳಿಸಿ.
+settings_push_disable: ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ
+settings_push_enable: ಪುಶ್ ಸಕ್ರಿಯಗೊಳಿಸಿ
+settings_push_test: ಪರೀಕ್ಷೆ ಕಳುಹಿಸಿ
+settings_push_sent: '{count} ಸಾಧನಗಳಿಗೆ ಪರೀಕ್ಷಾ ಪುಶ್ ಕಳುಹಿಸಲಾಗಿದೆ'
+settings_push_setup_failed: ಪುಶ್ ಹೊಂದಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ
+settings_push_test_failed: ಪರೀಕ್ಷಾ ಪುಶ್ ವಿಫಲವಾಗಿದೆ
+settings_offline_sync: ಆಫ್‌ಲೈನ್ ಸಂಗ್ರಹ ಮತ್ತು ಸಿಂಕ್
+settings_connection: ಸಂಪರ್ಕ
+settings_online: ಆನ್‌ಲೈನ್
+settings_pending_outbox: ಕಳುಹಿಸಬೇಕಾದವು
+settings_cached_collections: ಸಂಗ್ರಹಿತ ಸಂಗ್ರಹಣೆಗಳು
+settings_last_synced: ಕೊನೆಯ ಸಿಂಕ್
+settings_sync_now: ಈಗ ಸಿಂಕ್ ಮಾಡಿ
+settings_synced_queued: '{count} ಬಾಕಿ ಐಟಂಗಳನ್ನು ಸಿಂಕ್ ಮಾಡಲಾಗಿದೆ'
+settings_sync_current: ಎಲ್ಲವೂ ನವೀಕೃತವಾಗಿದೆ
+settings_cache_cleared: ಆಫ್‌ಲೈನ್ ಓದು ಸಂಗ್ರಹವನ್ನು ತೆರವುಗೊಳಿಸಲಾಗಿದೆ
+settings_clear_cache: ಸ್ಥಳೀಯ ಓದು ಸಂಗ್ರಹ ತೆರವುಗೊಳಿಸಿ
+settings_local_backups: ಸ್ಥಳೀಯ ಬ್ಯಾಕಪ್‌ಗಳು
+settings_snapshots: ಸ್ನ್ಯಾಪ್‌ಶಾಟ್‌ಗಳು
+settings_latest: ಇತ್ತೀಚಿನದು
+settings_size: ಗಾತ್ರ
+settings_age_encryption: Age ಎನ್‌ಕ್ರಿಪ್ಶನ್
+settings_configured: ಹೊಂದಿಸಲಾಗಿದೆ
+settings_not_configured: ಹೊಂದಿಸಲಾಗಿಲ್ಲ
+settings_none_yet: ಇನ್ನೂ ಯಾವುದೂ ಇಲ್ಲ
+settings_backup_unavailable: ಬ್ಯಾಕಪ್ ಸ್ಥಿತಿ ಲಭ್ಯವಿಲ್ಲ.
+settings_server_diagnostics: ಸರ್ವರ್ ರೋಗನಿರ್ಣಯ
+settings_owner_auth: ಮಾಲೀಕರ ದೃಢೀಕರಣ
+settings_enforced: ಕಡ್ಡಾಯ ({hours}ಗಂ)
+settings_local_dev: ಸ್ಥಳೀಯ ಅಭಿವೃದ್ಧಿ
+settings_transcription: ಲಿಪ್ಯಂತರ
+settings_max_upload: ಗರಿಷ್ಠ ಅಪ್‌ಲೋಡ್
+settings_config_source: ಸಂರಚನೆ ಮೂಲ
+settings_loading_server: ಸರ್ವರ್ ಮಾಹಿತಿ ಲೋಡ್ ಆಗುತ್ತಿದೆ…
+settings_language_kn: ಕನ್ನಡ
+settings_language_en: English
+theme_aurora: ಅರೋರಾ
+theme_desc_aurora: ಸಮುದ್ರದ ಟೀಲ್ ಮತ್ತು ಮಂಜಿನ ಗಾಜು
+theme_editorial: ಸಂಪಾದಕೀಯ
+theme_desc_editorial: ಸಾಹಿತ್ಯಿಕ ಕಾಗದ ಮತ್ತು ಸೆರಿಫ್ ಶೀರ್ಷಿಕೆಗಳು
+theme_retro: ರೆಟ್ರೊ
+theme_desc_retro: ಬೆಚ್ಚಗಿನ ವಾಲ್‌ನಟ್ ಮತ್ತು ಹಳೆಯ ಅಂಬರ್
+theme_midnight: ಮಿಡ್‌ನೈಟ್
+theme_desc_midnight: ಅಬ್ಸಿಡಿಯನ್ ಮತ್ತು ಪ್ರಕಾಶಮಾನ ನೇರಳೆ
+theme_vivid: ವಿವಿಡ್
+theme_desc_vivid: ಸ್ಲೇಟ್ ಮತ್ತು ಚೈತನ್ಯದ ಟೀಲ್
+theme_minimal: ಮಿನಿಮಲ್
+theme_desc_minimal: ಸರಳ ಏಕವರ್ಣದ ಶಾಯಿ
+books_empty_subtitle: ನಿಮ್ಮ ಓದುತ್ತಿರುವ ಪುಸ್ತಕ ಅಥವಾ ಆಸೆಪಟ್ಟಿಯ ಪುಸ್ತಕವನ್ನು ಸೇರಿಸಿ.
+books_progress: ಓದುವ ಪ್ರಗತಿ
+books_note_quote: ಉಲ್ಲೇಖ
+books_note_note: ಟಿಪ್ಪಣಿ
+books_note_summary: ಸಾರಾಂಶ
+books_save_note: ಟಿಪ್ಪಣಿ ಉಳಿಸಿ
+books_cover_page_photos: ಮುಖಪುಟ ಮತ್ತು ಪುಟದ ಚಿತ್ರಗಳು
+books_upload: ಅಪ್‌ಲೋಡ್
+books_media_physical: ಮುದ್ರಿತ ಪುಸ್ತಕ
+books_media_ebook: ಇ-ಪುಸ್ತಕ
+books_media_audiobook: ಆಡಿಯೋ ಪುಸ್ತಕ
+books_save_book: ಪುಸ್ತಕ ಉಳಿಸಿ
+books_book_updated: ಪುಸ್ತಕ ನವೀಕರಿಸಲಾಗಿದೆ
+books_book_added: ಪುಸ್ತಕ ಸೇರಿಸಲಾಗಿದೆ
+books_progress_updated: ಪ್ರಗತಿ ಪುಟ {page}ಕ್ಕೆ ನವೀಕರಿಸಲಾಗಿದೆ
+books_highlight_saved: ಮುಖ್ಯಾಂಶ ಉಳಿಸಲಾಗಿದೆ
+books_delete_confirm: “{title}” ಪುಸ್ತಕವನ್ನು ಗ್ರಂಥಾಲಯದಿಂದ ಅಳಿಸಬೇಕೆ?
+books_book_deleted: ಪುಸ್ತಕ ಅಳಿಸಲಾಗಿದೆ
+books_photo_added: ಚಿತ್ರ ಸೇರಿಸಲಾಗಿದೆ
+books_page_number: ಪುಟ ಸಂಖ್ಯೆ
+books_chapter: ಅಧ್ಯಾಯ
+books_note_placeholder: ಉಲ್ಲೇಖ, ಮುಖ್ಯಾಂಶ ಅಥವಾ ವಿಚಾರ ಉಳಿಸಿ…
+books_title_placeholder: ಪುಸ್ತಕದ ಶೀರ್ಷಿಕೆ
+books_author_placeholder: ಲೇಖಕರು
+books_current_page: ಪ್ರಸ್ತುತ ಪುಟ
+books_total_pages: ಒಟ್ಟು ಪುಟಗಳು
+books_language: ಭಾಷೆ
+books_rating: ಮೌಲ್ಯಮಾಪನ (1–5)
+books_lent_to: ಯಾರಿಗೆ ಕೊಟ್ಟಿದ್ದೀರಿ (ಐಚ್ಛಿಕ)
+books_shelf_location: ಶೆಲ್ಫ್ ಸ್ಥಳ
+books_review_placeholder: ವಿಮರ್ಶೆ / ಅಭಿಪ್ರಾಯಗಳು
+books_save_success: ಉಳಿಸಿ
+books_cancel: ರದ್ದುಮಾಡಿ
+records_empty_title: ದಾಖಲೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ
+records_empty_desc: ವಸ್ತುಗಳು, ಗುರುತಿನ ಚೀಟಿಗಳು, ವಾಹನ ನಿರ್ವಹಣೆ ಅಥವಾ ಆರೋಗ್ಯ ದಾಖಲೆಗಳನ್ನು ಸೇರಿಸಿ.
+records_column_title: ಶೀರ್ಷಿಕೆ
+records_column_type: ವಿಧ
+records_column_location: ಸ್ಥಳ
+records_column_next_expiry: ಮುಂದಿನ / ಅವಧಿ ಮುಗಿಯುವ ದಿನ
+records_column_status: ಸ್ಥಿತಿ
+records_storage_label: ಸಂಗ್ರಹಣೆ
+records_due_expiry_label: ಬಾಕಿ / ಅವಧಿ
+records_status: ಸ್ಥಿತಿ
+records_location_storage: ಸ್ಥಳ / ಸಂಗ್ರಹಣೆ
+records_primary_date: ಮುಖ್ಯ ದಿನಾಂಕ
+records_expiry_next_due: ಅವಧಿ / ಮುಂದಿನ ದಿನಾಂಕ
+records_details: ವಿವರಗಳು
+records_scans_photos: ಸ್ಕ್ಯಾನ್‌ಗಳು ಮತ್ತು ಚಿತ್ರಗಳು
+records_upload: ಅಪ್‌ಲೋಡ್
+records_save: ಉಳಿಸಿ
+records_title_placeholder: ಶೀರ್ಷಿಕೆ (ಉದಾ., ಪಾಸ್‌ಪೋರ್ಟ್, ಹೋಂಡಾ ಸಿಟಿ ಸೇವೆ)
+records_status_placeholder: ಸ್ಥಿತಿ (ಸಕ್ರಿಯ, ಕೊಟ್ಟಿರುವುದು, ಸಂಗ್ರಹಿತ)
+records_subtitle_placeholder: ಉಪಶೀರ್ಷಿಕೆ / ಮಾದರಿ / ವರ್ಗ
+records_storage_placeholder: ಸಂಗ್ರಹಣೆಯ ಸ್ಥಳ (ಉದಾ., ಓದುವ ಕೋಣೆಯ ಕ್ಯಾಬಿನೆಟ್)
+records_notes_placeholder: ಟಿಪ್ಪಣಿಗಳು
+records_tags_placeholder: ಟ್ಯಾಗ್‌ಗಳು (ಅಲ್ಪವಿರಾಮದಿಂದ ಬೇರ್ಪಡಿಸಿ)
+records_updated: ದಾಖಲೆ ನವೀಕರಿಸಲಾಗಿದೆ
+records_saved: ದಾಖಲೆ ಉಳಿಸಲಾಗಿದೆ
+records_delete_confirm: “{title}” ದಾಖಲೆಯನ್ನು ಅಳಿಸಬೇಕೆ?
+records_deleted: ದಾಖಲೆ ಅಳಿಸಲಾಗಿದೆ
+records_photo_attached: ಚಿತ್ರ ಲಗತ್ತಿಸಲಾಗಿದೆ
+calendar_invite_downloaded: ಕ್ಯಾಲೆಂಡರ್ ಆಹ್ವಾನ (.ics) ಡೌನ್‌ಲೋಡ್ ಆಯಿತು
+tasks_empty_title_local: ಇಲ್ಲಿ ಎಲ್ಲವೂ ಸರಿಯಿದೆ
+tasks_empty_desc: ಪ್ರಸ್ತುತ ಫಿಲ್ಟರ್‌ಗೆ ಹೊಂದುವ ಕಾರ್ಯಗಳಿಲ್ಲ.
+tasks_overdue_today: ಬಾಕಿ ಮತ್ತು ಇಂದು
+tasks_nothing_here: ಇಲ್ಲಿ ಏನೂ ಇಲ್ಲ
+tasks_new_task_title: ಹೊಸ ಕಾರ್ಯ
+tasks_due_date: ಗಡುವು ದಿನಾಂಕ
+tasks_reminder: ಜ್ಞಾಪನೆ
+tasks_project: ಯೋಜನೆ
+tasks_priority: ಆದ್ಯತೆ
+tasks_recurrence: ಮರುಕಳಿಕೆ
+tasks_recurrence_none: ಇಲ್ಲ
+tasks_recurrence_daily: ಪ್ರತಿದಿನ
+tasks_recurrence_weekly: ಪ್ರತಿ ವಾರ
+tasks_recurrence_monthly: ಪ್ರತಿ ತಿಂಗಳು
+tasks_new_project_outline: ಹೊಸ ಆಲೋಚನೆ / ಯೋಜನೆ ರೂಪರೇಖೆ
+tasks_project_idea: ಆಲೋಚನೆ
+tasks_project_active: ಸಕ್ರಿಯ
+tasks_project_paused: ವಿರಾಮದಲ್ಲಿದೆ
+tasks_subtask_placeholder: ಉಪಕಾರ್ಯ ಸೇರಿಸಿ…
+tasks_title_placeholder: ಏನು ಮಾಡಬೇಕು?
+tasks_notes_placeholder: ಟಿಪ್ಪಣಿಗಳು ಅಥವಾ ವಿವರಗಳು (ಐಚ್ಛಿಕ)
+tasks_subtasks_placeholder: ಉಪಕಾರ್ಯಗಳು (ಪ್ರತಿ ಸಾಲಿಗೆ ಒಂದು, ಐಚ್ಛಿಕ)
+tasks_project_name_placeholder: ಯೋಜನೆಯ ಹೆಸರು (ಉದಾ., ಮನೆಯ ಸೌರ ವ್ಯವಸ್ಥೆ)
+tasks_goal_placeholder: ಗುರಿ ಅಥವಾ ಸಂಕ್ಷಿಪ್ತ ವಿವರಣೆ
+tasks_delete_confirm: “{title}” ಕಾರ್ಯವನ್ನು ಅಳಿಸಬೇಕೆ?
+tasks_deleted: ಕಾರ್ಯ ಅಳಿಸಲಾಗಿದೆ
+tasks_created: ಕಾರ್ಯ ರಚಿಸಲಾಗಿದೆ
+tasks_outline_created: ಯೋಜನೆಯ ರೂಪರೇಖೆ ರಚಿಸಲಾಗಿದೆ
+tasks_calendar_invite_downloaded: ಕ್ಯಾಲೆಂಡರ್ ಆಹ್ವಾನ (.ics) ಡೌನ್‌ಲೋಡ್ ಆಯಿತು
+tasks_add_calendar: ಕ್ಯಾಲೆಂಡರ್‌ಗೆ ಸೇರಿಸಿ (.ics)
+tasks_delete: ಕಾರ್ಯ ಅಳಿಸಿ
+habits_empty_title: ಇನ್ನೂ ಅಭ್ಯಾಸಗಳಿಲ್ಲ
+habits_added: ಅಭ್ಯಾಸ ಸೇರಿಸಲಾಗಿದೆ
+habits_delete_confirm: “{name}” ಅಭ್ಯಾಸ ಮತ್ತು ಅದರ ದಾಖಲಾತಿಗಳನ್ನು ಅಳಿಸಬೇಕೆ?
+habits_deleted: ಅಭ್ಯಾಸ ಅಳಿಸಲಾಗಿದೆ
+habits_day_monday: ಸೋಮವಾರ
+habits_day_wednesday: ಬುಧವಾರ
+habits_day_friday: ಶುಕ್ರವಾರ
+habits_upcoming: ಮುಂಬರುವ
+habits_completed_undo: ಪೂರ್ಣವಾಗಿದೆ (ಮರಳಿ ಮಾಡಲು ಒತ್ತಿ)
+habits_click_checkin: ದಾಖಲಿಸಲು ಒತ್ತಿ
+habits_completed: ಪೂರ್ಣಗೊಂಡಿದೆ
+habits_not_completed: ಪೂರ್ಣಗೊಂಡಿಲ್ಲ
+habits_delete_named: '{name} ಅಳಿಸಿ'
+habits_select_color: ಬಣ್ಣ ಆಯ್ಕೆಮಾಡಿ {color}
+voice_uploaded_local: ಧ್ವನಿ ಟಿಪ್ಪಣಿ ಸ್ಥಳೀಯ ಲಿಪ್ಯಂತರಕ್ಕಾಗಿ ಅಪ್‌ಲೋಡ್ ಆಯಿತು
+voice_https_required: ಮೈಕ್ರೋಫೋನ್ ಧ್ವನಿಮುದ್ರಣಕ್ಕೆ HTTPS ಅಥವಾ localhost ಅಗತ್ಯ.
+voice_stream_failed: ಆಡಿಯೋ ಸ್ಟ್ರೀಮ್ ಲೋಡ್ ಆಗಲಿಲ್ಲ
+voice_transcript_saved: ಲಿಪ್ಯಂತರ ಉಳಿಸಲಾಗಿದೆ
+voice_retry_queued: ಮರುಪ್ರಯತ್ನ ಸರದಿಗೆ ಸೇರಿಸಲಾಗಿದೆ
+voice_promoted_journal: ದಿನಚರಿ ಬರಹವಾಗಿ ಮಾಡಲಾಗಿದೆ
+voice_promoted_task: ಕಾರ್ಯವಾಗಿ ಮಾಡಲಾಗಿದೆ
+voice_delete_confirm: ಈ ಧ್ವನಿ ಟಿಪ್ಪಣಿ ಮತ್ತು ಆಡಿಯೋ ಫೈಲ್ ಅಳಿಸಬೇಕೆ?
+voice_deleted: ಧ್ವನಿ ಟಿಪ್ಪಣಿ ಅಳಿಸಲಾಗಿದೆ
+voice_empty_title: ಇನ್ನೂ ಧ್ವನಿ ಟಿಪ್ಪಣಿಗಳಿಲ್ಲ
+voice_empty_desc: ಕೈಯಿಲ್ಲದೆ ಆಲೋಚನೆಯನ್ನು ದಾಖಲಿಸಲು ಮೇಲಿನ ಧ್ವನಿ ಟಿಪ್ಪಣಿ ಧ್ವನಿಮುದ್ರಣ ಆಯ್ಕೆಮಾಡಿ.
+voice_error: 'ದೋಷ: {message}'
+voice_transcript_placeholder: ಲಿಪ್ಯಂತರ ಸಿದ್ಧವಾದಾಗ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ…
+books_lent_to_label: 'ಕೊಟ್ಟಿರುವವರು: {name}'
+books_unknown_author: ಅಪರಿಚಿತ ಲೇಖಕರು
+books_page_count: ಪುಟಗಳು
+books_delete: ಅಳಿಸಿ
+books_edit: ಪುಸ್ತಕ ಸಂಪಾದಿಸಿ
+books_edit_title: ಪುಸ್ತಕ ಸಂಪಾದಿಸಿ
+books_add_title: ಪುಸ್ತಕ ಸೇರಿಸಿ
+books_status_lent: ಕೊಟ್ಟಿರುವುದು
+books_notes_title: ಉಲ್ಲೇಖಗಳು ಮತ್ತು ಟಿಪ್ಪಣಿಗಳು
+books_note_delete: ಅಳಿಸಿ
+books_pages_short: ಪುಟಗಳು
+books_status_dnf: ಬಿಟ್ಟಿರುವುದು
+records_reminder_task: ಜ್ಞಾಪನೆ ಕಾರ್ಯ
+records_edit_title: ದಾಖಲೆ ಸಂಪಾದಿಸಿ
+records_new_title: ಹೊಸ ದಾಖಲೆ
+tasks_upcoming: ಮುಂಬರುವವು
+tasks_someday: ಒಂದು ದಿನ / ನಿಗದಿಪಡಿಸದವು
+tasks_inbox: ಇನ್‌ಬಾಕ್ಸ್
+tasks_priority_urgent: P1 — ತುರ್ತು
+tasks_priority_high: P2 — ಹೆಚ್ಚು
+tasks_priority_medium: P3 — ಮಧ್ಯಮ
+tasks_priority_normal: P4 — ಸಾಮಾನ್ಯ
+tasks_create_task: ಕಾರ್ಯ ರಚಿಸಿ
+tasks_outline_placeholder: "ಕಾರ್ಯಗಳನ್ನು ಪ್ರತಿ ಸಾಲಿನಲ್ಲಿ ಬರೆಯಿರಿ; ಉಪಕಾರ್ಯಗಳಿಗೆ 2 ಖಾಲಿ ಜಾಗಗಳಿಂದ ಇಂಡೆಂಟ್ ಮಾಡಿ:\n\
+  ಮೂರು ಮಾರಾಟಗಾರರ ದರ ಪಡೆಯಿರಿ\n  ಇನ್ವರ್ಟರ್ ವಾರಂಟಿಗಳನ್ನು ಹೋಲಿಸಿ\n  ಸಬ್ಸಿಡಿ ಪ್ರಕ್ರಿಯೆ\
+  \ ಪರಿಶೀಲಿಸಿ"
+tasks_save_outline: ರೂಪುರೇಷೆ ಉಳಿಸಿ
+habits_empty_desc: "ನಿಮ್ಮ ನಿರಂತರತೆಯನ್ನು ಗಮನಿಸಲು ಮೇಲಿನಿಂದ ಮೊದಲ ದೈನಂದಿನ ಅಭ್ಯಾಸವನ್ನು ಸೇರಿಸಿ."
+habits_streak_days: "{days} ದಿನಗಳ ಸರಣಿ"
+habits_best_streak: "ಅತ್ಯುತ್ತಮ {days} ದಿನಗಳು"
+habits_done_today: "ಇಂದು ಪೂರ್ಣ"
+habits_pending_today: "ಇಂದು ಬಾಕಿ"
+habits_day_monday_short: "ಸೋ"
+habits_day_wednesday_short: "ಬು"
+habits_day_friday_short: "ಶು"
+voice_retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ"
+voice_load_audio: "ಆಡಿಯೊ ಪ್ಲೇಯರ್ ತೆರೆಯಿರಿ"
+voice_save_transcript: "ಪ್ರತಿಲಿಪಿ ಉಳಿಸಿ"
+voice_to_journal: "ಜರ್ನಲ್‌ಗೆ"
+voice_to_task: "ಕಾರ್ಯಕ್ಕೆ"

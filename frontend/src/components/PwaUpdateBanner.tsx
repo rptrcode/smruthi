@@ -1,7 +1,9 @@
 import { RefreshCw, X } from "lucide-react";
 import { useRegisterSW } from "virtual:pwa-register/react";
+import { useI18n } from "../lib/i18n";
 
 export function PwaUpdateBanner() {
+  const { t } = useI18n();
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
@@ -21,8 +23,8 @@ export function PwaUpdateBanner() {
             <RefreshCw className="h-4 w-4" />
           </div>
           <div>
-            <p className="text-sm font-semibold">Update available</p>
-            <p className="text-xs text-[var(--text-muted)]">Reload to get the latest Smruthi PWA.</p>
+            <p className="text-sm font-semibold">{t("pwa_update_available")}</p>
+            <p className="text-xs text-[var(--text-muted)]">{t("pwa_update_summary")}</p>
           </div>
         </div>
         <div className="flex items-center gap-1.5">
@@ -31,12 +33,12 @@ export function PwaUpdateBanner() {
             onClick={() => updateServiceWorker(true)}
             className="btn-accent rounded-xl px-3 py-1.5 text-xs font-semibold"
           >
-            Reload
+            {t("pwa_reload")}
           </button>
           <button
             type="button"
             onClick={() => setNeedRefresh(false)}
-            aria-label="Dismiss update"
+            aria-label={t("pwa_dismiss")}
             className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
           >
             <X className="h-4 w-4" />

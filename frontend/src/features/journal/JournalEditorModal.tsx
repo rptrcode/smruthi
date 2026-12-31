@@ -1,12 +1,14 @@
 import { FormEvent, useState } from "react";
 import { Camera, Crosshair, ImagePlus, MapPin, Search, X } from "lucide-react";
 import { apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
+import { useI18n } from "../../lib/i18n";
 import type { SharedDraft } from "../../lib/shareTarget";
 import type { EntryLocation, JournalBook, JournalEntry } from "../../types/api";
 
 interface JournalEditorModalProps {
   books: JournalBook[];
   defaultBookId: string;
+  initialEntryDate?: string;
   entry?: JournalEntry | null;
   sharedDraft?: SharedDraft | null;
   onClose: () => void;
@@ -27,17 +29,19 @@ function localNowTime(): string {
 export function JournalEditorModal({
   books,
   defaultBookId,
+  initialEntryDate,
   entry,
   sharedDraft,
   onClose,
   onSaved,
   showToast,
 }: JournalEditorModalProps) {
+  const { t } = useI18n();
   const isEdit = Boolean(entry);
   const sharedBody = [sharedDraft?.text, sharedDraft?.url].filter(Boolean).join("\n");
   const [journalId, setJournalId] = useState(entry?.journal_id || defaultBookId || "daily");
   const [title, setTitle] = useState(entry?.title || sharedDraft?.title || "");
-  const [entryDate, setEntryDate] = useState(entry?.entry_date || localTodayIso());
+  const [entryDate, setEntryDate] = useState(entry?.entry_date || initialEntryDate || localTodayIso());
   const [timeLabel, setTimeLabel] = useState(entry?.time_label || localNowTime());
   const [body, setBody] = useState(entry?.body || sharedBody);
   const [tagsInput, setTagsInput] = useState((entry?.tags || []).join(", "));
@@ -52,7 +56,7 @@ export function JournalEditorModal({
 
   function handleDetectLocation() {
     if (!navigator.geolocation) {
-      setCityError("Browser geolocation is not supported on this device.");
+      setCityError(t("location_browser_unsupported"));
       return;
     }
     setCityError("");
@@ -66,7 +70,7 @@ export function JournalEditorModal({
             `/api/journal/reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`,
           );
           setLocation(resolved);
-          showToast(`Location detected: ${resolved.place_name}`);
+          showToast(t("location_detected").replace("{place}", resolved.place_name));
         } catch {
           setLocation({
             place_name: `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
@@ -74,13 +78,13 @@ export function JournalEditorModal({
             latitude: lat,
             longitude: lon,
           });
-          showToast("Saved GPS coordinates (reverse-geocode unavailable)");
+          showToast(t("location_saved_coordinates"));
         } finally {
           setLocatingGps(false);
         }
       },
       (err) => {
-        setCityError(err.message || "Could not detect current location.");
+        setCityError(err.message || t("location_detect_failed"));
         setLocatingGps(false);
       },
       { enableHighAccuracy: true, timeout: 10000 },
@@ -90,7 +94,7 @@ export function JournalEditorModal({
   async function handleCitySearch() {
     const q = cityQuery.trim();
     if (q.length < 2) {
-      setCityError("Enter at least 2 characters.");
+      setCityError(t("city_search_min_length"));
       return;
     }
     setCityError("");
@@ -98,9 +102,9 @@ export function JournalEditorModal({
     try {
       const results = await apiGet<EntryLocation[]>(`/api/journal/cities?q=${encodeURIComponent(q)}`);
       setCityResults(results);
-      if (results.length === 0) setCityError("No matching cities found.");
+      if (results.length === 0) setCityError(t("city_search_no_results"));
     } catch (err) {
-      setCityError(err instanceof Error ? err.message : "City search failed");
+      setCityError(err instanceof Error ? err.message : t("city_search_failed"));
     } finally {
       setSearchingCity(false);
     }
@@ -155,10 +159,11 @@ export function JournalEditorModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-6 py-4">
-          <h2 className="text-lg font-bold">{isEdit ? "Edit Journal Entry" : "New Journal Entry"}</h2>
+          <h2 className="text-lg font-bold">{isEdit ? t("journal_edit_entry") : t("journal_new_entry")}</h2>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t("global_close")}
             className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
           >
             <X className="h-5 w-5" />
@@ -168,7 +173,7 @@ export function JournalEditorModal({
         <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto px-6 py-5">
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block space-y-1">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Book</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t("field_book")}</span>
               <select
                 value={journalId}
                 onChange={(e) => setJournalId(e.target.value)}
@@ -182,7 +187,7 @@ export function JournalEditorModal({
               </select>
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Date</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t("field_date")}</span>
               <input
                 type="date"
                 value={entryDate}
@@ -192,7 +197,7 @@ export function JournalEditorModal({
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Time</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t("field_time")}</span>
               <input
                 type="time"
                 value={/^\d{2}:\d{2}$/.test(timeLabel) ? timeLabel : localNowTime()}
@@ -206,7 +211,7 @@ export function JournalEditorModal({
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Title your memory…"
+            placeholder={t("journal_title_placeholder")}
             className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 text-base font-semibold outline-none focus:border-[var(--accent-primary)]"
           />
 
@@ -214,7 +219,7 @@ export function JournalEditorModal({
             rows={6}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder="Write your thoughts, reflections, or story…"
+            placeholder={t("journal_body_placeholder")}
             className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 text-sm leading-relaxed outline-none focus:border-[var(--accent-primary)]"
           />
 
@@ -222,7 +227,7 @@ export function JournalEditorModal({
             type="text"
             value={tagsInput}
             onChange={(e) => setTagsInput(e.target.value)}
-            placeholder="Tags (comma-separated, e.g., travel, family, idea)"
+            placeholder={t("tags_placeholder")}
             className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none"
           />
 
@@ -231,7 +236,7 @@ export function JournalEditorModal({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 <MapPin className="h-3.5 w-3.5 text-amber-500" />
-                Location
+                {t("field_location")}
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -241,7 +246,7 @@ export function JournalEditorModal({
                   className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-soft)]"
                 >
                   <Crosshair className="h-3 w-3" />
-                  <span>{locatingGps ? "Locating…" : "Use Current"}</span>
+                  <span>{locatingGps ? t("location_locating") : t("location_use_current")}</span>
                 </button>
                 {location && (
                   <button
@@ -249,14 +254,14 @@ export function JournalEditorModal({
                     onClick={() => setLocation(null)}
                     className="text-xs font-medium text-red-500 hover:underline"
                   >
-                    Clear
+                    {t("global_clear")}
                   </button>
                 )}
               </div>
             </div>
             {location && (
               <div className="mt-2 rounded-xl bg-amber-500/15 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">
-                Selected: {location.place_name}
+                {t("location_selected")}: {location.place_name}
                 {location.region ? `, ${location.region}` : ""} ({location.latitude.toFixed(3)}, {location.longitude.toFixed(3)})
               </div>
             )}
@@ -265,7 +270,7 @@ export function JournalEditorModal({
                 type="text"
                 value={cityQuery}
                 onChange={(e) => setCityQuery(e.target.value)}
-                placeholder="Search city (e.g., Bengaluru, Mysuru)…"
+                placeholder={t("city_search_placeholder")}
                 className="flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm outline-none"
               />
               <button
@@ -275,7 +280,7 @@ export function JournalEditorModal({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]"
               >
                 <Search className="h-3.5 w-3.5" />
-                <span>{searchingCity ? "Searching…" : "Search"}</span>
+                <span>{searchingCity ? t("global_searching") : t("global_search")}</span>
               </button>
             </div>
             {cityError && <p className="mt-1.5 text-xs text-red-500">{cityError}</p>}
@@ -297,14 +302,14 @@ export function JournalEditorModal({
                 ))}
               </div>
             )}
-            <p className="mt-2 text-[11px] text-[var(--text-muted)]">City search powered by OpenStreetMap Nominatim.</p>
+            <p className="mt-2 text-[11px] text-[var(--text-muted)]">{t("location_search_credit")}</p>
           </div>
 
           {/* Photo Attach (Camera + Gallery) */}
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/40 px-4 py-3 text-xs font-semibold transition hover:border-[var(--accent-primary)]">
               <Camera className="h-4 w-4 text-amber-500" />
-              <span>Take Photo (Camera)</span>
+              <span>{t("photo_take_camera")}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -315,7 +320,7 @@ export function JournalEditorModal({
             </label>
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/40 px-4 py-3 text-xs font-semibold transition hover:border-[var(--accent-primary)]">
               <ImagePlus className="h-4 w-4 text-[var(--accent-primary)]" />
-              <span>{files.length > 0 ? `${files.length} photo(s) selected` : "Choose from Gallery"}</span>
+              <span>{files.length > 0 ? t("photo_count_selected").replace("{count}", String(files.length)) : t("photo_choose_gallery")}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -332,14 +337,14 @@ export function JournalEditorModal({
               onClick={onClose}
               className="rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm font-medium"
             >
-              Cancel
+              {t("global_cancel")}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="btn-accent rounded-xl px-5 py-2 text-sm font-semibold shadow-sm disabled:opacity-50"
             >
-              {saving ? "Saving…" : isEdit ? "Save Changes" : "Create Entry"}
+              {saving ? t("global_saving") : isEdit ? t("global_save_changes") : t("journal_create_entry")}
             </button>
           </div>
         </form>

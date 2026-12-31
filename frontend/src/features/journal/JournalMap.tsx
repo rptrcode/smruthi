@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import { Compass, MapPin } from "lucide-react";
 import { apiFetchBlobUrl } from "../../lib/apiClient";
+import { useI18n } from "../../lib/i18n";
 import type { Attachment, JournalEntry } from "../../types/api";
 
 interface JournalMapProps {
@@ -11,6 +12,7 @@ interface JournalMapProps {
 }
 
 export function JournalMap({ entries, photosByEntryId, onOpenEntry }: JournalMapProps) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
@@ -140,7 +142,7 @@ export function JournalMap({ entries, photosByEntryId, onOpenEntry }: JournalMap
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <MapPin className="h-4 w-4 text-amber-500" />
-          <span>{locatedEntries.length} located journal {locatedEntries.length === 1 ? "entry" : "entries"}</span>
+          <span>{locatedEntries.length} {t(locatedEntries.length === 1 ? "map_entry" : "map_entries")}</span>
         </div>
         <button
           type="button"
@@ -149,7 +151,7 @@ export function JournalMap({ entries, photosByEntryId, onOpenEntry }: JournalMap
           className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--bg-subtle)] disabled:opacity-50"
         >
           <Compass className="h-3.5 w-3.5" />
-          <span>Fit all</span>
+          <span>{t("map_fit_all")}</span>
         </button>
       </div>
       <div ref={containerRef} className="h-[62vh] min-h-[380px] w-full" />

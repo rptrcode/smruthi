@@ -1,0 +1,435 @@
+brand_title: Smruthi
+brand_subtitle: Journal · Vault · Rhythm
+search_placeholder: Search…
+connected: Connected
+offline: Offline
+sign_out: Sign out
+pending_sync: pending sync
+switch_lang: ಕನ್ನಡಕ್ಕೆ ಬದಲಿಸಿ
+lang_badge: ಕನ್ನಡ
+nav_journal: Journal
+nav_records: Records
+nav_books: Books
+nav_tasks: Tasks
+nav_habits: Habits
+nav_voice: Voice
+nav_settings: Settings
+nav_primary: Primary navigation
+close_options: Close options
+journal_eyebrow: Memories & Reflections
+journal_title: Journal
+journal_new: New Entry
+journal_all_books: All
+journal_filter_placeholder: 'Filter entries by title, body, or #tag…'
+journal_view_list: List
+journal_view_calendar: Calendar
+journal_view_map: Map
+journal_view_trash: Trash
+calendar_view_day: Day
+calendar_view_week: Week
+calendar_view_month: Month
+calendar_view_quarter: Quarter
+calendar_view_year: Year
+calendar_view_label: Calendar view
+calendar_today: Today
+calendar_current_month: Current month
+calendar_previous_period: Previous period
+calendar_next_period: Next period
+calendar_entries_on: Entries on this date
+calendar_untitled_entry: Untitled entry
+calendar_add_entry_for_date: Add a journal entry for this date
+calendar_add_entry: Add journal entry
+calendar_entry: entry
+calendar_entries: entries
+journal_empty_title: No entries yet
+journal_empty_trash: Trash is empty
+records_eyebrow: Personal Memory Vault
+records_title: Records
+records_new: Add Record
+records_all: All
+records_expiring: Expiring
+records_search_placeholder: Search items, documents, locations…
+records_view_grid: Grid
+records_view_list: List
+records_type_item: Items
+records_type_document: Docs
+records_type_maintenance: Service
+records_type_health: Health
+records_type_person: People
+records_type_place: Places
+books_eyebrow: Personal Library
+books_title: Books & Reading
+books_new: Add Book
+books_stat_reading: Reading
+books_stat_finished: Finished
+books_stat_pages: Pages
+books_stat_lent: Lent
+books_search_placeholder: Search by title, author, or tag…
+books_shelf_all: All
+books_shelf_reading: Reading
+books_shelf_to_read: To Read
+books_shelf_finished: Finished
+books_shelf_wishlist: Wishlist
+books_shelf_paused: Paused
+books_shelf_dnf: DNF
+books_empty_title: No books on this shelf
+tasks_eyebrow: Projects & Execution
+tasks_title: Tasks
+tasks_new_project: Project
+tasks_new: Add Task
+tasks_filter_all: All
+tasks_filter_today: Today
+tasks_filter_overdue: Overdue
+tasks_filter_upcoming: Upcoming
+tasks_filter_someday: Someday
+tasks_filter_done: Done
+tasks_layout_tree: Tree
+tasks_layout_board: Board
+tasks_all_projects: All
+tasks_inbox: Inbox
+tasks_empty_title: All clear here
+habits_eyebrow: Daily Rhythm
+habits_title: Habits
+habits_placeholder: Add a daily habit (e.g., Morning walk)…
+habits_add: Add
+habits_current: Current
+habits_today_progress: Today's progress
+habits_weekly: Week
+habits_monthly: Month
+habits_quarterly: Quarter
+habits_yearly: Year
+habits_period_view: Habit period view
+habits_previous_period: Previous period
+habits_next_period: Next period
+voice_eyebrow: Voice & Transcription
+voice_title: Voice Notes
+voice_record: Record
+voice_stop: Stop
+voice_upload: Upload
+settings_title: Settings
+settings_subtitle: Synced user preferences (SQLite) & read-only server diagnostics.
+settings_reset: Reset
+settings_save: Save Changes
+settings_saving: Saving…
+settings_appearance: Appearance & Language
+settings_appearance_desc: Choose your language, icon text, color mode, and theme across devices.
+settings_language: Language
+settings_show_icon_labels: Show icon labels
+settings_show_icon_labels_desc: Display short localized text under top-bar and fan-out icons.
+settings_color_mode: Color Mode
+settings_theme_style: Theme Style
+settings_mode_system: System
+settings_mode_light: Light
+settings_mode_dark: Dark
+settings_defaults: Defaults
+settings_reminders: Reminders
+settings_show_completed_tasks: Show completed tasks by default
+auth_app_subtitle: Personal journal, memory vault, and daily rhythm
+auth_owner_password: Owner Password
+auth_password_placeholder: Enter owner password
+auth_unlocking: Unlocking…
+auth_unlock: Unlock Smruthi
+auth_session_note: Session stays unlocked on this installed device until you sign out.
+auth_signin_failed: Sign-in failed
+pwa_update_available: Update available
+pwa_update_summary: Reload to get the latest Smruthi PWA.
+pwa_reload: Reload
+pwa_dismiss: Dismiss update
+search_all_placeholder: Search journal, records, books, tasks, habits…
+search_hint: Type to search across all your Smruthi memories, vault records, books, tasks, and habits.
+searching: Searching…
+search_no_matches: No matches found for “{query}”.
+search_entity_journal: Journal
+search_entity_records: Records
+search_entity_books: Books
+search_entity_highlights: Highlights
+search_entity_tasks: Tasks
+search_entity_habits: Habits
+search_untitled: (Untitled)
+global_close: Close
+journal_empty_trash_desc: Deleted entries stay safely recoverable here.
+journal_empty_desc: Tap New Entry to capture today’s reflection, city, and photos.
+map_entry: located journal entry
+map_entries: located journal entries
+map_fit_all: Fit all
+journal_edit_entry: Edit Journal Entry
+journal_new_entry: New Journal Entry
+field_book: Book
+field_date: Date
+field_time: Time
+journal_title_placeholder: Title your memory…
+journal_body_placeholder: Write your thoughts, reflections, or story…
+tags_placeholder: Tags (comma-separated, e.g., travel, family, idea)
+field_location: Location
+location_locating: Locating…
+location_use_current: Use Current
+global_clear: Clear
+location_selected: Selected
+city_search_placeholder: Search city (e.g., Bengaluru, Mysuru)…
+global_search: Search
+location_search_credit: City search powered by OpenStreetMap Nominatim.
+photo_take_camera: Take Photo (Camera)
+photo_count_selected: '{count} photo(s) selected'
+photo_choose_gallery: Choose from Gallery
+global_cancel: Cancel
+global_saving: Saving…
+global_save_changes: Save Changes
+journal_create_entry: Create Entry
+location_browser_unsupported: Browser geolocation is not supported on this device.
+location_detected: 'Location detected: {place}'
+location_saved_coordinates: Saved GPS coordinates (reverse-geocode unavailable)
+location_detect_failed: Could not detect current location.
+city_search_min_length: Enter at least 2 characters.
+city_search_no_results: No matching cities found.
+city_search_failed: City search failed
+global_searching: Searching…
+journal_photo_uploaded: Photo uploaded
+journal_photo_removed: Photo removed
+journal_remove_photo_confirm: Remove this photo from the entry?
+journal_entry_restored: Entry restored from Trash
+journal_move_to_trash_confirm: Move this journal entry to Trash?
+journal_moved_to_trash: Moved to Trash
+global_uploading: Uploading…
+journal_add_photo: Add Photo
+journal_photos: Photos
+journal_remove_photo: Remove photo
+journal_restore_entry: Restore Entry
+journal_move_to_trash: Move to Trash
+journal_create_task: Create Task
+journal_edit_action: Edit Entry
+journal_full_resolution_photo: Full resolution memory
+journal_city_search_saved: Select a city search result
+journal_close: Close
+journal_upload_failed: Upload failed
+journal_remove_failed: Remove failed
+journal_action_failed: Action failed
+settings_save_success: Settings saved
+settings_save_failed: Failed to save settings
+settings_reset_confirm: Reset all app preferences to defaults?
+settings_reset_success: Settings reset to defaults
+settings_reset_failed: Reset failed
+settings_default_tab: Default Tab
+settings_default_journal_book: Default Journal Book
+settings_default_task_view: Default Task View
+settings_default_task_priority: Default Task Priority
+settings_default_region: Default Region
+settings_priority_urgent: P1 — Urgent
+settings_priority_high: P2 — High
+settings_priority_medium: P3 — Medium
+settings_priority_normal: P4 — Normal
+settings_task_reminders: Task reminders
+settings_habit_reminders: Habit reminders
+settings_default_time: Default time
+settings_evening_nudge: Evening nudge
+settings_push_title: Phone / Browser Push Notifications (VAPID)
+settings_push_unsupported: Not supported in this browser.
+settings_push_configure: Configure VAPID keys in server config.yaml.
+settings_push_enabled_device: Enabled on this device ({count} subscribed device(s)).
+settings_push_enable_help: Enable to receive task & habit reminders in your notification shade.
+settings_push_disable: Disable
+settings_push_enable: Enable Push
+settings_push_test: Send Test
+settings_push_sent: Sent test push to {count} device(s)
+settings_push_setup_failed: Push setup failed
+settings_push_test_failed: Test push failed
+settings_offline_sync: Offline Cache & Sync
+settings_connection: Connection
+settings_online: Online
+settings_pending_outbox: Pending Outbox
+settings_cached_collections: Cached Collections
+settings_last_synced: Last Synced
+settings_sync_now: Sync Now
+settings_synced_queued: Synced {count} queued item(s)
+settings_sync_current: Already up to date
+settings_cache_cleared: Offline read cache cleared
+settings_clear_cache: Clear local read cache
+settings_local_backups: Local Backups
+settings_snapshots: Snapshots
+settings_latest: Latest
+settings_size: Size
+settings_age_encryption: Age Encryption
+settings_configured: Configured
+settings_not_configured: Not configured
+settings_none_yet: None yet
+settings_backup_unavailable: Backup status unavailable.
+settings_server_diagnostics: Server Diagnostics
+settings_owner_auth: Owner Auth
+settings_enforced: Enforced ({hours}h)
+settings_local_dev: Local dev
+settings_transcription: Transcription
+settings_max_upload: Max Upload
+settings_config_source: Config Source
+settings_loading_server: Loading server info…
+settings_language_kn: ಕನ್ನಡ
+settings_language_en: English
+theme_aurora: Aurora
+theme_desc_aurora: Ocean teal & frosted glass
+theme_editorial: Editorial
+theme_desc_editorial: Literary paper & serif headings
+theme_retro: Retro
+theme_desc_retro: Warm walnut & vintage amber
+theme_midnight: Midnight
+theme_desc_midnight: Obsidian & electric violet
+theme_vivid: Vivid
+theme_desc_vivid: Crisp slate & vibrant teal
+theme_minimal: Minimal
+theme_desc_minimal: Pure monochrome ink
+books_empty_subtitle: Add your current read or wishlist title to get started.
+books_progress: Reading Progress
+books_note_quote: Quote
+books_note_note: Note
+books_note_summary: Summary
+books_save_note: Save Note
+books_cover_page_photos: Cover & Page Photos
+books_upload: Upload
+books_media_physical: Physical
+books_media_ebook: E-Book
+books_media_audiobook: Audiobook
+books_save_book: Save Book
+books_book_updated: Book updated
+books_book_added: Book added
+books_progress_updated: Progress updated to p.{page}
+books_highlight_saved: Highlight saved
+books_delete_confirm: Delete “{title}” from your library?
+books_book_deleted: Book deleted
+books_photo_added: Photo added
+books_page_number: 'Page #'
+books_chapter: Chapter
+books_note_placeholder: Save a quote, highlight, or takeaway…
+books_title_placeholder: Book title
+books_author_placeholder: Author
+books_current_page: Current page
+books_total_pages: Total pages
+books_language: Language
+books_rating: Rating (1-5)
+books_lent_to: Lent to (optional)
+books_shelf_location: Shelf location
+books_review_placeholder: Review / impressions
+books_save_success: Save
+books_cancel: Cancel
+records_empty_title: No records found
+records_empty_desc: Add items, IDs, vehicle maintenance logs, or health records.
+records_column_title: Title
+records_column_type: Type
+records_column_location: Location
+records_column_next_expiry: Next / Expiry
+records_column_status: Status
+records_storage_label: Storage
+records_due_expiry_label: Due / Expiry
+records_status: Status
+records_location_storage: Location / Storage
+records_primary_date: Primary Date
+records_expiry_next_due: Expiry / Next Due
+records_details: Details
+records_scans_photos: Scans & Photos
+records_upload: Upload
+records_save: Save
+records_title_placeholder: Title (e.g., Passport, Honda City Service)
+records_status_placeholder: Status (active, lent, archived)
+records_subtitle_placeholder: Subtitle / Model / Category
+records_storage_placeholder: 'Storage location (e.g., Study cabinet folder #2)'
+records_notes_placeholder: Notes
+records_tags_placeholder: Tags (comma-separated)
+records_updated: Record updated
+records_saved: Record saved
+records_delete_confirm: Delete record “{title}”?
+records_deleted: Record deleted
+records_photo_attached: Photo attached
+calendar_invite_downloaded: Calendar invite (.ics) downloaded
+tasks_empty_title_local: All clear here
+tasks_empty_desc: No tasks match the current filter.
+tasks_overdue_today: Overdue & Today
+tasks_nothing_here: Nothing here
+tasks_new_task_title: New Task
+tasks_due_date: Due Date
+tasks_reminder: Reminder
+tasks_project: Project
+tasks_priority: Priority
+tasks_recurrence: Recurrence
+tasks_recurrence_none: None
+tasks_recurrence_daily: Daily
+tasks_recurrence_weekly: Weekly
+tasks_recurrence_monthly: Monthly
+tasks_new_project_outline: New Idea / Project Outline
+tasks_project_idea: Idea
+tasks_project_active: Active
+tasks_project_paused: Paused
+tasks_subtask_placeholder: Add subtask…
+tasks_title_placeholder: What needs to be done?
+tasks_notes_placeholder: Notes or details (optional)
+tasks_subtasks_placeholder: Subtasks (one per line, optional)
+tasks_project_name_placeholder: Project name (e.g., Home Solar Setup)
+tasks_goal_placeholder: Goal or brief description
+tasks_delete_confirm: Delete task “{title}”?
+tasks_deleted: Task deleted
+tasks_created: Task created
+tasks_outline_created: Project outline created
+tasks_calendar_invite_downloaded: Calendar invite (.ics) downloaded
+tasks_add_calendar: Add to Calendar (.ics)
+tasks_delete: Delete task
+habits_empty_title: No habits yet
+habits_added: Habit added
+habits_delete_confirm: Delete habit “{name}” and its check-ins?
+habits_deleted: Habit deleted
+habits_day_monday: Monday
+habits_day_wednesday: Wednesday
+habits_day_friday: Friday
+habits_upcoming: Upcoming
+habits_completed_undo: Completed (click to undo)
+habits_click_checkin: Click to check in
+habits_completed: completed
+habits_not_completed: not completed
+habits_delete_named: Delete {name}
+habits_select_color: Select color {color}
+voice_uploaded_local: Voice note uploaded for local transcription
+voice_https_required: Microphone recording requires HTTPS or localhost.
+voice_stream_failed: Could not load audio stream
+voice_transcript_saved: Transcript saved
+voice_retry_queued: Retry queued
+voice_promoted_journal: Promoted to Journal entry
+voice_promoted_task: Promoted to Task
+voice_delete_confirm: Delete this voice note and audio file?
+voice_deleted: Voice note deleted
+voice_empty_title: No voice notes yet
+voice_empty_desc: Tap Record Voice Note above to capture a thought hands-free.
+voice_error: 'Error: {message}'
+voice_transcript_placeholder: Transcript appears here once ready…
+books_lent_to_label: Lent to {name}
+books_unknown_author: Unknown author
+books_page_count: pages
+books_delete: Delete
+books_edit: Edit Book
+books_edit_title: Edit Book
+books_add_title: Add Book
+books_status_lent: Lent Out
+books_notes_title: Quotes & Notes
+books_note_delete: Delete
+books_pages_short: pages
+books_status_dnf: DNF
+records_reminder_task: Reminder Task
+records_edit_title: Edit Record
+records_new_title: New Record
+tasks_upcoming: Upcoming
+tasks_someday: Someday / Unscheduled
+tasks_inbox: Inbox
+tasks_priority_urgent: P1 — Urgent
+tasks_priority_high: P2 — High
+tasks_priority_medium: P3 — Medium
+tasks_priority_normal: P4 — Normal
+tasks_create_task: Create Task
+tasks_outline_placeholder: "Tasks (one per line; indent with 2 spaces for subtasks):\nGet 3 vendor quotes\n \
+  \ Compare inverter warranties\n  Verify subsidy process"
+tasks_save_outline: Save Outline
+habits_empty_desc: "Add your first daily habit above to start tracking your consistency."
+habits_streak_days: "{days}d streak"
+habits_best_streak: "Best {days}d"
+habits_done_today: "Done today"
+habits_pending_today: "Pending today"
+habits_day_monday_short: "M"
+habits_day_wednesday_short: "W"
+habits_day_friday_short: "F"
+voice_retry: "Retry"
+voice_load_audio: "Load Audio Player"
+voice_save_transcript: "Save Transcript"
+voice_to_journal: "To Journal"
+voice_to_task: "To Task"

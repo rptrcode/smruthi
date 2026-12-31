@@ -17,7 +17,7 @@ from app.modules.push.repository import (
     list_subscriptions,
     mark_delivered_if_new,
 )
-from app.modules.settings.repository import SqliteSettingsRepository
+from app.modules.settings import load_settings
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +103,7 @@ def snooze_task_reminder(db_path: Path, task_id: str, mode: str) -> tuple[str | 
 
 def dispatch_due_reminders(
     db_path: Path,
+    user_settings_path: Path,
     push_cfg: PushSettings,
     now: datetime | None = None,
     sender: SenderFn | None = None,
@@ -115,10 +116,10 @@ def dispatch_due_reminders(
     hhmm = current.strftime("%H:%M")
     total_sent = 0
 
-    settings_values, _ = SqliteSettingsRepository(db_path).get_all()
-    task_rem_enabled = bool(settings_values.get("task_reminders_enabled", True))
-    habit_rem_enabled = bool(settings_values.get("habit_reminder_enabled", True))
-    habit_rem_time = str(settings_values.get("habit_reminder_time", "20:00"))
+    app_settings = load_settings(user_settings_path)
+    task_rem_enabled = app_settings.task_reminders_enabled
+    habit_rem_enabled = app_settings.habit_reminder_enabled
+    habit_rem_time = app_settings.habit_reminder_time
 
     with connect(db_path) as conn:
         if task_rem_enabled:

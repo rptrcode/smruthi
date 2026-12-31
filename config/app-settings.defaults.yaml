@@ -1,0 +1,14 @@
+default_tab: journal
+theme: system
+theme_style: aurora
+language: kn
+show_icon_labels: true
+default_region: Karnataka
+default_journal_book: daily
+default_task_view: today
+default_task_priority: 4
+show_completed_tasks: false
+task_reminders_enabled: true
+default_task_reminder_time: "09:00"
+habit_reminder_enabled: true
+habit_reminder_time: "20:00"

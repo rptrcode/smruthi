@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Lock, Sparkles, ArrowRight } from "lucide-react";
 import { apiPost, setToken } from "../lib/apiClient";
+import { useI18n } from "../lib/i18n";
 import type { SessionResponse } from "../types/api";
 
 interface AuthGateProps {
@@ -8,6 +9,7 @@ interface AuthGateProps {
 }
 
 export function AuthGate({ onSignedIn }: AuthGateProps) {
+  const { t } = useI18n();
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -23,7 +25,7 @@ export function AuthGate({ onSignedIn }: AuthGateProps) {
       setPassword("");
       onSignedIn();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign-in failed");
+      setError(err instanceof Error ? err.message : t("auth_signin_failed"));
     } finally {
       setSubmitting(false);
     }
@@ -35,19 +37,19 @@ export function AuthGate({ onSignedIn }: AuthGateProps) {
         <div className="mb-6 flex items-center gap-4">
           <img
             src="/icons/icon.svg"
-            alt="Smruthi"
+            alt={t("brand_title")}
             className="h-14 w-14 rounded-2xl shadow-lg"
           />
           <div>
             <h1 className="text-xl font-bold tracking-tight">ಸ್ಮೃತಿ (Smruthi)</h1>
-            <p className="text-sm text-[var(--text-muted)]">Personal Journal, Vault & Daily Rhythm</p>
+            <p className="text-sm text-[var(--text-muted)]">{t("auth_app_subtitle")}</p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Owner Password
+              {t("auth_owner_password")}
             </label>
             <div className="relative">
               <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
@@ -55,7 +57,7 @@ export function AuthGate({ onSignedIn }: AuthGateProps) {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter owner password"
+                placeholder={t("auth_password_placeholder")}
                 autoComplete="current-password"
                 autoFocus
                 required
@@ -75,14 +77,14 @@ export function AuthGate({ onSignedIn }: AuthGateProps) {
             disabled={submitting}
             className="btn-accent flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold shadow-md disabled:opacity-60"
           >
-            <span>{submitting ? "Unlocking..." : "Unlock Smruthi"}</span>
+            <span>{submitting ? t("auth_unlocking") : t("auth_unlock")}</span>
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>
 
         <div className="mt-5 flex items-center gap-2 text-xs text-[var(--text-muted)]">
           <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-          <span>Session stays unlocked on this installed device until you sign out.</span>
+          <span>{t("auth_session_note")}</span>
         </div>
       </div>
     </div>

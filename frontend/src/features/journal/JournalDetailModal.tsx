@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
 import { apiDelete, apiGet, apiPost, apiUpload } from "../../lib/apiClient";
+import { useI18n } from "../../lib/i18n";
 import type { Attachment, JournalBook, JournalEntry } from "../../types/api";
 
 interface JournalDetailModalProps {
@@ -34,6 +35,7 @@ export function JournalDetailModal({
   onChanged,
   showToast,
 }: JournalDetailModalProps) {
+  const { t } = useI18n();
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [lightboxId, setLightboxId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -67,25 +69,25 @@ export function JournalDetailModal({
         fd.append("entity_id", entry.id);
         await apiUpload("/api/media/upload", fd);
       }
-      showToast("Photo uploaded");
+      showToast(t("journal_photo_uploaded"));
       await loadAttachments();
       onChanged();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Upload failed");
+      showToast(err instanceof Error ? err.message : t("journal_upload_failed"));
     } finally {
       setUploading(false);
     }
   }
 
   async function handleDeleteAttachment(id: string) {
-    if (!window.confirm("Remove this photo from the entry?")) return;
+    if (!window.confirm(t("journal_remove_photo_confirm"))) return;
     try {
       await apiDelete(`/api/media/${encodeURIComponent(id)}`);
       setAttachments((prev) => prev.filter((a) => a.id !== id));
-      showToast("Photo removed");
+      showToast(t("journal_photo_removed"));
       onChanged();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Remove failed");
+      showToast(err instanceof Error ? err.message : t("journal_remove_failed"));
     }
   }
 
@@ -93,16 +95,16 @@ export function JournalDetailModal({
     try {
       if (isTrashed) {
         await apiPost(`/api/journal/entries/${encodeURIComponent(entry.id)}/restore`, {});
-        showToast("Entry restored from Trash");
+        showToast(t("journal_entry_restored"));
       } else {
-        if (!window.confirm("Move this journal entry to Trash?")) return;
+        if (!window.confirm(t("journal_move_to_trash_confirm"))) return;
         await apiDelete(`/api/journal/entries/${encodeURIComponent(entry.id)}`);
-        showToast("Moved to Trash");
+        showToast(t("journal_moved_to_trash"));
       }
       onChanged();
       onClose();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Action failed");
+      showToast(err instanceof Error ? err.message : t("journal_action_failed"));
     }
   }
 
@@ -120,7 +122,7 @@ export function JournalDetailModal({
             <span className="inline-flex rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-primary)]">
               {bookName}
             </span>
-            <h2 className="mt-1.5 text-xl font-bold leading-snug">{entry.title || "(Untitled Entry)"}</h2>
+            <h2 className="mt-1.5 text-xl font-bold leading-snug">{entry.title || t("search_untitled")}</h2>
             <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
               <span className="inline-flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5" />
@@ -142,6 +144,7 @@ export function JournalDetailModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label={t("global_close")}
             className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
           >
             <X className="h-5 w-5" />
@@ -173,12 +176,12 @@ export function JournalDetailModal({
           <div>
             <div className="mb-2.5 flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Photos ({attachments.length})
+                {t("journal_photos")} ({attachments.length})
               </h3>
               {!isTrashed && (
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--accent-soft)]">
                   <ImagePlus className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                  <span>{uploading ? "Uploading…" : "Add Photo"}</span>
+                  <span>{uploading ? t("global_uploading") : t("journal_add_photo")}</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -208,7 +211,7 @@ export function JournalDetailModal({
                       <button
                         type="button"
                         onClick={() => handleDeleteAttachment(att.id)}
-                        aria-label="Remove photo"
+                        aria-label={t("journal_remove_photo")}
                         className="absolute right-2 top-2 rounded-lg bg-slate-950/70 p-1.5 text-white opacity-0 transition group-hover:opacity-100"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -232,7 +235,7 @@ export function JournalDetailModal({
             }`}
           >
             {isTrashed ? <RotateCcw className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}
-            <span>{isTrashed ? "Restore Entry" : "Move to Trash"}</span>
+            <span>{isTrashed ? t("journal_restore_entry") : t("journal_move_to_trash")}</span>
           </button>
 
           {!isTrashed && (
@@ -247,7 +250,7 @@ export function JournalDetailModal({
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--bg-subtle)]"
                 >
                   <CheckSquare className="h-3.5 w-3.5 text-sky-500" />
-                  <span>Create Task</span>
+                  <span>{t("journal_create_task")}</span>
                 </button>
               )}
               <button
@@ -256,7 +259,7 @@ export function JournalDetailModal({
                 className="btn-accent inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
               >
                 <Edit3 className="h-3.5 w-3.5" />
-                <span>Edit Entry</span>
+                <span>{t("journal_edit_action")}</span>
               </button>
             </div>
           )}
@@ -274,7 +277,7 @@ export function JournalDetailModal({
         >
           <AuthPhoto
             src={`/api/media/${encodeURIComponent(lightboxId)}/file`}
-            alt="Full resolution memory"
+            alt={t("journal_full_resolution_photo")}
             className="max-h-[90vh] max-w-[92vw] rounded-2xl object-contain"
           />
         </div>

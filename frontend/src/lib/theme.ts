@@ -1,9 +1,10 @@
 import type { ThemeStyleType, ThemeType } from "../types/api";
+import type { MessageKey } from "./messageKeys";
 
 export interface ThemeStyleOption {
   id: ThemeStyleType;
-  label: string;
-  description: string;
+  labelKey: MessageKey;
+  descriptionKey: MessageKey;
   swatch: string;
   lightMetaColor: string;
   darkMetaColor: string;
@@ -12,48 +13,48 @@ export interface ThemeStyleOption {
 export const THEME_STYLES: readonly ThemeStyleOption[] = [
   {
     id: "aurora",
-    label: "Aurora",
-    description: "Ocean teal & frosted glass",
+    labelKey: "theme_aurora",
+    descriptionKey: "theme_desc_aurora",
     swatch: "linear-gradient(135deg, #061318 45%, #14b8a6 55%)",
     lightMetaColor: "#eef6f8",
     darkMetaColor: "#061318",
   },
   {
     id: "editorial",
-    label: "Editorial",
-    description: "Literary paper & serif headings",
+    labelKey: "theme_editorial",
+    descriptionKey: "theme_desc_editorial",
     swatch: "linear-gradient(135deg, #f8f3ea 45%, #ea580c 55%)",
     lightMetaColor: "#f8f3ea",
     darkMetaColor: "#171310",
   },
   {
     id: "retro",
-    label: "Retro",
-    description: "Warm walnut & vintage amber",
+    labelKey: "theme_retro",
+    descriptionKey: "theme_desc_retro",
     swatch: "linear-gradient(135deg, #281912 45%, #f59e0b 55%)",
     lightMetaColor: "#f5ebd9",
     darkMetaColor: "#1c120d",
   },
   {
     id: "midnight",
-    label: "Midnight",
-    description: "Obsidian & electric violet",
+    labelKey: "theme_midnight",
+    descriptionKey: "theme_desc_midnight",
     swatch: "linear-gradient(135deg, #070614 45%, #8b5cf6 55%)",
     lightMetaColor: "#eef0ff",
     darkMetaColor: "#070614",
   },
   {
     id: "vivid",
-    label: "Vivid",
-    description: "Crisp slate & vibrant teal",
+    labelKey: "theme_vivid",
+    descriptionKey: "theme_desc_vivid",
     swatch: "linear-gradient(135deg, #0c121b 45%, #14b8a6 55%)",
     lightMetaColor: "#f1f5f9",
     darkMetaColor: "#0c121b",
   },
   {
     id: "minimal",
-    label: "Minimal",
-    description: "Pure monochrome ink",
+    labelKey: "theme_minimal",
+    descriptionKey: "theme_desc_minimal",
     swatch: "linear-gradient(135deg, #0c0c0e 45%, #fafafa 55%)",
     lightMetaColor: "#ffffff",
     darkMetaColor: "#0c0c0e",

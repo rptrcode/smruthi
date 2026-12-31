@@ -7,18 +7,18 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class AppSettings:
-    default_tab: str = "journal"
-    theme: str = "system"
-    theme_style: str = "aurora"
-    language: str = "kn"
-    show_icon_labels: bool = True
-    default_region: str = "Karnataka"
-    default_journal_book: str = "daily"
-    default_task_view: str = "today"
-    default_task_priority: int = 4
-    show_completed_tasks: bool = False
-    task_reminders_enabled: bool = True
-    default_task_reminder_time: str = "09:00"
-    habit_reminder_enabled: bool = True
-    habit_reminder_time: str = "20:00"
+    default_tab: str
+    theme: str
+    theme_style: str
+    language: str
+    show_icon_labels: bool
+    default_region: str
+    default_journal_book: str
+    default_task_view: str
+    default_task_priority: int
+    show_completed_tasks: bool
+    task_reminders_enabled: bool
+    default_task_reminder_time: str
+    habit_reminder_enabled: bool
+    habit_reminder_time: str
     updated_at: str | None = None

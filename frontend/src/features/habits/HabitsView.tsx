@@ -93,7 +93,7 @@ export function HabitsView({ showToast }: HabitsViewProps) {
     try {
       await apiPost<Habit>(`/api/habits?${rangeQuery}`, { name: trimmed, color: newColor });
       setNewName("");
-      showToast("Habit added");
+      showToast(t("habits_added"));
       await loadHabits();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to add habit");
@@ -120,11 +120,11 @@ export function HabitsView({ showToast }: HabitsViewProps) {
   }
 
   async function handleDelete(habit: Habit) {
-    if (!window.confirm(`Delete habit “${habit.name}” and its check-ins?`)) return;
+    if (!window.confirm(t("habits_delete_confirm").replace("{name}", habit.name))) return;
     try {
       await apiDelete(`/api/habits/${encodeURIComponent(habit.id)}`);
       setHabits((prev) => prev.filter((h) => h.id !== habit.id));
-      showToast("Habit deleted");
+      showToast(t("habits_deleted"));
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Delete failed");
     }
@@ -153,7 +153,7 @@ export function HabitsView({ showToast }: HabitsViewProps) {
   return (
     <div className="space-y-4 sm:space-y-6">
       <FanOutControls>
-        <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5" role="tablist" aria-label="Habit view period">
+        <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-2.5" role="tablist" aria-label={t("habits_period_view")}>
           {PERIOD_MODES.map((item) => (
             <IconTile
               key={item.id}
@@ -175,7 +175,7 @@ export function HabitsView({ showToast }: HabitsViewProps) {
           <div className="flex items-center gap-1.5">
             <IconTile
               icon={ChevronLeft}
-              label={`Previous ${mode} period`}
+              label={t("habits_previous_period")}
               showLabel={false}
               onClick={() => setOffset((prev) => prev - 1)}
             />
@@ -185,7 +185,7 @@ export function HabitsView({ showToast }: HabitsViewProps) {
             </span>
             <IconTile
               icon={ChevronRight}
-              label={`Next ${mode} period`}
+              label={t("habits_next_period")}
               showLabel={false}
               disabled={offset >= 0}
               onClick={() => setOffset((prev) => Math.min(0, prev + 1))}
@@ -246,10 +246,8 @@ export function HabitsView({ showToast }: HabitsViewProps) {
       ) : habits.length === 0 ? (
         <div className="surface-card flex flex-col items-center justify-center rounded-3xl px-6 py-14 text-center">
           <Sparkles className="h-10 w-10 text-amber-500" />
-          <h2 className="mt-3 text-lg font-semibold">No habits yet</h2>
-          <p className="mt-1 max-w-sm text-sm text-[var(--text-muted)]">
-            Add your first daily habit above to start tracking your consistency.
-          </p>
+          <h2 className="mt-3 text-lg font-semibold">{t("habits_empty_title")}</h2>
+          <p className="mt-1 max-w-sm text-sm text-[var(--text-muted)]">{t("habits_empty_desc")}</p>
         </div>
       ) : (
         <div className={`grid gap-4 ${isWideLayout ? "grid-cols-1" : "md:grid-cols-2"}`}>
@@ -277,25 +275,25 @@ export function HabitsView({ showToast }: HabitsViewProps) {
                         </span>
                         <span>·</span>
                         {mode === "weekly" ? (
-                          <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
+                        <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
                             <Flame className="h-3 w-3" />
-                            {stats.currentStreak}d streak
+                            {t("habits_streak_days").replace("{days}", String(stats.currentStreak))}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
                             <Trophy className="h-3 w-3" />
-                            Best {stats.bestStreak}d
+                            {t("habits_best_streak").replace("{days}", String(stats.bestStreak))}
                           </span>
                         )}
                         <span>·</span>
-                        <span>{habit.checked_today ? "Done today" : "Pending today"}</span>
+                        <span>{habit.checked_today ? t("habits_done_today") : t("habits_pending_today")}</span>
                       </div>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleDelete(habit)}
-                    aria-label={`Delete ${habit.name}`}
+                    aria-label={t("habits_delete_named").replace("{name}", habit.name)}
                     className="rounded-xl p-1.5 text-[var(--text-muted)] opacity-70 transition hover:bg-red-500/10 hover:text-red-500 hover:opacity-100"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -362,6 +360,7 @@ function WeeklyGrid({
   todayIso: string;
   onToggle: (habit: Habit, date: string, completed: boolean) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="mt-4 grid grid-cols-7 gap-1.5">
       {habit.days.map((d) => {
@@ -374,8 +373,8 @@ function WeeklyGrid({
             onClick={() => onToggle(habit, cell.date, cell.completed)}
             title={
               cell.isFuture
-                ? `${cell.date} — Upcoming`
-                : `${cell.date} — ${cell.completed ? "Completed (click to undo)" : "Click to check in"}`
+                ? `${cell.date} — ${t("habits_upcoming")}`
+                : `${cell.date} — ${cell.completed ? t("habits_completed_undo") : t("habits_click_checkin")}`
             }
             className={`flex flex-col items-center justify-center rounded-2xl border py-2 transition ${
               cell.completed
@@ -415,6 +414,7 @@ function MonthlyCalendarGrid({
   grid: MonthGrid;
   onToggle: (habit: Habit, date: string, completed: boolean) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="mt-4">
       <div className="mb-1.5 grid grid-cols-7 gap-1 text-center text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -434,8 +434,8 @@ function MonthlyCalendarGrid({
               onClick={() => onToggle(habit, cell.date, cell.completed)}
               title={
                 cell.isFuture
-                  ? `${cell.date} — Upcoming`
-                  : `${cell.date} — ${cell.completed ? "Completed (click to undo)" : "Click to check in"}`
+                  ? `${cell.date} — ${t("habits_upcoming")}`
+                  : `${cell.date} — ${cell.completed ? t("habits_completed_undo") : t("habits_click_checkin")}`
               }
               className={`flex h-9 items-center justify-center rounded-xl border text-xs font-semibold transition ${
                 cell.completed
@@ -515,6 +515,7 @@ function QuarterDaySquare({
   accent: string;
   onClick: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <button
       type="button"
@@ -522,8 +523,8 @@ function QuarterDaySquare({
       onClick={onClick}
       title={
         cell.isFuture
-          ? `${cell.date} — Upcoming`
-          : `${cell.date} — ${cell.completed ? "Completed (click to undo)" : "Click to check in"}`
+          ? `${cell.date} — ${t("habits_upcoming")}`
+          : `${cell.date} — ${cell.completed ? t("habits_completed_undo") : t("habits_click_checkin")}`
       }
       className={`flex aspect-square items-center justify-center rounded-md text-[10px] font-semibold transition ${
         cell.completed
@@ -556,6 +557,7 @@ function YearlyHeatmapGrid({
   todayIso: string;
   onToggle: (habit: Habit, date: string, completed: boolean) => void;
 }) {
+  const { t } = useI18n();
   const heatmap = useMemo(() => buildYearHeatmap(year, completedSet, todayIso), [year, completedSet, todayIso]);
 
   return (
@@ -579,11 +581,11 @@ function YearlyHeatmapGrid({
           <div className="flex gap-1.5">
             {/* Weekday labels column */}
             <div className="grid w-5 grid-rows-7 gap-[3px] text-[10px] font-medium text-[var(--text-muted)]">
-              <span className="leading-[11px]">M</span>
+              <span className="leading-[11px]">{t("habits_day_monday_short")}</span>
               <span />
-              <span className="leading-[11px]">W</span>
+              <span className="leading-[11px]">{t("habits_day_wednesday_short")}</span>
               <span />
-              <span className="leading-[11px]">F</span>
+              <span className="leading-[11px]">{t("habits_day_friday_short")}</span>
               <span />
               <span />
             </div>
@@ -603,10 +605,10 @@ function YearlyHeatmapGrid({
                         onClick={() => onToggle(habit, cell.date, cell.completed)}
                         title={
                           cell.isFuture
-                            ? `${cell.date} — Upcoming`
-                            : `${cell.date} — ${cell.completed ? "Completed (click to undo)" : "Click to check in"}`
+                            ? `${cell.date} — ${t("habits_upcoming")}`
+                            : `${cell.date} — ${cell.completed ? t("habits_completed_undo") : t("habits_click_checkin")}`
                         }
-                        aria-label={`${cell.date} ${cell.completed ? "completed" : "not completed"}`}
+                        aria-label={`${cell.date} ${cell.completed ? t("habits_completed") : t("habits_not_completed")}`}
                         className={`h-[11px] w-[11px] rounded-[2.5px] transition ${
                           cell.completed
                             ? ""

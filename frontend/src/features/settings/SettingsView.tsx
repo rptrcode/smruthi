@@ -131,23 +131,23 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
         habit_reminder_time: draft.habit_reminder_time,
       });
       onSettingsUpdated(updated);
-      showToast("Settings saved");
+      showToast(t("settings_save_success"));
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to save settings");
+      showToast(err instanceof Error ? err.message : t("settings_save_failed"));
     } finally {
       setSaving(false);
     }
   }
 
   async function handleReset() {
-    if (!window.confirm("Reset all UI app preferences to defaults?")) return;
+    if (!window.confirm(t("settings_reset_confirm"))) return;
     try {
       const updated = await apiPost<AppSettings>("/api/settings/reset", {});
       setDraft(updated);
       onSettingsUpdated(updated);
-      showToast("Settings reset to defaults");
+      showToast(t("settings_reset_success"));
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Reset failed");
+      showToast(err instanceof Error ? err.message : t("settings_reset_failed"));
     }
   }
 
@@ -186,8 +186,8 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
           <div className="grid grid-cols-2 gap-2.5 sm:max-w-xs">
             {(
               [
-                { id: "kn", label: "ಕನ್ನಡ" },
-                { id: "en", label: "English" },
+                { id: "kn", label: t("settings_language_kn") },
+                { id: "en", label: t("settings_language_en") },
               ] as const
             ).map((opt) => {
               const active = draft.language === opt.id;
@@ -278,10 +278,10 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
                         active ? "text-[var(--accent-primary)]" : "text-[var(--text-primary)]"
                       }`}
                     >
-                      {style.label}
+                      {t(style.labelKey)}
                     </span>
                     <span className="block truncate text-[11px] text-[var(--text-muted)]">
-                      {style.description}
+                      {t(style.descriptionKey)}
                     </span>
                   </span>
                 </button>
@@ -296,23 +296,23 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
         <h2 className="text-base font-semibold">{t("settings_defaults")}</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Default Tab</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{t("settings_default_tab")}</span>
             <select
               value={draft.default_tab}
               onChange={(e) => setDraft((d) => ({ ...d, default_tab: e.target.value as DefaultTabType }))}
               className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2.5 text-sm outline-none"
             >
-              <option value="journal">Journal</option>
-              <option value="records">Records Vault</option>
-              <option value="books">Books</option>
-              <option value="tasks">Tasks</option>
-              <option value="habits">Habits</option>
+              <option value="journal">{t("nav_journal")}</option>
+              <option value="records">{t("nav_records")}</option>
+              <option value="books">{t("nav_books")}</option>
+              <option value="tasks">{t("nav_tasks")}</option>
+              <option value="habits">{t("nav_habits")}</option>
             </select>
           </label>
 
           <label className="block space-y-1.5">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Default Journal Book
+              {t("settings_default_journal_book")}
             </span>
             <select
               value={draft.default_journal_book}
@@ -330,39 +330,39 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
 
           <label className="block space-y-1.5">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Default Task View
+              {t("settings_default_task_view")}
             </span>
             <select
               value={draft.default_task_view}
               onChange={(e) => setDraft((d) => ({ ...d, default_task_view: e.target.value as TaskViewDefaultType }))}
               className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2.5 text-sm outline-none"
             >
-              <option value="all">All</option>
-              <option value="today">Today</option>
-              <option value="upcoming">Upcoming</option>
-              <option value="someday">Someday</option>
+              <option value="all">{t("tasks_filter_all")}</option>
+              <option value="today">{t("tasks_filter_today")}</option>
+              <option value="upcoming">{t("tasks_filter_upcoming")}</option>
+              <option value="someday">{t("tasks_filter_someday")}</option>
             </select>
           </label>
 
           <label className="block space-y-1.5">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Default Task Priority
+              {t("settings_default_task_priority")}
             </span>
             <select
               value={draft.default_task_priority}
               onChange={(e) => setDraft((d) => ({ ...d, default_task_priority: Number(e.target.value) }))}
               className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2.5 text-sm outline-none"
             >
-              <option value={1}>P1 — Urgent</option>
-              <option value={2}>P2 — High</option>
-              <option value={3}>P3 — Medium</option>
-              <option value={4}>P4 — Normal</option>
+              <option value={1}>{t("settings_priority_urgent")}</option>
+              <option value={2}>{t("settings_priority_high")}</option>
+              <option value={3}>{t("settings_priority_medium")}</option>
+              <option value={4}>{t("settings_priority_normal")}</option>
             </select>
           </label>
 
           <label className="block space-y-1.5 sm:col-span-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Default Region
+              {t("settings_default_region")}
             </span>
             <input
               type="text"
@@ -393,8 +393,8 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-subtle)] p-4">
             <div>
-              <div className="text-sm font-medium">Task reminders</div>
-              <div className="text-xs text-[var(--text-muted)]">Default time: {draft.default_task_reminder_time}</div>
+              <div className="text-sm font-medium">{t("settings_task_reminders")}</div>
+              <div className="text-xs text-[var(--text-muted)]">{t("settings_default_time")}: {draft.default_task_reminder_time}</div>
             </div>
             <div className="flex items-center gap-2.5">
               <input
@@ -414,8 +414,8 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
 
           <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-subtle)] p-4">
             <div>
-              <div className="text-sm font-medium">Habit reminders</div>
-              <div className="text-xs text-[var(--text-muted)]">Evening nudge: {draft.habit_reminder_time}</div>
+              <div className="text-sm font-medium">{t("settings_habit_reminders")}</div>
+              <div className="text-xs text-[var(--text-muted)]">{t("settings_evening_nudge")}: {draft.habit_reminder_time}</div>
             </div>
             <div className="flex items-center gap-2.5">
               <input
@@ -437,15 +437,15 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
         {/* Web Push Device Subscription */}
         <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="text-sm font-semibold">Phone / Browser Push Notifications (VAPID)</div>
+            <div className="text-sm font-semibold">{t("settings_push_title")}</div>
             <div className="text-xs text-[var(--text-muted)]">
               {!isPushSupported()
-                ? "Not supported in this browser."
+                ? t("settings_push_unsupported")
                 : !pushCfg?.enabled
-                  ? "Configure VAPID keys in server config.yaml (`python -m app.modules.push --generate-vapid`)."
+                  ? t("settings_push_configure")
                   : pushSubscribed
-                    ? `Enabled on this device (${pushCfg.subscription_count} subscribed device(s)).`
-                    : "Enable to receive task & habit reminders in your notification shade."}
+                    ? t("settings_push_enabled_device").replace("{count}", String(pushCfg.subscription_count))
+                    : t("settings_push_enable_help")}
             </div>
           </div>
           {isPushSupported() && pushCfg?.enabled && pushCfg.vapid_public_key && (
@@ -459,15 +459,15 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
                     if (pushSubscribed) {
                       await unsubscribeBrowserPush();
                       setPushSubscribed(false);
-                      showToast("Push notifications disabled on this device");
+                      showToast(t("settings_push_disable"));
                     } else {
                       await subscribeBrowserPush(pushCfg.vapid_public_key!);
                       setPushSubscribed(true);
-                      showToast("Push notifications enabled!");
+                      showToast(t("settings_push_enable"));
                     }
                     setPushCfg(await getPushConfig());
                   } catch (err) {
-                    showToast(err instanceof Error ? err.message : "Push setup failed");
+                    showToast(err instanceof Error ? err.message : t("settings_push_setup_failed"));
                   } finally {
                     setPushBusy(false);
                   }
@@ -478,7 +478,7 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
                     : "btn-accent"
                 }`}
               >
-                {pushSubscribed ? "Disable" : "Enable Push"}
+                {pushSubscribed ? t("settings_push_disable") : t("settings_push_enable")}
               </button>
               {pushSubscribed && (
                 <button
@@ -488,16 +488,16 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
                     setPushBusy(true);
                     try {
                       const res = await sendTestPush();
-                      showToast(`Sent test push to ${res.sent} device(s)`);
+                      showToast(t("settings_push_sent").replace("{count}", String(res.sent)));
                     } catch (err) {
-                      showToast(err instanceof Error ? err.message : "Test push failed");
+                      showToast(err instanceof Error ? err.message : t("settings_push_test_failed"));
                     } finally {
                       setPushBusy(false);
                     }
                   }}
                   className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold"
                 >
-                  Send Test
+                  {t("settings_push_test")}
                 </button>
               )}
             </div>
@@ -510,23 +510,23 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
         <section className="surface-card rounded-3xl p-6">
           <div className="flex items-center gap-2">
             <CloudUpload className="h-4 w-4 text-amber-500" />
-            <h2 className="text-base font-semibold">Offline Cache & Sync</h2>
+            <h2 className="text-base font-semibold">{t("settings_offline_sync")}</h2>
           </div>
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between">
-              <dt className="text-[var(--text-muted)]">Connection</dt>
-              <dd className="font-semibold">{syncStatus.isOnline ? "Online" : "Offline"}</dd>
+              <dt className="text-[var(--text-muted)]">{t("settings_connection")}</dt>
+              <dd className="font-semibold">{syncStatus.isOnline ? t("settings_online") : t("offline")}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-[var(--text-muted)]">Pending Outbox</dt>
+              <dt className="text-[var(--text-muted)]">{t("settings_pending_outbox")}</dt>
               <dd className="font-semibold">{syncStatus.pendingCount}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-[var(--text-muted)]">Cached Collections</dt>
+              <dt className="text-[var(--text-muted)]">{t("settings_cached_collections")}</dt>
               <dd>{cachedCount}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-[var(--text-muted)]">Last Synced</dt>
+              <dt className="text-[var(--text-muted)]">{t("settings_last_synced")}</dt>
               <dd className="text-xs">
                 {syncStatus.lastSyncedAt ? new Date(syncStatus.lastSyncedAt).toLocaleTimeString() : "—"}
               </dd>
@@ -538,21 +538,21 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
               disabled={syncStatus.isSyncing}
               onClick={async () => {
                 const res = await flushOutbox();
-                showToast(res.synced > 0 ? `Synced ${res.synced} queued item(s)` : "Already up to date");
+                showToast(res.synced > 0 ? t("settings_synced_queued").replace("{count}", String(res.synced)) : t("settings_sync_current"));
               }}
               className="btn-accent inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${syncStatus.isSyncing ? "animate-spin" : ""}`} />
-              <span>Sync Now</span>
+              <span>{t("settings_sync_now")}</span>
             </button>
             <button
               type="button"
               onClick={async () => {
                 await clearOfflineCacheAndRefresh();
                 setCachedCount(0);
-                showToast("Offline read cache cleared");
+                showToast(t("settings_cache_cleared"));
               }}
-              title="Clear local read cache"
+              title={t("settings_clear_cache")}
               className="inline-flex items-center justify-center rounded-xl border border-[var(--border-strong)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -563,60 +563,60 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
         <section className="surface-card rounded-3xl p-6">
           <div className="flex items-center gap-2">
             <HardDrive className="h-4 w-4 text-emerald-500" />
-            <h2 className="text-base font-semibold">Local Backups</h2>
+            <h2 className="text-base font-semibold">{t("settings_local_backups")}</h2>
           </div>
           {backup ? (
             <dl className="mt-4 space-y-2 text-sm">
               <div className="flex justify-between">
-                <dt className="text-[var(--text-muted)]">Snapshots</dt>
+                <dt className="text-[var(--text-muted)]">{t("settings_snapshots")}</dt>
                 <dd className="font-semibold">{backup.snapshot_count}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-[var(--text-muted)]">Latest</dt>
-                <dd className="truncate font-mono text-xs">{backup.latest_snapshot || "None yet"}</dd>
+                <dt className="text-[var(--text-muted)]">{t("settings_latest")}</dt>
+                <dd className="truncate font-mono text-xs">{backup.latest_snapshot || t("settings_none_yet")}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[var(--text-muted)]">Size</dt>
+                <dt className="text-[var(--text-muted)]">{t("settings_size")}</dt>
                 <dd>{formatBytes(backup.latest_size_bytes)}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[var(--text-muted)]">Age Encryption</dt>
-                <dd>{backup.age_encryption_configured ? "Configured" : "Not configured"}</dd>
+                <dt className="text-[var(--text-muted)]">{t("settings_age_encryption")}</dt>
+                <dd>{backup.age_encryption_configured ? t("settings_configured") : t("settings_not_configured")}</dd>
               </div>
             </dl>
           ) : (
-            <p className="mt-3 text-sm text-[var(--text-muted)]">Backup status unavailable.</p>
+            <p className="mt-3 text-sm text-[var(--text-muted)]">{t("settings_backup_unavailable")}</p>
           )}
         </section>
 
         <section className="surface-card rounded-3xl p-6">
           <div className="flex items-center gap-2">
             <Server className="h-4 w-4 text-[var(--accent-primary)]" />
-            <h2 className="text-base font-semibold">Server Diagnostics</h2>
+            <h2 className="text-base font-semibold">{t("settings_server_diagnostics")}</h2>
           </div>
           {sysInfo ? (
             <dl className="mt-4 space-y-2 text-sm">
               <div className="flex justify-between">
-                <dt className="text-[var(--text-muted)]">Owner Auth</dt>
-                <dd className="font-medium">{sysInfo.auth_enforced ? `Enforced (${sysInfo.session_hours}h)` : "Local dev"}</dd>
+                <dt className="text-[var(--text-muted)]">{t("settings_owner_auth")}</dt>
+                <dd className="font-medium">{sysInfo.auth_enforced ? t("settings_enforced").replace("{hours}", String(sysInfo.session_hours)) : t("settings_local_dev")}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[var(--text-muted)]">Transcription</dt>
+                <dt className="text-[var(--text-muted)]">{t("settings_transcription")}</dt>
                 <dd className="font-mono text-xs">{sysInfo.transcription_backend} / {sysInfo.transcription_model}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[var(--text-muted)]">Max Upload</dt>
+                <dt className="text-[var(--text-muted)]">{t("settings_max_upload")}</dt>
                 <dd>{sysInfo.max_upload_mb} MB</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-[var(--text-muted)]">Config Source</dt>
+                <dt className="text-[var(--text-muted)]">{t("settings_config_source")}</dt>
                 <dd className="truncate font-mono text-xs">{sysInfo.config_source}</dd>
               </div>
             </dl>
           ) : (
             <div className="mt-3 flex items-center gap-2 text-sm text-[var(--text-muted)]">
               <Database className="h-4 w-4" />
-              <span>Loading server info…</span>
+              <span>{t("settings_loading_server")}</span>
             </div>
           )}
         </section>

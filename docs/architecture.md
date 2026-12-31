@@ -2,7 +2,7 @@
 
 Authoritative architecture blueprint for **ಸ್ಮೃತಿ (Smruthi)**: a single-owner, self-hosted personal journal, memory vault, book tracker, task organizer, and habit app.
 
-Smruthi uses a **unified Progressive Web App (PWA)** as its single primary client across desktop and mobile, backed by a desktop-hosted modular FastAPI + SQLite monolith exposed over HTTPS via an OCI Caddy reverse proxy. See [ADR 004](adr/004-pwa-primary-client.md) for the PWA consolidation decision and [the roadmap](roadmap.md#59-full-fledged-pwa-replacing-android-client) for Phase 5.9 rollout status.
+Smruthi uses a **unified Progressive Web App (PWA)** as its single primary client across desktop and mobile, backed by a desktop-hosted modular FastAPI + SQLite monolith exposed over HTTPS via an OCI Caddy reverse proxy. See [ADR 004](adr/004-pwa-primary-client.md) for the PWA consolidation decision, [ADR 005](adr/005-yaml-preferences-and-locales.md) for YAML preferences and locale catalogs, and [the roadmap](roadmap.md#59-full-fledged-pwa-replacing-android-client) for Phase 5.9 rollout status.
 
 > **Development policy (pre-live data):** Smruthi is in active pre-release development. Update schemas, FastAPI contracts, and PWA code cleanly together without backward-compatibility shims or incremental SQLite migrations until a live-data release gate is declared.
 
@@ -129,29 +129,32 @@ Each feature module follows a strict internal boundary:
 | `records` | `/api/records/*` | Unified Personal Memory Vault (`Items`, `Documents`, `Maintenance`, `Health`, `People`, `Places`) with typed attributes JSON, expiry/next-due tracking, and task-reminder handoff. |
 | `books` | `/api/books/*` | Personal library shelves, page progress, lending tracker, quotes/highlights (`book_notes`), and reading summary stats. |
 | `search` | `/api/search` | Cross-entity Universal Search across active Journal entries, Records, Books, Book Notes, Tasks, and Habits. |
-| `settings` | `/api/settings` | UI-configurable owner preferences persisted in SQLite (`default_tab`, `theme`, `default_task_priority`, reminder preferences). |
+| `settings` | `/api/settings` | UI-configurable owner preferences with defaults in `config/app-settings.defaults.yaml` and owner overrides in `data/user-settings.yaml`, accessed through a focused repository Protocol. |
 | `media` | `/api/media/*`, `/api/voice-notes/*` | UUID disk photo/audio storage (`storage.py`), `client_ref` retry deduplication, EXIF GPS extraction (`photo_metadata.py`, `photo_locations.py`), cached `128px`/`256px` JPEG thumbnails (`thumbnails.py`), and save-before-transcribe voice notes (`transcriber.py`: `stub` / `faster-whisper`). |
 | `backups` | `/api/backups/status` + CLI | Versioned SQLite + `data/media/` `.tar.gz` / `.tar.gz.age` snapshot and isolated restore verification (`app/modules/backups/__main__.py`). |
 | `push` *(Planned, Phase 5.9C)* | `/api/push/*` | VAPID Web Push subscription storage and background reminder scheduler dispatching Task/Record notifications and snooze callbacks. |
 
 ---
 
-## 3. Data, Persistence & Two-Tier Configuration
+## 3. Data, Persistence & Configuration
 
 ### Persistence Layout
 
 - **Primary Database (`data/smruthi_core.db`):** Single SQLite database initialized during FastAPI lifespan startup (`app/main.py`). Each module owns its own tables and schema initialization.
 - **Media Storage (`data/media/`):** Original uploaded photos and voice recordings stored by UUID without mutating original bytes. Cached JPEG previews (`128px` for map pins, `256px` for calendar/shared previews, EXIF-oriented with metadata stripped) are generated lazily and deleted when the parent attachment is removed.
 - **Backups (`data/backups/`):** Versioned archives bundling a consistent SQLite snapshot and `data/media/`, optionally encrypted with `age` (`backup.age_recipient`).
+- **User Preferences (`data/user-settings.yaml`):** Owner overrides for app defaults. Settings writes use a process-local lock, atomic file replacement, and owner-only file permissions. Backups include this file when present.
 - **Offline Idempotency:** Create/sync endpoints accept client-generated UUIDs and `client_ref` keys (`tests/test_offline_idempotency.py`) so offline retries from the PWA never create duplicate entities or attachments.
 
-### Two-Tier Configuration
+### Configuration and UI Copy
 
 1. **Server-Side YAML (`config.yaml`, gitignored; tracked template `config.example.yaml`):**
    - Infrastructure and host settings: bind `host`/`port`, `cors_origins`, `db_path`, `media_dir`, `max_upload_mb`, `geocoding_url`, `transcription` backend/model, `auth.enabled` / `session_hours`, `backup.dir` / `age_recipient`, and `dev.seed_starter_data`.
    - Never exposed for editing in the web UI.
-2. **UI-Configurable App Settings (SQLite via `/api/settings`):**
-   - User-facing preferences (`default_tab`, `theme`, `default_task_priority`, reminder settings) edited from the **Settings** view and synced across all devices without server restarts.
+2. **Preference Defaults and Owner Overrides (YAML via `/api/settings`):**
+   - Shipped defaults live in `config/app-settings.defaults.yaml`. Settings updates from the **Settings** view are validated by the settings module and atomically stored in `data/user-settings.yaml`. This keeps app preferences separate from relational domain records while retaining one API contract for the clients. Backup archives carry the owner override file.
+3. **Frontend UI Copy (YAML locale catalogs):**
+   - Fixed interface text lives in `frontend/locales/kn.yaml` and `frontend/locales/en.yaml`. Vite bundles the catalogs into the PWA, and `frontend/src/lib/i18n.tsx` validates catalog keys at startup. Kannada is the first-run language. Algorithmic and domain invariants remain in code.
 
 ---
 
@@ -190,6 +193,7 @@ flowchart LR
         subgraph Entry["App Shell & Platform Entry"]
             Manifest["manifest.webmanifest (vite-plugin-pwa)\nStandalone · Icons · Shortcuts · Share Target"]:::client
             UI["Rich Visual React UI (Tailwind + Lucide)\nDesktop Sidebar / Mobile Bottom Nav\nSafe-Area Insets & Dark/Light Theme"]:::client
+            Locale["Bundled YAML UI Copy\nKannada / English"]:::service
         end
 
         subgraph Modules["Typed Feature Modules (frontend/src/features/)"]
@@ -209,6 +213,7 @@ flowchart LR
     end
 
     Manifest --> UI
+    Locale --> UI
     UI --> Ctrl
     Ctrl --> Device
     Ctrl --> API
@@ -253,6 +258,11 @@ flowchart LR
 ### Offline-First Mutation Sync (Phase 5.9B)
 1. When offline, the PWA generates a client UUID, updates `IndexedDB` `entity_cache` optimistically, and appends the operation (or media blob) to FIFO `sync_outbox`.
 2. On reconnect or app focus, the outbox drains sequentially against the idempotent FastAPI endpoints; server responses reconcile local cache state and clear completed outbox entries.
+
+### User Preference Updates
+1. The Settings view sends validated preference changes through `/api/settings`.
+2. The settings service uses its repository Protocol to merge shipped YAML defaults with owner overrides and atomically persist the updated override file.
+3. The API response becomes the client session state. Local storage retains only startup/offline display caches, not the source of truth.
 
 ---
 
@@ -364,3 +374,4 @@ flowchart LR
 | [ADR 002](adr/002-photo-gps-journal-location.md) | Photo GPS as the Journal location source | Extracts EXIF GPS on upload via Pillow without mutating originals and updates active Journal entry coordinates via a Journal-owned protocol. |
 | [ADR 003](adr/003-city-search-and-media-previews.md) | Manual Journal city selection and cached photo previews | Adds rate-limited, 24h-cached Nominatim city search (`GET /api/journal/cities`) and cached `128px`/`256px` JPEG thumbnail endpoints (`GET /api/media/{id}/thumbnail`). |
 | [ADR 004](adr/004-pwa-primary-client.md) | Full-fledged PWA as primary client | Consolidates Smruthi onto a single installable, offline-capable Web PWA (Phases 5.9A–5.9D), freezing `android/` until phone cutover acceptance passes. |
+| [ADR 005](adr/005-yaml-preferences-and-locales.md) | YAML user preferences and locale catalogs | Stores preference defaults and owner overrides in YAML, bundles Kannada and English UI copy as YAML locale catalogs, and keeps algorithmic invariants in code. |

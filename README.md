@@ -21,7 +21,7 @@ A single-user personal journal, daily habit tracker, task organizer, and voice/p
 | Significant architecture decisions | Individual ADRs under `docs/adr/` when recorded |
 | HTTP contracts | [FastAPI registration](app/main.py), module routers and schemas, and generated [local OpenAPI](http://127.0.0.1:9170/openapi.json) |
 | SQLite schemas and persistence | Schema initialization and persistence code in each owning [module](app/modules) |
-| Server configuration and user preferences | [Config loader](app/core/config.py), [example YAML](config.example.yaml), and [Settings module](app/modules/settings) |
+| Server configuration, user preferences, and UI copy | [Config loader](app/core/config.py), [example server YAML](config.example.yaml), [preference defaults](config/app-settings.defaults.yaml), [Settings module](app/modules/settings) with runtime overrides in `data/user-settings.yaml`, and [frontend locale catalogs](frontend/locales/) |
 | Deployment and recovery procedures | [Operations guide](docs/operations.md), backed by [deployment definitions](deploy) and the [backup CLI](app/modules/backups/__main__.py) |
 | Known failures, causes, and fixes | [Troubleshooting](TROUBLESHOOTING.md) |
 | Automated verification | [Python tests](tests) and [Android unit tests](android/app/src/test) |

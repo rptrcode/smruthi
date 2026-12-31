@@ -196,7 +196,7 @@ export function AppShell({
 
           {/* Row 2: Fixed 6-Icon Grid (Zero Horizontal Scroll on 360px+ Screens) */}
           <nav
-            aria-label="Primary navigation"
+            aria-label={t("nav_primary")}
             className="mx-auto grid max-w-5xl grid-cols-6 gap-1 px-2.5 pb-2 pt-0.5 sm:flex sm:justify-center sm:gap-2 sm:px-5"
           >
             {PRIMARY_NAV_ITEMS.map((item) => {
@@ -259,7 +259,7 @@ export function AppShell({
         {fanOutOpen && activeTab !== "settings" && (
           <button
             type="button"
-            aria-label="Close options"
+            aria-label={t("close_options")}
             onClick={closeFanOut}
             className="fixed inset-0 z-20 bg-slate-950/25 backdrop-blur-[1px]"
           />

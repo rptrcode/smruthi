@@ -1,4 +1,4 @@
-"""Atomic SQLite + media archive snapshot and restore service."""
+"""Atomic SQLite, media, and user-settings archive snapshot and restore service."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ class SnapshotResult:
     created_at: str
     db_sha256: str
     media_file_count: int
+    settings_included: bool
     encrypted: bool
     size_bytes: int
 
@@ -46,10 +47,11 @@ def create_snapshot(
     *,
     db_path: Path,
     media_dir: Path,
+    user_settings_path: Path,
     backup_dir: Path,
     age_recipient: str | None = None,
 ) -> SnapshotResult:
-    """Create a versioned tar.gz (or .tar.gz.age) snapshot of SQLite + media_dir."""
+    """Create a versioned archive of SQLite, media, and user preferences."""
     if not db_path.exists():
         raise FileNotFoundError(f"Database file not found: {db_path}")
 
@@ -67,16 +69,24 @@ def create_snapshot(
             src.backup(dst)
 
         db_sha = _sha256_file(staged_db)
+        staged_settings: Path | None = None
+        settings_sha: str | None = None
+        if user_settings_path.exists():
+            staged_settings = stage / "user-settings.yaml"
+            shutil.copy2(user_settings_path, staged_settings)
+            settings_sha = _sha256_file(staged_settings)
         media_files: list[Path] = []
         if media_dir.exists():
             media_files = sorted(p for p in media_dir.rglob("*") if p.is_file())
 
         manifest = {
             "app": "smruthi-journal",
-            "version": 1,
+            "version": 2,
             "created_at": now.isoformat(),
             "db_filename": "smruthi_core.db",
             "db_sha256": db_sha,
+            "settings_filename": "user-settings.yaml" if staged_settings else None,
+            "settings_sha256": settings_sha,
             "media_files": [
                 {
                     "path": p.relative_to(media_dir).as_posix(),
@@ -93,6 +103,8 @@ def create_snapshot(
         with tarfile.open(tar_path, "w:gz") as tar:
             tar.add(manifest_path, arcname="manifest.json")
             tar.add(staged_db, arcname="smruthi_core.db")
+            if staged_settings is not None:
+                tar.add(staged_settings, arcname="user-settings.yaml")
             for media_file in media_files:
                 rel = media_file.relative_to(media_dir).as_posix()
                 tar.add(media_file, arcname=f"media/{rel}")
@@ -114,6 +126,7 @@ def create_snapshot(
         created_at=now.isoformat(),
         db_sha256=db_sha,
         media_file_count=len(media_files),
+        settings_included=staged_settings is not None,
         encrypted=encrypted,
         size_bytes=final_path.stat().st_size,
     )
@@ -124,9 +137,10 @@ def restore_snapshot(
     archive_path: Path,
     target_db_path: Path,
     target_media_dir: Path,
+    target_user_settings_path: Path | None = None,
     age_identity: Path | None = None,
 ) -> dict[str, object]:
-    """Restore a snapshot archive into target_db_path and target_media_dir and verify checksums."""
+    """Restore a snapshot archive and verify the database, media, and settings checksums."""
     if not archive_path.exists():
         raise FileNotFoundError(f"Snapshot archive not found: {archive_path}")
 
@@ -157,6 +171,17 @@ def restore_snapshot(
 
         target_db_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(restored_db, target_db_path)
+
+        settings_target = target_user_settings_path or target_db_path.parent / "user-settings.yaml"
+        settings_filename = manifest.get("settings_filename")
+        if settings_filename:
+            restored_settings = extract_dir / str(settings_filename)
+            if _sha256_file(restored_settings) != manifest["settings_sha256"]:
+                raise ValueError("Restored user settings checksum mismatch!")
+            settings_target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(restored_settings, settings_target)
+        else:
+            settings_target.unlink(missing_ok=True)
 
         target_media_dir.mkdir(parents=True, exist_ok=True)
         extracted_media_root = extract_dir / "media"
