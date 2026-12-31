@@ -218,7 +218,7 @@ The Diarium feature list is mapped to Smruthi's existing modules and plans in th
 
 The rating feature is planned for Smruthi. The current Diarium import slice still discards the source `Rating` column, as separately directed. The complete table-by-table import status and accepted mapping decisions are in the [parity matrix](journal-feature-parity.md).
 
-The first import slice is complete: 603 Diarium `Entries` rows are now in Journal with UTC instants and stable IDs. The remaining five source tables stay unimported until their feature mappings are reviewed.
+The first two import slices are complete: 603 Diarium `Entries` rows are in Journal with UTC instants and stable IDs, and all 479 `Media` blobs are stored as ordered Journal attachments. The remaining four source tables stay unimported until their feature mappings are reviewed.
 
 ## Post-PWA Expansion Roadmap (Expansion Phases 1–5)
 

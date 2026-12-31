@@ -7,8 +7,12 @@ from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 
-from app.modules.imports.interfaces import DiariumEntryReader, JournalEntryGateway
-from app.modules.imports.models import DiariumEntry, EntryImportSummary
+from app.modules.imports.interfaces import (
+    DiariumEntryReader,
+    JournalEntryGateway,
+    MediaAttachmentGateway,
+)
+from app.modules.imports.models import DiariumEntry, EntryImportSummary, MediaImportSummary
 from app.modules.journal.schemas import EntryLocationSchema, JournalEntryCreate
 
 logger = logging.getLogger(__name__)
@@ -133,5 +137,76 @@ class DiariumImportService:
             source_count=len(entries),
             created_count=created_count,
             already_present_count=existing_count,
+            dry_run=not apply,
+        )
+
+
+class DiariumMediaImportService:
+    """Import Diarium photo blobs into Journal-owned media attachments."""
+
+    def __init__(
+        self,
+        reader: DiariumEntryReader,
+        journal: JournalEntryGateway,
+        media: MediaAttachmentGateway,
+    ) -> None:
+        self._reader = reader
+        self._journal = journal
+        self._media = media
+
+    def import_media(
+        self,
+        *,
+        source_path: Path,
+        database_path: Path,
+        media_dir: Path,
+        apply: bool = False,
+    ) -> MediaImportSummary:
+        source_count = created_count = already_present_count = skipped_count = 0
+        for source in self._reader.iter_media(source_path):
+            source_count += 1
+            entry_id = f"diarium-{source.entry_source_id}"
+            if self._journal.get_entry(database_path, entry_id) is None:
+                skipped_count += 1
+                continue
+            if source.media_type != 0:
+                raise ValueError(
+                    f"Unsupported Diarium media type {source.media_type} "
+                    f"for media '{source.source_id}'."
+                )
+            client_ref = f"import:diarium-media-{source.source_id}"
+            existing = self._media.get_attachment_by_client_ref(database_path, client_ref)
+            if existing:
+                already_present_count += 1
+                continue
+            if not apply:
+                continue
+
+            self._media.import_attachment(
+                database_path=database_path,
+                media_dir=media_dir,
+                source_ref=f"diarium-media-{source.source_id}",
+                entity_id=entry_id,
+                filename=source.filename,
+                content_type="image/jpeg",
+                data=source.data,
+                display_order=source.display_order,
+            )
+            created_count += 1
+
+        logger.info(
+            "Diarium Media import inspected %d rows, created %d, found %d already present, "
+            "skipped %d without Journal entries, dry_run=%s",
+            source_count,
+            created_count,
+            already_present_count,
+            skipped_count,
+            not apply,
+        )
+        return MediaImportSummary(
+            source_count=source_count,
+            created_count=created_count,
+            already_present_count=already_present_count,
+            skipped_missing_entry_count=skipped_count,
             dry_run=not apply,
         )

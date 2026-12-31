@@ -60,6 +60,7 @@ class MediaService:
         media_type: str | None = None,
         caption: str = "",
         client_ref: str | None = None,
+        display_order: int | None = None,
     ) -> StoredAttachment:
         cleaned_ref = client_ref.strip() if client_ref and client_ref.strip() else None
         if cleaned_ref:
@@ -94,6 +95,7 @@ class MediaService:
             size_bytes=size_bytes,
             caption=caption.strip(),
             client_ref=cleaned_ref,
+            display_order=display_order,
         )
         self._photo_locations.apply(attachment)
         return attachment

@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS media_attachments (
     size_bytes INTEGER NOT NULL,
     caption TEXT NOT NULL DEFAULT '',
     client_ref TEXT UNIQUE,
+    display_order INTEGER,
     created_at TEXT NOT NULL
 );
 
@@ -61,6 +62,9 @@ def initialize_schema(path: Path) -> None:
     """Create media_attachments and voice_notes tables if they do not exist."""
     with connect(path) as connection:
         connection.executescript(SCHEMA_SQL)
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(media_attachments)")}
+        if "display_order" not in columns:
+            connection.execute("ALTER TABLE media_attachments ADD COLUMN display_order INTEGER")
 
 
 class MediaRepository(Protocol):
@@ -87,6 +91,7 @@ class MediaRepository(Protocol):
         size_bytes: int,
         caption: str,
         client_ref: str | None,
+        display_order: int | None = None,
     ) -> StoredAttachment: ...
     def delete_attachment(self, attachment_id: str) -> StoredAttachment | None: ...
 
@@ -163,7 +168,9 @@ class SqliteMediaRepository:
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         with connect(self._path) as conn:
             rows = conn.execute(
-                f"SELECT * FROM media_attachments {where_sql} ORDER BY created_at DESC",
+                f"SELECT * FROM media_attachments {where_sql} "
+                "ORDER BY CASE WHEN display_order IS NULL THEN 1 ELSE 0 END, "
+                "display_order ASC, created_at DESC, id ASC",
                 params,
             ).fetchall()
         return [self._row_to_attachment(r) for r in rows]
@@ -181,6 +188,7 @@ class SqliteMediaRepository:
         size_bytes: int,
         caption: str,
         client_ref: str | None,
+        display_order: int | None = None,
     ) -> StoredAttachment:
         now = _utc_now_iso()
         with connect(self._path) as conn:
@@ -188,8 +196,8 @@ class SqliteMediaRepository:
                 """
                 INSERT INTO media_attachments (
                     id, entity_type, entity_id, media_type, original_filename,
-                    content_type, stored_path, size_bytes, caption, client_ref, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    content_type, stored_path, size_bytes, caption, client_ref, display_order, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     attachment_id,
@@ -202,6 +210,7 @@ class SqliteMediaRepository:
                     size_bytes,
                     caption,
                     client_ref,
+                    display_order,
                     now,
                 ),
             )
@@ -320,6 +329,7 @@ class SqliteMediaRepository:
             size_bytes=int(row["size_bytes"]),
             caption=row["caption"],
             client_ref=row["client_ref"],
+            display_order=row["display_order"],
             created_at=row["created_at"],
         )
 

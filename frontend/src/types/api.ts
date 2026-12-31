@@ -100,6 +100,7 @@ export interface Attachment {
   size_bytes: number;
   caption: string;
   client_ref?: string | null;
+  display_order?: number | null;
   file_url: string;
   created_at: string;
 }

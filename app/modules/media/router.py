@@ -46,6 +46,7 @@ def _serialize_attachment(att: StoredAttachment) -> AttachmentOut:
         size_bytes=att.size_bytes,
         caption=att.caption,
         client_ref=att.client_ref,
+        display_order=att.display_order,
         file_url=f"/api/media/{att.id}/file",
         created_at=att.created_at,
     )

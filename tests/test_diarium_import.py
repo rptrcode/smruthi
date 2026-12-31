@@ -10,9 +10,12 @@ import pytest
 from pydantic import ValidationError
 
 from app.modules.imports.service import DiariumImportService
+from app.modules.imports.service import DiariumMediaImportService
 from app.modules.imports.repository import DiariumSqliteRepository
 from app.modules.journal import create_entry, get_entry, initialize_schema
 from app.modules.journal.schemas import JournalEntryCreate, JournalEntryOut
+from app.modules.media import get_imported_attachment, import_attachment, initialize_schema as initialize_media_schema
+from app.modules.media.repository import SqliteMediaRepository
 from app.modules.search.repository import SqliteSearchRepository
 
 
@@ -22,6 +25,14 @@ class JournalGateway:
 
     def create_entry(self, database_path: Path, payload):
         return create_entry(database_path, payload)
+
+
+class MediaGateway:
+    def get_attachment_by_client_ref(self, database_path: Path, client_ref: str):
+        return get_imported_attachment(database_path, client_ref)
+
+    def import_attachment(self, **kwargs):
+        return import_attachment(**kwargs)
 
 
 def _dotnet_ticks(value: datetime) -> int:
@@ -164,3 +175,92 @@ def test_journal_timestamp_requires_utc_and_normalizes_to_z() -> None:
             entry_date="2022-05-14",
             entry_at_utc="2022-05-14T18:20:38+02:00",
         )
+
+
+def test_diarium_media_dry_run_apply_order_and_resume(tmp_path: Path) -> None:
+    source_path = tmp_path / "diarium-media.sqlite"
+    target_path = tmp_path / "smruthi-media.sqlite"
+    media_dir = tmp_path / "media"
+    first_id = _dotnet_ticks(datetime(2022, 5, 14, 16, 20, tzinfo=timezone.utc))
+    second_id = _dotnet_ticks(datetime(2022, 5, 15, 16, 20, tzinfo=timezone.utc))
+    missing_id = _dotnet_ticks(datetime(2022, 5, 16, 16, 20, tzinfo=timezone.utc))
+    with sqlite3.connect(source_path) as connection:
+        connection.executescript(
+            """
+            CREATE TABLE Media (
+                DiaryMediaId TEXT PRIMARY KEY,
+                Type INTEGER NOT NULL,
+                Data BLOB,
+                Name TEXT NOT NULL,
+                FileEnding TEXT NOT NULL,
+                "Index" INTEGER NOT NULL,
+                DiaryEntryId INTEGER NOT NULL
+            );
+            """
+        )
+        connection.executemany(
+            'INSERT INTO Media VALUES (?, 0, ?, ?, ".jpg", ?, ?)',
+            [
+                ("media-second", b"second", "second", 1, first_id),
+                ("media-first", b"first", "first", 0, first_id),
+                ("media-other-entry", b"other", "other", 0, second_id),
+                ("media-missing-parent", b"missing", "missing", 0, missing_id),
+            ],
+        )
+
+    initialize_schema(target_path, seed_if_empty=False)
+    initialize_media_schema(target_path)
+    create_entry(
+        target_path,
+        JournalEntryCreate(
+            id=f"diarium-{first_id}", title="First", body="", entry_date="2022-05-14"
+        ),
+    )
+    create_entry(
+        target_path,
+        JournalEntryCreate(
+            id=f"diarium-{second_id}", title="Second", body="", entry_date="2022-05-15"
+        ),
+    )
+    service = DiariumMediaImportService(
+        DiariumSqliteRepository(), JournalGateway(), MediaGateway()
+    )
+
+    preview = service.import_media(
+        source_path=source_path,
+        database_path=target_path,
+        media_dir=media_dir,
+    )
+    assert preview.source_count == 4
+    assert preview.created_count == 0
+    assert preview.already_present_count == 0
+    assert preview.skipped_missing_entry_count == 1
+    assert SqliteMediaRepository(target_path).list_attachments() == []
+
+    applied = service.import_media(
+        source_path=source_path,
+        database_path=target_path,
+        media_dir=media_dir,
+        apply=True,
+    )
+    assert applied.created_count == 3
+    assert applied.skipped_missing_entry_count == 1
+    attachments = SqliteMediaRepository(target_path).list_attachments(
+        entity_type="journal_entry", entity_id=f"diarium-{first_id}"
+    )
+    assert [attachment.display_order for attachment in attachments] == [0, 1]
+    assert [attachment.original_filename for attachment in attachments] == [
+        "first.jpg",
+        "second.jpg",
+    ]
+    assert all((media_dir / attachment.stored_path).read_bytes() for attachment in attachments)
+
+    rerun = service.import_media(
+        source_path=source_path,
+        database_path=target_path,
+        media_dir=media_dir,
+        apply=True,
+    )
+    assert rerun.created_count == 0
+    assert rerun.already_present_count == 3
+    assert len(SqliteMediaRepository(target_path).list_attachments()) == 3

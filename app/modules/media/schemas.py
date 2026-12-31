@@ -21,6 +21,7 @@ class AttachmentOut(BaseModel):
     size_bytes: int
     caption: str
     client_ref: str | None = None
+    display_order: int | None = None
     file_url: str
     created_at: str
 

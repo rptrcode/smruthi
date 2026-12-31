@@ -17,6 +17,7 @@ class StoredAttachment:
     size_bytes: int
     caption: str
     client_ref: str | None
+    display_order: int | None
     created_at: str
 
 
