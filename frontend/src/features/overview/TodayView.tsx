@@ -13,10 +13,11 @@ import {
 } from "lucide-react";
 import { apiDelete, apiGet, apiPost, apiPut } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
-import type { NavTab, TodayBookItem, TodayHabitItem, TodayOverview, TodayTaskItem } from "../../types/api";
+import type { NavTab, SavedView, TodayBookItem, TodayHabitItem, TodayOverview, TodayTaskItem } from "../../types/api";
 
 interface TodayViewProps {
   refreshTrigger: number;
+  savedViews?: SavedView[];
   onOpenQuickCapture: () => void;
   onOpenTab: (tab: NavTab) => void;
   onOpenNewJournal: () => void;
@@ -37,6 +38,7 @@ function localTodayIso(): string {
 
 export function TodayView({
   refreshTrigger,
+  savedViews = [],
   onOpenQuickCapture,
   onOpenTab,
   onOpenNewJournal,
@@ -236,6 +238,27 @@ export function TodayView({
               <span className="text-xs font-medium text-[var(--text-muted)]">{t("nav_records")}</span>
               <span className="text-lg font-bold">{data.counts.records_expiring_soon}</span>
             </button>
+          </div>
+        )}
+
+        {/* Reflowed Saved Views (zero horizontal scroll per AGENTS.md) */}
+        {savedViews.length > 0 && (
+          <div className="mt-3 border-t border-[var(--border-subtle)] pt-3">
+            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              {t("today_saved_views")}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {savedViews.map((view) => (
+                <button
+                  key={view.id}
+                  type="button"
+                  onClick={() => onOpenTab(view.tab)}
+                  className="inline-flex min-h-[36px] items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/80 px-3 py-1 text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                >
+                  {view.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </section>

@@ -269,6 +269,7 @@ export function App() {
         {activeTab === "today" && (
           <TodayView
             refreshTrigger={todayRefreshTrigger}
+            savedViews={settings.saved_views || []}
             onOpenQuickCapture={() => setQuickCaptureOpen(true)}
             onOpenTab={setActiveTab}
             onOpenNewJournal={() => {
@@ -298,12 +299,13 @@ export function App() {
           <JournalView
             initialSubView={activeTab === "trash" ? "trash" : "calendar"}
             defaultBookId={settings.default_journal_book}
+            templates={settings.journal_templates || []}
             openEntryId={openJournalEntryId}
             openNewTrigger={newJournalTrigger}
             onClearOpenEntryId={() => setOpenJournalEntryId(null)}
-            onCreateTaskFromEntry={(entry) => {
+            onCreateTaskFromEntry={(entry, customTitle) => {
               setPrefillTask({
-                title: entry.title || "Follow up on journal note",
+                title: customTitle || entry.title || "Follow up on journal note",
                 description: entry.body.slice(0, 300),
                 source_entry_id: entry.id,
               });

@@ -12,6 +12,7 @@ from app.modules.tasks.models import (
     TaskLabel,
     TaskProject,
     TaskSummary,
+    TaskTemplate,
     TaskToggleResult,
 )
 from app.modules.tasks.repository import TasksRepository
@@ -25,6 +26,8 @@ from app.modules.tasks.schemas import (
     TaskMove,
     TaskProjectCreate,
     TaskProjectUpdate,
+    TaskTemplateCreate,
+    TaskTemplateSpawnRequest,
     TaskUpdate,
 )
 
@@ -107,6 +110,10 @@ class TasksService:
         return refreshed, created_tasks
 
     def update_project(self, project_id: str, payload: TaskProjectUpdate) -> TaskProject:
+        if payload.next_action_task_id and not payload.clear_next_action:
+            task = self._repository.get_task(payload.next_action_task_id)
+            if task is None:
+                raise NotFoundError(f"Task '{payload.next_action_task_id}' not found.")
         updated = self._repository.update_project(
             project_id,
             name=payload.name,
@@ -115,6 +122,8 @@ class TasksService:
             sort_order=payload.sort_order,
             status=payload.status,
             description=payload.description.strip() if payload.description is not None else None,
+            next_action_task_id=payload.next_action_task_id,
+            clear_next_action=payload.clear_next_action,
         )
         if not updated:
             raise NotFoundError(f"Project '{project_id}' not found.")
@@ -313,9 +322,12 @@ class TasksService:
             fields={"is_completed": int(new_completed), "completed_at": completed_at},
         )
         assert updated is not None
+        if new_completed:
+            self._repository.clear_next_action_for_task(task_id)
         return TaskToggleResult(task=updated, recurring_advanced=False)
 
     def delete_task(self, task_id: str) -> None:
+        self._repository.clear_next_action_for_task(task_id)
         if not self._repository.delete_task(task_id):
             raise NotFoundError(f"Task '{task_id}' not found.")
 
@@ -347,6 +359,52 @@ class TasksService:
     def delete_subtask(self, task_id: str, subtask_id: str) -> None:
         if not self._repository.delete_subtask(task_id, subtask_id):
             raise NotFoundError(f"Subtask '{subtask_id}' not found on task '{task_id}'.")
+
+    def reorder_subtasks(self, task_id: str, subtask_ids: list[str]) -> list[Subtask]:
+        return self._repository.reorder_subtasks(task_id, subtask_ids)
+
+    # ---- Checklist Templates ----
+
+    def list_templates(self) -> list[TaskTemplate]:
+        return self._repository.list_templates()
+
+    def create_template(self, payload: TaskTemplateCreate) -> TaskTemplate:
+        if payload.id:
+            existing = self._repository.get_template(payload.id)
+            if existing is not None:
+                return existing
+        return self._repository.create_template(
+            name=payload.name,
+            category=payload.category,
+            default_priority=payload.default_priority,
+            items=payload.items,
+            template_id=payload.id,
+        )
+
+    def delete_template(self, template_id: str) -> None:
+        if not self._repository.delete_template(template_id):
+            raise NotFoundError(f"Template '{template_id}' not found.")
+
+    def spawn_template(self, template_id: str, payload: TaskTemplateSpawnRequest | None = None) -> Task:
+        template = self._repository.get_template(template_id)
+        if template is None:
+            raise NotFoundError(f"Template '{template_id}' not found.")
+        req = payload or TaskTemplateSpawnRequest()
+        if req.project_id is not None:
+            self._validate_references(project_id=req.project_id)
+        title = (req.title or "").strip() or template.name
+        return self._repository.create_task(
+            title=title,
+            description="",
+            due_date=req.due_date,
+            reminder_time=None,
+            priority=req.priority if req.priority is not None else template.default_priority,
+            project_id=req.project_id,
+            source_entry_id=None,
+            label_ids=[],
+            recurrence="none",
+            subtasks=[item.title for item in template.items],
+        )
 
     # ---- Reference validation ----
 

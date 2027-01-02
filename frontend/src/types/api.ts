@@ -19,6 +19,21 @@ export interface SessionResponse {
   expires_in: number;
 }
 
+export interface JournalTemplate {
+  id: string;
+  name: string;
+  title_prefix: string;
+  body: string;
+  tags: string[];
+}
+
+export interface SavedView {
+  id: string;
+  label: string;
+  tab: DefaultTabType;
+  filter: string;
+}
+
 export interface AppSettings {
   default_tab: DefaultTabType;
   theme: ThemeType;
@@ -35,6 +50,10 @@ export interface AppSettings {
   default_task_reminder_time: string;
   habit_reminder_enabled: boolean;
   habit_reminder_time: string;
+  journal_reminder_enabled: boolean;
+  journal_reminder_time: string;
+  journal_templates: JournalTemplate[];
+  saved_views: SavedView[];
   updated_at?: string | null;
 }
 
@@ -173,8 +192,25 @@ export interface TaskProject {
   sort_order: number;
   status: ProjectStatus;
   description: string;
+  next_action_task_id?: string | null;
   task_count: number;
   created_at: string;
+}
+
+export interface TaskTemplateItem {
+  id: string;
+  template_id: string;
+  title: string;
+  sort_order: number;
+}
+
+export interface TaskTemplate {
+  id: string;
+  name: string;
+  category: "travel" | "routine" | "project" | "custom";
+  default_priority: number;
+  created_at: string;
+  items: TaskTemplateItem[];
 }
 
 export interface Subtask {

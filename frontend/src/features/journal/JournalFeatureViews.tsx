@@ -6,6 +6,7 @@ import type { Attachment, JournalEntry, JournalTag } from "../../types/api";
 import { journalEntryLocalDate } from "../../lib/journalTime";
 import { JournalTagChip } from "./JournalTagChip";
 import { JournalWeatherBadge } from "./JournalWeatherBadge";
+import { matchesNestedTag } from "./markdown";
 
 type FeatureView = "tags" | "trackers" | "weather";
 
@@ -32,7 +33,7 @@ export function JournalFeatureViews({
   const selectedDefinition = tags.find((tag) => tag.id === selectedTag);
   const selectedEntries = useMemo(
     () => selectedDefinition
-      ? entries.filter((entry) => entry.tags.some((name) => name.toLocaleLowerCase() === selectedDefinition.name.toLocaleLowerCase()))
+      ? entries.filter((entry) => matchesNestedTag(entry.tags, selectedDefinition.name))
       : [],
     [entries, selectedDefinition],
   );
@@ -70,7 +71,7 @@ export function JournalFeatureViews({
         ) : tags.length ? (
           <div className="flex flex-wrap gap-2">
             {tags.map((tag) => {
-              const count = entries.filter((entry) => entry.tags.some((name) => name.toLocaleLowerCase() === tag.name.toLocaleLowerCase())).length;
+              const count = entries.filter((entry) => matchesNestedTag(entry.tags, tag.name)).length;
               return (
                 <button
                   key={tag.id}

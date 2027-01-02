@@ -22,7 +22,7 @@ import { SubtopicStrip } from "../../components/SubtopicStrip";
 import { apiGet } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import { consumeSharedDraft, type SharedDraft } from "../../lib/shareTarget";
-import type { Attachment, JournalBook, JournalEntry, JournalTag } from "../../types/api";
+import type { Attachment, JournalBook, JournalEntry, JournalTag, JournalTemplate } from "../../types/api";
 import { journalEntryLocalDate, journalEntryLocalTime } from "../../lib/journalTime";
 import { JournalCalendar } from "./JournalCalendar";
 import { JournalDetailModal } from "./JournalDetailModal";
@@ -36,10 +36,11 @@ import { JournalFeatureViews } from "./JournalFeatureViews";
 interface JournalViewProps {
   defaultBookId: string;
   initialSubView?: "calendar" | "trash";
+  templates?: JournalTemplate[];
   openEntryId?: string | null;
   openNewTrigger?: number;
   onClearOpenEntryId?: () => void;
-  onCreateTaskFromEntry?: (entry: JournalEntry) => void;
+  onCreateTaskFromEntry?: (entry: JournalEntry, customTitle?: string) => void;
   showToast: (msg: string) => void;
 }
 
@@ -48,6 +49,7 @@ type SubView = "timeline" | "calendar" | "map" | "trash" | "tags" | "trackers" |
 export function JournalView({
   defaultBookId,
   initialSubView = "calendar",
+  templates = [],
   openEntryId,
   openNewTrigger,
   onClearOpenEntryId,
@@ -415,6 +417,7 @@ export function JournalView({
           initialEntryDate={editingEntry === null ? newEntryDate : undefined}
           entry={editingEntry}
           tagDefinitions={tagDefinitions}
+          templates={templates}
           sharedDraft={editingEntry === null ? sharedDraft : null}
           onClose={() => {
             setSharedDraft(null);

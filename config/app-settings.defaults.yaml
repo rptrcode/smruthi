@@ -13,3 +13,48 @@ task_reminders_enabled: true
 default_task_reminder_time: "09:00"
 habit_reminder_enabled: true
 habit_reminder_time: "20:00"
+journal_reminder_enabled: false
+journal_reminder_time: "21:00"
+journal_templates:
+  - id: morning-intention
+    name: Morning Intention
+    title_prefix: Morning Intention
+    body: "## Top 3 priorities\n- [ ] \n- [ ] \n- [ ] \n\n## Focus for today\n"
+    tags: ["morning", "intention"]
+  - id: evening-gratitude
+    name: Evening Gratitude
+    title_prefix: Evening Reflection
+    body: "## 3 things I'm grateful for\n- \n- \n- \n\n## Highlight of the day\n"
+    tags: ["gratitude", "reflection"]
+  - id: trip-log
+    name: Trip Log
+    title_prefix: Trip Log
+    body: "## Route & Stops\n- \n\n## Memorable moments\n\n## Notes for next time\n"
+    tags: ["travel"]
+  - id: idea-dump
+    name: Meeting / Idea Dump
+    title_prefix: Idea Notes
+    body: "## Key points\n- \n\n## Action items\n- [ ] \n"
+    tags: ["idea"]
+  - id: weekly-review
+    name: Weekly Review
+    title_prefix: Weekly Review
+    body: "## Wins this week\n- \n\n## What to improve\n- \n\n## Next week focus\n- [ ] \n"
+    tags: ["weekly-review"]
+saved_views:
+  - id: p1-tasks
+    label: P1 Tasks
+    tab: tasks
+    filter: priority=1
+  - id: reading-now
+    label: Reading Now
+    tab: books
+    filter: status=reading
+  - id: expiring-30d
+    label: Expiring Soon
+    tab: records
+    filter: expiring=30
+  - id: ideas-tag
+    label: "#idea"
+    tab: journal
+    filter: tag=idea

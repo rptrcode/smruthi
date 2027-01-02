@@ -66,6 +66,8 @@ class TaskProjectUpdate(BaseModel):
     sort_order: int | None = None
     status: ProjectStatusType | None = None
     description: str | None = Field(default=None, max_length=2000)
+    next_action_task_id: str | None = Field(default=None, min_length=1, max_length=64)
+    clear_next_action: bool = False
 
     @field_validator("name")
     @classmethod
@@ -81,6 +83,7 @@ class TaskProjectOut(BaseModel):
     sort_order: int
     status: ProjectStatusType = "active"
     description: str = ""
+    next_action_task_id: str | None = None
     task_count: int = 0
     created_at: str
 
@@ -157,6 +160,51 @@ class SubtaskCreate(BaseModel):
     @classmethod
     def check_title(cls, v: str) -> str:
         return _clean_non_empty(v, "Subtask title")
+
+
+class SubtaskReorderRequest(BaseModel):
+    subtask_ids: list[str] = Field(default_factory=list)
+
+
+class TaskTemplateCreate(BaseModel):
+    id: str | None = Field(default=None, min_length=1, max_length=64)
+    name: str = Field(..., min_length=1, max_length=120)
+    category: Literal["travel", "routine", "project", "custom"] = "custom"
+    default_priority: int = Field(default=4, ge=1, le=4)
+    items: list[str] = Field(default_factory=list)
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, v: str) -> str:
+        return _clean_non_empty(v, "Template name")
+
+
+class TaskTemplateItemOut(BaseModel):
+    id: str
+    template_id: str
+    title: str
+    sort_order: int
+
+
+class TaskTemplateOut(BaseModel):
+    id: str
+    name: str
+    category: str
+    default_priority: int
+    created_at: str
+    items: list[TaskTemplateItemOut] = Field(default_factory=list)
+
+
+class TaskTemplateSpawnRequest(BaseModel):
+    title: str | None = Field(default=None, max_length=300)
+    due_date: str | None = None
+    project_id: str | None = None
+    priority: int | None = Field(default=None, ge=1, le=4)
+
+    @field_validator("due_date")
+    @classmethod
+    def check_due_date(cls, v: str | None) -> str | None:
+        return _validate_iso_date(v)
 
 
 class SubtaskUpdate(BaseModel):

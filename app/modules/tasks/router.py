@@ -5,12 +5,13 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.modules.tasks.dependencies import get_tasks_service
-from app.modules.tasks.models import Subtask, Task, TaskLabel, TaskProject
+from app.modules.tasks.models import Subtask, Task, TaskLabel, TaskProject, TaskTemplate
 from app.modules.tasks.schemas import (
     ProjectOutlineCreate,
     ProjectOutlineOut,
     SubtaskCreate,
     SubtaskOut,
+    SubtaskReorderRequest,
     SubtaskUpdate,
     TaskCreate,
     TaskLabelCreate,
@@ -22,6 +23,10 @@ from app.modules.tasks.schemas import (
     TaskProjectOut,
     TaskProjectUpdate,
     TaskSummaryOut,
+    TaskTemplateCreate,
+    TaskTemplateItemOut,
+    TaskTemplateOut,
+    TaskTemplateSpawnRequest,
     TaskToggleOut,
     TaskToggleRequest,
     TaskUpdate,
@@ -41,8 +46,28 @@ def _serialize_project(project: TaskProject) -> TaskProjectOut:
         sort_order=project.sort_order,
         status=project.status,  # type: ignore[arg-type]
         description=project.description,
+        next_action_task_id=project.next_action_task_id,
         task_count=project.task_count,
         created_at=project.created_at,
+    )
+
+
+def _serialize_template(template: TaskTemplate) -> TaskTemplateOut:
+    return TaskTemplateOut(
+        id=template.id,
+        name=template.name,
+        category=template.category,
+        default_priority=template.default_priority,
+        created_at=template.created_at,
+        items=[
+            TaskTemplateItemOut(
+                id=item.id,
+                template_id=item.template_id,
+                title=item.title,
+                sort_order=item.sort_order,
+            )
+            for item in template.items
+        ],
     )
 
 
@@ -293,6 +318,15 @@ def create_subtask(
     return _serialize_subtask(service.create_subtask(task_id, payload))
 
 
+@router.put("/tasks/{task_id}/subtasks/reorder", response_model=list[SubtaskOut])
+def reorder_subtasks(
+    task_id: str,
+    payload: SubtaskReorderRequest,
+    service: TasksService = Depends(get_tasks_service),
+) -> list[SubtaskOut]:
+    return [_serialize_subtask(s) for s in service.reorder_subtasks(task_id, payload.subtask_ids)]
+
+
 @router.put("/tasks/{task_id}/subtasks/{subtask_id}", response_model=SubtaskOut)
 def update_subtask(
     task_id: str,
@@ -314,3 +348,48 @@ def delete_subtask(
 ) -> Response:
     service.delete_subtask(task_id, subtask_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---- Checklist Templates ----
+
+
+@router.get("/task-templates", response_model=list[TaskTemplateOut])
+def list_templates(service: TasksService = Depends(get_tasks_service)) -> list[TaskTemplateOut]:
+    return [_serialize_template(t) for t in service.list_templates()]
+
+
+@router.post(
+    "/task-templates",
+    response_model=TaskTemplateOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_template(
+    payload: TaskTemplateCreate,
+    service: TasksService = Depends(get_tasks_service),
+) -> TaskTemplateOut:
+    return _serialize_template(service.create_template(payload))
+
+
+@router.delete(
+    "/task-templates/{template_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_template(
+    template_id: str,
+    service: TasksService = Depends(get_tasks_service),
+) -> Response:
+    service.delete_template(template_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/task-templates/{template_id}/spawn",
+    response_model=TaskOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def spawn_template(
+    template_id: str,
+    payload: TaskTemplateSpawnRequest | None = None,
+    service: TasksService = Depends(get_tasks_service),
+) -> TaskOut:
+    return _serialize_task(service.spawn_template(template_id, payload))

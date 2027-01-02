@@ -169,4 +169,18 @@ def dispatch_due_reminders(
                 sender=sender,
             )
 
+    if app_settings.journal_reminder_enabled and app_settings.journal_reminder_time == hhmm:
+        dedupe_key = f"journal_nudge:{today_str}:{hhmm}"
+        if mark_delivered_if_new(db_path, dedupe_key):
+            total_sent += send_push_to_all(
+                db_path,
+                push_cfg,
+                {
+                    "title": "Smruthi Daily Journal",
+                    "body": "Capture a quick reflection from today before winding down.",
+                    "url": "/?tab=journal&action=new",
+                },
+                sender=sender,
+            )
+
     return total_sent

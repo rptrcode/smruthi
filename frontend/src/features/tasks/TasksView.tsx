@@ -1,6 +1,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
   Bell,
   Calendar,
   CalendarClock,
@@ -10,6 +12,7 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronRight,
+  ClipboardList,
   Clock,
   FolderKanban,
   Layers,
@@ -17,6 +20,7 @@ import {
   Link2,
   Plus,
   Repeat,
+  Star,
   Sun,
   Trash2,
   X,
@@ -27,7 +31,7 @@ import { SubtopicStrip } from "../../components/SubtopicStrip";
 import { apiDelete, apiGet, apiPost, apiPut } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import { downloadIcsEvent } from "../../lib/icsExport";
-import type { ProjectStatus, RecurrenceType, TaskItem, TaskProject } from "../../types/api";
+import type { ProjectStatus, RecurrenceType, TaskItem, TaskProject, TaskTemplate } from "../../types/api";
 
 export interface TaskPrefill {
   title: string;
@@ -61,6 +65,14 @@ function todayIso(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+function nextMondayIso(): string {
+  const d = new Date();
+  const day = d.getDay();
+  const diff = day === 0 ? 1 : 8 - day;
+  d.setDate(d.getDate() + diff);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export function TasksView({
   defaultPriority,
   prefillTask,
@@ -84,6 +96,10 @@ export function TasksView({
   // Modals
   const [showNewTask, setShowNewTask] = useState(false);
   const [showOutlineModal, setShowOutlineModal] = useState(false);
+  const [showTemplatesModal, setShowTemplatesModal] = useState(false);
+  const [templates, setTemplates] = useState<TaskTemplate[]>([]);
+  const [tplName, setTplName] = useState("");
+  const [tplItemsRaw, setTplItemsRaw] = useState("");
 
   // Task form state
   const [taskTitle, setTaskTitle] = useState("");
@@ -106,12 +122,14 @@ export function TasksView({
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [pList, tList] = await Promise.all([
+      const [pList, tList, tplList] = await Promise.all([
         apiGet<TaskProject[]>("/api/task-projects"),
         apiGet<TaskItem[]>("/api/tasks?include_completed=true"),
+        apiGet<TaskTemplate[]>("/api/task-templates").catch(() => []),
       ]);
       setProjects(pList);
       setTasks(tList);
+      setTemplates(tplList);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to load tasks");
     } finally {
@@ -278,11 +296,101 @@ export function TasksView({
     }
   }
 
+  const nextActionIds = useMemo(
+    () => new Set(projects.map((p) => p.next_action_task_id).filter(Boolean) as string[]),
+    [projects],
+  );
+
+  async function handleToggleNextAction(task: TaskItem) {
+    if (!task.project_id) return;
+    const isCurrent = nextActionIds.has(task.id);
+    try {
+      await apiPut(`/api/task-projects/${encodeURIComponent(task.project_id)}`, {
+        ...(isCurrent ? { clear_next_action: true } : { next_action_task_id: task.id }),
+      });
+      await loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Update failed");
+    }
+  }
+
+  async function handleMoveSubtask(task: TaskItem, index: number, delta: -1 | 1) {
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= task.subtasks.length) return;
+    const ids = task.subtasks.map((s) => s.id);
+    [ids[index], ids[targetIdx]] = [ids[targetIdx], ids[index]];
+    try {
+      await apiPut(`/api/tasks/${encodeURIComponent(task.id)}/subtasks/reorder`, { subtask_ids: ids });
+      await loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Reorder failed");
+    }
+  }
+
+  async function handleRescheduleTask(task: TaskItem, newDate: string) {
+    if (!newDate) return;
+    try {
+      await apiPut(`/api/tasks/${encodeURIComponent(task.id)}`, { due_date: newDate });
+      showToast(t("tasks_rescheduled").replace("{date}", newDate));
+      await loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Reschedule failed");
+    }
+  }
+
+  async function handleCreateTemplate(ev: FormEvent) {
+    ev.preventDefault();
+    if (!tplName.trim()) return;
+    const items = tplItemsRaw
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    try {
+      await apiPost("/api/task-templates", {
+        name: tplName.trim(),
+        category: "custom",
+        default_priority: defaultPriority || 4,
+        items,
+      });
+      setTplName("");
+      setTplItemsRaw("");
+      showToast(t("tasks_template_created"));
+      await loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Template save failed");
+    }
+  }
+
+  async function handleSpawnTemplate(tpl: TaskTemplate) {
+    try {
+      await apiPost(`/api/task-templates/${encodeURIComponent(tpl.id)}/spawn`, {
+        due_date: todayIso(),
+        project_id: selectedProjectId !== "all" && selectedProjectId !== "inbox" ? selectedProjectId : null,
+      });
+      setShowTemplatesModal(false);
+      showToast(t("tasks_template_spawned"));
+      await loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Spawn failed");
+    }
+  }
+
+  async function handleDeleteTemplate(tpl: TaskTemplate) {
+    try {
+      await apiDelete(`/api/task-templates/${encodeURIComponent(tpl.id)}`);
+      showToast(t("tasks_template_deleted"));
+      await loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Delete failed");
+    }
+  }
+
   function renderTaskRow(task: TaskItem) {
     const pMeta = PRIORITY_META[task.priority] || PRIORITY_META[4];
     const doneSub = task.subtasks.filter((s) => s.is_completed).length;
     const expanded = Boolean(expandedTasks[task.id]);
     const isOverdue = Boolean(!task.is_completed && task.due_date && task.due_date < today);
+    const isNextAction = nextActionIds.has(task.id);
 
     return (
       <div
@@ -311,6 +419,12 @@ export function TasksView({
                 {task.title}
               </button>
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${pMeta.badge}`}>{pMeta.label}</span>
+              {isNextAction && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                  <Star className="h-3 w-3 fill-current" />
+                  {t("tasks_next_action")}
+                </span>
+              )}
               {task.subtasks.length > 0 && (
                 <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
                   {doneSub}/{task.subtasks.length}
@@ -355,16 +469,40 @@ export function TasksView({
                   <p className="selectable-content whitespace-pre-wrap text-xs text-[var(--text-secondary)]">{task.description}</p>
                 )}
                 <div className="space-y-1.5">
-                  {task.subtasks.map((sub) => (
-                    <label key={sub.id} className="flex cursor-pointer items-center gap-2 text-xs">
-                      <input
-                        type="checkbox"
-                        checked={sub.is_completed}
-                        onChange={() => handleToggleSubtask(task.id, sub.id, sub.is_completed)}
-                        className="h-3.5 w-3.5 accent-[var(--accent-primary)]"
-                      />
-                      <span className={sub.is_completed ? "line-through text-[var(--text-muted)]" : ""}>{sub.title}</span>
-                    </label>
+                  {task.subtasks.map((sub, idx) => (
+                    <div key={sub.id} className="flex items-center gap-2 text-xs">
+                      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={sub.is_completed}
+                          onChange={() => handleToggleSubtask(task.id, sub.id, sub.is_completed)}
+                          className="h-3.5 w-3.5 shrink-0 accent-[var(--accent-primary)]"
+                        />
+                        <span className={`break-words ${sub.is_completed ? "line-through text-[var(--text-muted)]" : ""}`}>{sub.title}</span>
+                      </label>
+                      {task.subtasks.length > 1 && (
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => void handleMoveSubtask(task, idx, -1)}
+                            aria-label={t("tasks_subtask_move_up")}
+                            className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] disabled:opacity-30"
+                          >
+                            <ArrowUp className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === task.subtasks.length - 1}
+                            onClick={() => void handleMoveSubtask(task, idx, 1)}
+                            aria-label={t("tasks_subtask_move_down")}
+                            className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] disabled:opacity-30"
+                          >
+                            <ArrowDown className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   ))}
                 </div>
                 <div className="flex gap-1.5">
@@ -379,16 +517,53 @@ export function TasksView({
                       }
                     }}
                     placeholder={t("tasks_subtask_placeholder")}
-                    className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs outline-none"
+                    className="min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => void handleAddSubtask(task.id)}
-                    className="rounded-xl bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--accent-soft)]"
+                    className="shrink-0 rounded-xl bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-semibold hover:bg-[var(--accent-soft)]"
                   >
                     + Add
                   </button>
                 </div>
+
+                {/* Custom Snooze / Reschedule & Project Next Action */}
+                {!task.is_completed && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleRescheduleTask(task, nextMondayIso())}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium hover:border-[var(--accent-primary)]"
+                    >
+                      <CalendarClock className="h-3.5 w-3.5" />
+                      <span>{t("tasks_snooze_next_week")}</span>
+                    </button>
+                    <label className="inline-flex min-h-[32px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium">
+                      <span>{t("tasks_snooze_pick_date")}:</span>
+                      <input
+                        type="date"
+                        value={task.due_date || ""}
+                        onChange={(e) => void handleRescheduleTask(task, e.target.value)}
+                        className="bg-transparent text-xs outline-none"
+                      />
+                    </label>
+                    {task.project_id && (
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleNextAction(task)}
+                        className={`inline-flex min-h-[32px] items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-semibold ${
+                          isNextAction
+                            ? "border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        <Star className={`h-3.5 w-3.5 ${isNextAction ? "fill-current" : ""}`} />
+                        <span>{isNextAction ? t("tasks_clear_next_action") : t("tasks_set_next_action")}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -491,6 +666,15 @@ export function TasksView({
               tone="warm"
               onClick={() => {
                 setShowOutlineModal(true);
+              }}
+            />
+            <IconTile
+              icon={ClipboardList}
+              label={t("tasks_templates")}
+              size="sm"
+              badge={templates.length || undefined}
+              onClick={() => {
+                setShowTemplatesModal(true);
               }}
             />
           {projects.length > 0 && (
@@ -788,6 +972,90 @@ export function TasksView({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {showTemplatesModal && (
+        <div
+          className="motion-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setShowTemplatesModal(false)}
+        >
+          <div
+            className="motion-dialog surface-card flex max-h-[85vh] w-full max-w-lg flex-col overflow-y-auto rounded-3xl p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold">{t("tasks_templates_title")}</h2>
+              <button
+                type="button"
+                onClick={() => setShowTemplatesModal(false)}
+                className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateTemplate} className="mt-3 space-y-2.5">
+              <input
+                type="text"
+                value={tplName}
+                onChange={(e) => setTplName(e.target.value)}
+                placeholder={t("tasks_template_name_placeholder")}
+                className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none"
+              />
+              <textarea
+                rows={3}
+                value={tplItemsRaw}
+                onChange={(e) => setTplItemsRaw(e.target.value)}
+                placeholder={t("tasks_template_items_placeholder")}
+                className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!tplName.trim()}
+                className="min-h-[40px] w-full rounded-2xl bg-[var(--accent-primary)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {t("tasks_template_save")}
+              </button>
+            </form>
+
+            <div className="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3">
+              {templates.length === 0 ? (
+                <p className="text-xs text-[var(--text-muted)]">{t("tasks_template_empty")}</p>
+              ) : (
+                templates.map((tpl) => (
+                  <div
+                    key={tpl.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 p-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold">{tpl.name}</div>
+                      <div className="text-xs text-[var(--text-muted)]">
+                        {tpl.items.length} items
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleSpawnTemplate(tpl)}
+                        className="min-h-[36px] rounded-xl bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent-primary)]"
+                      >
+                        {t("tasks_template_spawn")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteTemplate(tpl)}
+                        aria-label={t("tasks_delete")}
+                        className="rounded-xl p-2 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-500"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}

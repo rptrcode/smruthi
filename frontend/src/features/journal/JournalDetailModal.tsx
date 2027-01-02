@@ -12,12 +12,14 @@ import {
   X,
 } from "lucide-react";
 import { AuthPhoto } from "../../components/AuthPhoto";
-import { apiDelete, apiGet, apiPost, apiUpload } from "../../lib/apiClient";
+import { apiDelete, apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import type { Attachment, JournalBook, JournalEntry, JournalTag } from "../../types/api";
 import { journalEntryLocalDate, journalEntryLocalTime } from "../../lib/journalTime";
 import { JournalTagChip } from "./JournalTagChip";
 import { JournalWeatherBadge } from "./JournalWeatherBadge";
+import { MarkdownBody } from "./MarkdownBody";
+import { toggleCheckboxLine } from "./markdown";
 
 interface JournalDetailModalProps {
   entry: JournalEntry;
@@ -25,7 +27,7 @@ interface JournalDetailModalProps {
   tagDefinitions: JournalTag[];
   onClose: () => void;
   onEdit: (entry: JournalEntry) => void;
-  onCreateTask?: (entry: JournalEntry) => void;
+  onCreateTask?: (entry: JournalEntry, customTitle?: string) => void;
   onChanged: () => void;
   showToast: (msg: string) => void;
 }
@@ -43,6 +45,33 @@ export function JournalDetailModal({
   const { t } = useI18n();
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [lightboxId, setLightboxId] = useState<string | null>(null);
+  const [bodyText, setBodyText] = useState(entry.body);
+
+  useEffect(() => {
+    setBodyText(entry.body);
+  }, [entry.id, entry.body]);
+
+  async function handleToggleCheckbox(lineIndex: number) {
+    const nextBody = toggleCheckboxLine(bodyText, lineIndex);
+    if (nextBody === bodyText) return;
+    setBodyText(nextBody);
+    try {
+      await apiPut(`/api/journal/entries/${encodeURIComponent(entry.id)}`, {
+        journal_id: entry.journal_id,
+        title: entry.title,
+        body: nextBody,
+        entry_date: entry.entry_date,
+        time_label: entry.time_label,
+        ...(entry.entry_at_utc ? { entry_at_utc: entry.entry_at_utc } : {}),
+        tags: entry.tags,
+        tracker_values: entry.tracker_values.map((tv) => ({ tag_id: tv.tag_id, value: tv.value })),
+        location: entry.location ?? null,
+      });
+      onChanged();
+    } catch {
+      setBodyText(bodyText);
+    }
+  }
   const [uploading, setUploading] = useState(false);
 
   const bookName = books.find((b) => b.id === entry.journal_id)?.name || entry.journal_id;
@@ -158,10 +187,19 @@ export function JournalDetailModal({
         </div>
 
         <div className="space-y-5 overflow-y-auto px-6 py-5">
-          {entry.body && (
-            <p className="selectable-content whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-secondary)]">
-              {entry.body}
-            </p>
+          {bodyText && (
+            <MarkdownBody
+              body={bodyText}
+              onToggleCheckbox={!isTrashed ? (idx) => void handleToggleCheckbox(idx) : undefined}
+              onPromoteCheckbox={
+                !isTrashed && onCreateTask
+                  ? (taskTitle) => {
+                      onCreateTask(entry, taskTitle);
+                      onClose();
+                    }
+                  : undefined
+              }
+            />
           )}
 
           {entry.weather && <JournalWeatherBadge weather={entry.weather} label={t("journal_weather")} />}

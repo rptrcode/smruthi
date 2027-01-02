@@ -16,6 +16,25 @@ class TaskProject:
     task_count: int = 0
     status: str = "active"  # idea | active | paused | completed
     description: str = ""
+    next_action_task_id: str | None = None
+
+
+@dataclass(frozen=True)
+class TaskTemplateItem:
+    id: str
+    template_id: str
+    title: str
+    sort_order: int
+
+
+@dataclass(frozen=True)
+class TaskTemplate:
+    id: str
+    name: str
+    category: str
+    default_priority: int
+    created_at: str
+    items: list[TaskTemplateItem] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

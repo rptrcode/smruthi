@@ -273,3 +273,71 @@ def test_project_idea_outline_and_status_lifecycle(client: TestClient) -> None:
     all_tasks = client.get("/api/tasks", params={"view": "all"}).json()
     assert len(all_tasks) == 2
     assert all(t["project_id"] == proj["id"] for t in all_tasks)
+
+
+def test_next_action_subtask_reorder_and_checklist_templates(client: TestClient) -> None:
+    proj = client.post("/api/task-projects", json={"name": "Coorg Trip"}).json()
+    task = client.post(
+        "/api/tasks",
+        json={
+            "title": "Pack gear",
+            "project_id": proj["id"],
+            "subtasks": ["Rain jacket", "Power bank", "Camera"],
+        },
+    ).json()
+
+    # Set Next Action on project
+    updated_proj = client.put(
+        f"/api/task-projects/{proj['id']}",
+        json={"next_action_task_id": task["id"]},
+    )
+    assert updated_proj.status_code == 200
+    assert updated_proj.json()["next_action_task_id"] == task["id"]
+
+    # Reorder subtasks (reverse order)
+    orig_ids = [s["id"] for s in task["subtasks"]]
+    reversed_ids = list(reversed(orig_ids))
+    reordered = client.put(
+        f"/api/tasks/{task['id']}/subtasks/reorder",
+        json={"subtask_ids": reversed_ids},
+    )
+    assert reordered.status_code == 200
+    assert [s["id"] for s in reordered.json()] == reversed_ids
+
+    # Completing the task clears project next_action_task_id automatically
+    toggled = client.post(f"/api/tasks/{task['id']}/toggle", json={})
+    assert toggled.status_code == 200
+    refreshed_projects = client.get("/api/task-projects").json()
+    assert next(p for p in refreshed_projects if p["id"] == proj["id"])["next_action_task_id"] is None
+
+    # Checklist templates CRUD + spawn
+    tpl = client.post(
+        "/api/task-templates",
+        json={
+            "name": "Weekend Roadtrip Packing",
+            "category": "travel",
+            "default_priority": 2,
+            "items": ["DL & RC", "Charger", "First-aid kit"],
+        },
+    )
+    assert tpl.status_code == 201
+    tpl_id = tpl.json()["id"]
+    assert len(tpl.json()["items"]) == 3
+
+    listed = client.get("/api/task-templates")
+    assert listed.status_code == 200
+    assert any(item["id"] == tpl_id for item in listed.json())
+
+    spawned = client.post(
+        f"/api/task-templates/{tpl_id}/spawn",
+        json={"title": "Coorg Packing", "due_date": "2027-01-10", "project_id": proj["id"]},
+    )
+    assert spawned.status_code == 201
+    s_data = spawned.json()
+    assert s_data["title"] == "Coorg Packing"
+    assert s_data["priority"] == 2
+    assert s_data["due_date"] == "2027-01-10"
+    assert [s["title"] for s in s_data["subtasks"]] == ["DL & RC", "Charger", "First-aid kit"]
+
+    deleted = client.delete(f"/api/task-templates/{tpl_id}")
+    assert deleted.status_code == 204

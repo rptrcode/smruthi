@@ -40,12 +40,12 @@ Goal: Make Smruthi the fastest morning briefing and capture surface across deskt
 | `task_template_items.sort_order` | `INTEGER NOT NULL` | Order when spawned |
 
 ### Targeted Column & YAML Preference Additions
-- `task_projects.next_action_task_id` (`TEXT NULL`) — Highlights one next-action task per project in Today/All views.
+- `task_projects.next_action_task_id` (`TEXT NULL`) — Highlights one next-action task per project in Today/All views (auto-cleared when completed or deleted).
 - `config/app-settings.defaults.yaml` & `data/user-settings.yaml` (via `app/modules/settings/`):
-  - `default_tab: today` (live in Slice 1A)
-  - `saved_views` (planned Slice 1C) — Array of `{id, label, module, query_params, icon}`.
-  - `journal_templates` (planned Slice 1B) — Starter templates (*Morning Intention*, *Evening Gratitude*, *Trip Log*, *Meeting / Idea Dump*, *Weekly Review*).
-  - `journal_reminder_enabled` / `journal_reminder_time` (planned Slice 1B, default `"21:00"`) — Opt-in daily Journal writing reminder via `app/modules/push/`.
+  - `default_tab: today`
+  - `saved_views` — Array of `{id, label, tab, filter}` rendered as wrapped/reflowed chips in `TodayView`.
+  - `journal_templates` — Starter templates (*Morning Intention*, *Evening Gratitude*, *Trip Log*, *Meeting / Idea Dump*, *Weekly Review*).
+  - `journal_reminder_enabled` / `journal_reminder_time` (default `"21:00"`) — Opt-in daily Journal writing reminder via `app/modules/push/`.
 
 ---
 

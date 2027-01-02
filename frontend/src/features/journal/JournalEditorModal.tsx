@@ -3,7 +3,7 @@ import { Camera, Crosshair, ImagePlus, MapPin, Search, X } from "lucide-react";
 import { apiGet, apiPost, apiPut, apiUpload } from "../../lib/apiClient";
 import { useI18n } from "../../lib/i18n";
 import type { SharedDraft } from "../../lib/shareTarget";
-import type { EntryLocation, JournalBook, JournalEntry, JournalTag } from "../../types/api";
+import type { EntryLocation, JournalBook, JournalEntry, JournalTag, JournalTemplate } from "../../types/api";
 import { journalEntryLocalDate, journalEntryLocalTime, localDateTimeToUtc } from "../../lib/journalTime";
 
 interface JournalEditorModalProps {
@@ -12,6 +12,7 @@ interface JournalEditorModalProps {
   initialEntryDate?: string;
   entry?: JournalEntry | null;
   tagDefinitions: JournalTag[];
+  templates?: JournalTemplate[];
   sharedDraft?: SharedDraft | null;
   onClose: () => void;
   onSaved: (entry: JournalEntry) => void;
@@ -34,6 +35,7 @@ export function JournalEditorModal({
   initialEntryDate,
   entry,
   tagDefinitions,
+  templates = [],
   sharedDraft,
   onClose,
   onSaved,
@@ -232,6 +234,37 @@ export function JournalEditorModal({
             </label>
           </div>
 
+          {!isEdit && templates.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                {t("journal_templates_label")}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {templates.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      if (!title.trim() && tpl.title_prefix) setTitle(tpl.title_prefix);
+                      setBody((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${tpl.body}` : tpl.body));
+                      if (tpl.tags.length > 0) {
+                        const existing = tagsInput
+                          .split(",")
+                          .map((s) => s.trim().replace(/^#/, ""))
+                          .filter(Boolean);
+                        const merged = Array.from(new Set([...existing, ...tpl.tags]));
+                        setTagsInput(merged.join(", "));
+                      }
+                    }}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                  >
+                    {tpl.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <input
             type="text"
             value={title}
@@ -248,14 +281,54 @@ export function JournalEditorModal({
             className="w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 text-sm leading-relaxed outline-none focus:border-[var(--accent-primary)]"
           />
 
-          <input
-            type="text"
-            value={tagsInput}
-            onChange={(e) => setTagsInput(e.target.value)}
-            placeholder={t("tags_placeholder")}
-            list="journal-tag-suggestions"
-            className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none"
-          />
+          <div className="space-y-1.5">
+            <input
+              type="text"
+              value={tagsInput}
+              onChange={(e) => setTagsInput(e.target.value)}
+              placeholder={t("tags_placeholder")}
+              list="journal-tag-suggestions"
+              className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none"
+            />
+            {(() => {
+              const parts = tagsInput.split(",");
+              const activeToken = (parts[parts.length - 1] || "").trim().replace(/^#/, "").toLocaleLowerCase();
+              const existingSet = new Set(
+                parts
+                  .slice(0, -1)
+                  .map((s) => s.trim().replace(/^#/, "").toLocaleLowerCase())
+                  .filter(Boolean),
+              );
+              const suggestions = tagDefinitions
+                .filter((tag) => tag.kind === "tag")
+                .filter((tag) => !existingSet.has(tag.name.toLocaleLowerCase()))
+                .filter((tag) =>
+                  activeToken ? tag.name.toLocaleLowerCase().includes(activeToken) : tagsInput.trim().endsWith("#"),
+                )
+                .slice(0, 8);
+              if (suggestions.length === 0) return null;
+              return (
+                <div className="flex flex-wrap items-center gap-1.5" aria-label={t("journal_tag_suggestions_label")}>
+                  {suggestions.map((tag) => (
+                    <button
+                      key={tag.id}
+                      type="button"
+                      onClick={() => {
+                        const prefix = parts
+                          .slice(0, -1)
+                          .map((s) => s.trim().replace(/^#/, ""))
+                          .filter(Boolean);
+                        setTagsInput(`${[...prefix, tag.name].join(", ")}, `);
+                      }}
+                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-1 text-xs font-medium text-[var(--accent-primary)] hover:bg-[var(--accent-soft)]"
+                    >
+                      #{tag.name}
+                    </button>
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
           <datalist id="journal-tag-suggestions">
             {tagDefinitions.filter((tag) => tag.kind === "tag").map((tag) => (
               <option key={tag.id} value={tag.name} />

@@ -31,6 +31,10 @@ def _serialize(settings: AppSettings) -> AppSettingsOut:
         default_task_reminder_time=settings.default_task_reminder_time,
         habit_reminder_enabled=settings.habit_reminder_enabled,
         habit_reminder_time=settings.habit_reminder_time,
+        journal_reminder_enabled=settings.journal_reminder_enabled,
+        journal_reminder_time=settings.journal_reminder_time,
+        journal_templates=settings.journal_templates,  # type: ignore[arg-type]
+        saved_views=settings.saved_views,  # type: ignore[arg-type]
         updated_at=settings.updated_at,
     )
 

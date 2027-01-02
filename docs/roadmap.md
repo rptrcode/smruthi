@@ -278,7 +278,7 @@ Make Smruthi the fastest morning briefing and capture surface across desktop and
   - New `app/modules/overview/` (`GET /api/overview/today`) aggregating read-only summaries via injected `Protocol` interfaces from `tasks`, `habits`, `books`, `records`, and `journal` (no cross-module SQL queries).
   - Add `task_templates` + `next_action_task_id` in `app/modules/tasks/` and `saved_views_json` in `app/modules/settings/`.
   - Add `QuickCaptureSheet` in `frontend/src/components/AppShell.tsx`, manifest `shortcuts` in `frontend/vite.config.ts`, and `/api/overview/*` to `deploy/oci/Smruthi.Caddyfile` + `tests/test_caddy_routes.py`.
-- **Exit check:** Open the installed PWA to the Today dashboard, capture a Note and a Task from the Quick-Capture sheet while offline, spawn a packing Project from a checklist template, and confirm synced state across desktop and phone.
+- **Exit check:** Open the installed PWA to the Today dashboard, capture a Note and a Task from the Quick-Capture sheet while offline, spawn a packing Project from a checklist template, and confirm synced state across desktop and phone. *(Automated backend, frontend, Caddy route, and live HTTPS verification completed 2027-01-02; manual phone walk-through ready.)*
 
 ### Expansion Phase 2 — Connected Personal Vault (Cross-Linking, Records & Books)
 

@@ -133,6 +133,8 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
         default_task_reminder_time: draft.default_task_reminder_time,
         habit_reminder_enabled: draft.habit_reminder_enabled,
         habit_reminder_time: draft.habit_reminder_time,
+        journal_reminder_enabled: draft.journal_reminder_enabled,
+        journal_reminder_time: draft.journal_reminder_time,
       });
       onSettingsUpdated(updated);
       showToast(t("settings_save_success"));
@@ -463,6 +465,27 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
                 type="checkbox"
                 checked={draft.habit_reminder_enabled}
                 onChange={(e) => setDraft((d) => ({ ...d, habit_reminder_enabled: e.target.checked }))}
+                className="h-4 w-4 accent-[var(--accent-primary)]"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-subtle)] p-4 sm:col-span-2">
+            <div>
+              <div className="text-sm font-medium">{t("settings_journal_reminders")}</div>
+              <div className="text-xs text-[var(--text-muted)]">{t("settings_journal_nudge")}: {draft.journal_reminder_time}</div>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <input
+                type="time"
+                value={draft.journal_reminder_time}
+                onChange={(e) => setDraft((d) => ({ ...d, journal_reminder_time: e.target.value }))}
+                className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-1 text-xs"
+              />
+              <input
+                type="checkbox"
+                checked={draft.journal_reminder_enabled}
+                onChange={(e) => setDraft((d) => ({ ...d, journal_reminder_enabled: e.target.checked }))}
                 className="h-4 w-4 accent-[var(--accent-primary)]"
               />
             </div>

@@ -79,3 +79,25 @@ def test_dispatch_due_reminders_sends_once_per_task_slot(client: TestClient) -> 
     # Second run in the same minute is deduplicated
     second = dispatch_due_reminders(db_path, client.app.state.user_settings_path, push_cfg, now=now, sender=lambda _s, payload, _c: delivered.append(payload))
     assert second == 0
+
+    # Opt-in daily journal writing reminder dispatches once per day at configured HH:MM
+    client.put("/api/settings", json={"journal_reminder_enabled": True, "journal_reminder_time": "21:00"})
+    j_delivered: list[dict] = []
+    evening = datetime(2027, 1, 2, 21, 0)
+    j_first = dispatch_due_reminders(
+        db_path,
+        client.app.state.user_settings_path,
+        push_cfg,
+        now=evening,
+        sender=lambda _s, payload, _c: j_delivered.append(payload),
+    )
+    assert j_first == 1
+    assert any("Journal" in item["title"] for item in j_delivered)
+    j_second = dispatch_due_reminders(
+        db_path,
+        client.app.state.user_settings_path,
+        push_cfg,
+        now=evening,
+        sender=lambda _s, payload, _c: j_delivered.append(payload),
+    )
+    assert j_second == 0

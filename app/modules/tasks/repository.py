@@ -10,7 +10,15 @@ from typing import Protocol
 
 from app.core.database import connect
 from app.core.exceptions import ConflictError, NotFoundError
-from app.modules.tasks.models import Subtask, Task, TaskLabel, TaskProject, TaskSummary
+from app.modules.tasks.models import (
+    Subtask,
+    Task,
+    TaskLabel,
+    TaskProject,
+    TaskSummary,
+    TaskTemplate,
+    TaskTemplateItem,
+)
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS task_projects (
@@ -22,6 +30,7 @@ CREATE TABLE IF NOT EXISTS task_projects (
     status TEXT NOT NULL DEFAULT 'active'
         CHECK (status IN ('idea', 'active', 'paused', 'completed')),
     description TEXT NOT NULL DEFAULT '',
+    next_action_task_id TEXT,
     created_at TEXT NOT NULL
 );
 
@@ -65,11 +74,27 @@ CREATE TABLE IF NOT EXISTS task_subtasks (
     position INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS task_templates (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    category TEXT NOT NULL DEFAULT 'custom',
+    default_priority INTEGER NOT NULL DEFAULT 4 CHECK (default_priority BETWEEN 1 AND 4),
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS task_template_items (
+    id TEXT PRIMARY KEY,
+    template_id TEXT NOT NULL REFERENCES task_templates(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date);
 CREATE INDEX IF NOT EXISTS idx_tasks_project_id ON tasks(project_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_source_entry_id ON tasks(source_entry_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_completed ON tasks(is_completed);
 CREATE INDEX IF NOT EXISTS idx_task_subtasks_task_id ON task_subtasks(task_id);
+CREATE INDEX IF NOT EXISTS idx_task_template_items_tpl ON task_template_items(template_id);
 """
 
 
@@ -95,6 +120,8 @@ def initialize_schema(path: Path) -> None:
             connection.execute("ALTER TABLE task_projects ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
         if "description" not in proj_cols:
             connection.execute("ALTER TABLE task_projects ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+        if "next_action_task_id" not in proj_cols:
+            connection.execute("ALTER TABLE task_projects ADD COLUMN next_action_task_id TEXT")
 
 
 class TasksRepository(Protocol):
@@ -120,7 +147,10 @@ class TasksRepository(Protocol):
         sort_order: int | None = None,
         status: str | None = None,
         description: str | None = None,
+        next_action_task_id: str | None = None,
+        clear_next_action: bool = False,
     ) -> TaskProject | None: ...
+    def clear_next_action_for_task(self, task_id: str) -> None: ...
     def delete_project(self, project_id: str) -> bool: ...
 
     def list_labels(self) -> list[TaskLabel]: ...
@@ -187,6 +217,20 @@ class TasksRepository(Protocol):
         position: int | None = None,
     ) -> Subtask | None: ...
     def delete_subtask(self, task_id: str, subtask_id: str) -> bool: ...
+    def reorder_subtasks(self, task_id: str, subtask_ids: list[str]) -> list[Subtask]: ...
+
+    def list_templates(self) -> list[TaskTemplate]: ...
+    def get_template(self, template_id: str) -> TaskTemplate | None: ...
+    def create_template(
+        self,
+        *,
+        name: str,
+        category: str,
+        default_priority: int,
+        items: list[str],
+        template_id: str | None = None,
+    ) -> TaskTemplate: ...
+    def delete_template(self, template_id: str) -> bool: ...
 
 
 class SqliteTasksRepository:
@@ -201,7 +245,7 @@ class SqliteTasksRepository:
         with connect(self._path) as conn:
             rows = conn.execute(
                 """
-                SELECT p.id, p.name, p.color, p.is_favorite, p.sort_order, p.status, p.description, p.created_at,
+                SELECT p.id, p.name, p.color, p.is_favorite, p.sort_order, p.status, p.description, p.next_action_task_id, p.created_at,
                        COUNT(t.id) AS task_count
                 FROM task_projects p
                 LEFT JOIN tasks t ON t.project_id = p.id AND t.is_completed = 0
@@ -215,7 +259,7 @@ class SqliteTasksRepository:
         with connect(self._path) as conn:
             row = conn.execute(
                 """
-                SELECT p.id, p.name, p.color, p.is_favorite, p.sort_order, p.status, p.description, p.created_at,
+                SELECT p.id, p.name, p.color, p.is_favorite, p.sort_order, p.status, p.description, p.next_action_task_id, p.created_at,
                        COUNT(t.id) AS task_count
                 FROM task_projects p
                 LEFT JOIN tasks t ON t.project_id = p.id AND t.is_completed = 0
@@ -266,6 +310,8 @@ class SqliteTasksRepository:
         sort_order: int | None = None,
         status: str | None = None,
         description: str | None = None,
+        next_action_task_id: str | None = None,
+        clear_next_action: bool = False,
     ) -> TaskProject | None:
         updates: list[str] = []
         params: list[object] = []
@@ -287,6 +333,11 @@ class SqliteTasksRepository:
         if description is not None:
             updates.append("description = ?")
             params.append(description)
+        if clear_next_action:
+            updates.append("next_action_task_id = NULL")
+        elif next_action_task_id is not None:
+            updates.append("next_action_task_id = ?")
+            params.append(next_action_task_id)
 
         with connect(self._path) as conn:
             exists = conn.execute(
@@ -304,6 +355,13 @@ class SqliteTasksRepository:
                 except sqlite3.IntegrityError as exc:
                     raise ConflictError(f"Project '{name}' already exists.") from exc
         return self.get_project(project_id)
+
+    def clear_next_action_for_task(self, task_id: str) -> None:
+        with connect(self._path) as conn:
+            conn.execute(
+                "UPDATE task_projects SET next_action_task_id = NULL WHERE next_action_task_id = ?",
+                (task_id,),
+            )
 
     def delete_project(self, project_id: str) -> bool:
         with connect(self._path) as conn:
@@ -707,6 +765,131 @@ class SqliteTasksRepository:
                 )
         return cursor.rowcount > 0
 
+    def reorder_subtasks(self, task_id: str, subtask_ids: list[str]) -> list[Subtask]:
+        with connect(self._path) as conn:
+            exists = conn.execute("SELECT 1 FROM tasks WHERE id = ?", (task_id,)).fetchone()
+            if not exists:
+                raise NotFoundError(f"Task '{task_id}' not found.")
+            existing_rows = conn.execute(
+                "SELECT id FROM task_subtasks WHERE task_id = ? ORDER BY position ASC, id ASC",
+                (task_id,),
+            ).fetchall()
+            existing_ids = [row["id"] for row in existing_rows]
+            ordered = [sid for sid in subtask_ids if sid in existing_ids]
+            for sid in existing_ids:
+                if sid not in ordered:
+                    ordered.append(sid)
+            for idx, sid in enumerate(ordered):
+                conn.execute(
+                    "UPDATE task_subtasks SET position = ? WHERE id = ? AND task_id = ?",
+                    (idx, sid, task_id),
+                )
+            conn.execute("UPDATE tasks SET updated_at = ? WHERE id = ?", (_utc_now_iso(), task_id))
+            refreshed = conn.execute(
+                "SELECT id, task_id, title, is_completed, position FROM task_subtasks WHERE task_id = ? ORDER BY position ASC, id ASC",
+                (task_id,),
+            ).fetchall()
+        return [self._row_to_subtask(row) for row in refreshed]
+
+    # ---- Checklist Templates ----
+
+    def list_templates(self) -> list[TaskTemplate]:
+        with connect(self._path) as conn:
+            rows = conn.execute(
+                "SELECT id, name, category, default_priority, created_at FROM task_templates ORDER BY name COLLATE NOCASE ASC"
+            ).fetchall()
+            if not rows:
+                return []
+            item_rows = conn.execute(
+                "SELECT id, template_id, title, sort_order FROM task_template_items ORDER BY sort_order ASC, id ASC"
+            ).fetchall()
+        items_by_tpl: dict[str, list[TaskTemplateItem]] = {}
+        for ir in item_rows:
+            items_by_tpl.setdefault(ir["template_id"], []).append(
+                TaskTemplateItem(
+                    id=ir["id"],
+                    template_id=ir["template_id"],
+                    title=ir["title"],
+                    sort_order=int(ir["sort_order"]),
+                )
+            )
+        return [
+            TaskTemplate(
+                id=row["id"],
+                name=row["name"],
+                category=row["category"],
+                default_priority=int(row["default_priority"]),
+                created_at=row["created_at"],
+                items=items_by_tpl.get(row["id"], []),
+            )
+            for row in rows
+        ]
+
+    def get_template(self, template_id: str) -> TaskTemplate | None:
+        with connect(self._path) as conn:
+            row = conn.execute(
+                "SELECT id, name, category, default_priority, created_at FROM task_templates WHERE id = ?",
+                (template_id,),
+            ).fetchone()
+            if not row:
+                return None
+            item_rows = conn.execute(
+                "SELECT id, template_id, title, sort_order FROM task_template_items WHERE template_id = ? ORDER BY sort_order ASC, id ASC",
+                (template_id,),
+            ).fetchall()
+        return TaskTemplate(
+            id=row["id"],
+            name=row["name"],
+            category=row["category"],
+            default_priority=int(row["default_priority"]),
+            created_at=row["created_at"],
+            items=[
+                TaskTemplateItem(
+                    id=ir["id"],
+                    template_id=ir["template_id"],
+                    title=ir["title"],
+                    sort_order=int(ir["sort_order"]),
+                )
+                for ir in item_rows
+            ],
+        )
+
+    def create_template(
+        self,
+        *,
+        name: str,
+        category: str,
+        default_priority: int,
+        items: list[str],
+        template_id: str | None = None,
+    ) -> TaskTemplate:
+        resolved_id = template_id or f"tpl-{uuid.uuid4().hex[:10]}"
+        now = _utc_now_iso()
+        with connect(self._path) as conn:
+            try:
+                conn.execute(
+                    "INSERT INTO task_templates (id, name, category, default_priority, created_at) VALUES (?, ?, ?, ?, ?)",
+                    (resolved_id, name, category, default_priority, now),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ConflictError(f"Template '{name}' already exists.") from exc
+            for idx, title in enumerate(items):
+                cleaned = title.strip()
+                if not cleaned:
+                    continue
+                conn.execute(
+                    "INSERT INTO task_template_items (id, template_id, title, sort_order) VALUES (?, ?, ?, ?)",
+                    (f"tpli-{uuid.uuid4().hex[:10]}", resolved_id, cleaned, idx),
+                )
+        tpl = self.get_template(resolved_id)
+        assert tpl is not None
+        return tpl
+
+    def delete_template(self, template_id: str) -> bool:
+        with connect(self._path) as conn:
+            cursor = conn.execute("DELETE FROM task_templates WHERE id = ?", (template_id,))
+        return cursor.rowcount > 0
+
     # ---- Hydration helpers ----
 
     def _hydrate_tasks(
@@ -772,6 +955,7 @@ class SqliteTasksRepository:
             task_count=int(row["task_count"]),
             status=row["status"] if "status" in row.keys() and row["status"] else "active",
             description=row["description"] if "description" in row.keys() and row["description"] else "",
+            next_action_task_id=row["next_action_task_id"] if "next_action_task_id" in row.keys() else None,
         )
 
     @staticmethod

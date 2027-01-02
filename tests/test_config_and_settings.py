@@ -73,7 +73,10 @@ def test_app_settings_get_update_reset_and_validation(
     with TestClient(app) as client:
         defaults = client.get("/api/settings")
         assert defaults.status_code == 200
-        assert defaults.json() == {
+        default_data = defaults.json()
+        assert len(default_data["journal_templates"]) >= 5
+        assert len(default_data["saved_views"]) >= 4
+        assert {k: v for k, v in default_data.items() if k not in {"journal_templates", "saved_views"}} == {
             "default_tab": "today",
             "theme": "system",
             "theme_style": "aurora",
@@ -89,6 +92,8 @@ def test_app_settings_get_update_reset_and_validation(
             "default_task_reminder_time": "09:00",
             "habit_reminder_enabled": True,
             "habit_reminder_time": "20:00",
+            "journal_reminder_enabled": False,
+            "journal_reminder_time": "21:00",
             "updated_at": None,
         }
 

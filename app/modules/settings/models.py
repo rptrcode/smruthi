@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -22,4 +23,8 @@ class AppSettings:
     default_task_reminder_time: str
     habit_reminder_enabled: bool
     habit_reminder_time: str
+    journal_reminder_enabled: bool = False
+    journal_reminder_time: str = "21:00"
+    journal_templates: list[dict[str, Any]] = field(default_factory=list)
+    saved_views: list[dict[str, Any]] = field(default_factory=list)
     updated_at: str | None = None
