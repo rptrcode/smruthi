@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-DefaultTabType = Literal["journal", "records", "books", "tasks", "habits"]
+DefaultTabType = Literal["today", "journal", "records", "books", "tasks", "habits"]
 ThemeType = Literal["system", "light", "dark"]
 ThemeStyleType = Literal["aurora", "editorial", "retro", "midnight", "vivid", "minimal"]
 LanguageType = Literal["kn", "en"]

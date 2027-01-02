@@ -21,7 +21,7 @@ Goal: Make Smruthi the fastest morning briefing and capture surface across deskt
 - **Frontend (`frontend/src/features/overview/` & `frontend/src/components/`):**
   - `TodayView.tsx` — Compact mobile-first cards (Today’s Tasks, Habits Left Today, Currently Reading `+10p`, Expiring Soon, On This Day).
   - `QuickCaptureSheet.tsx` — Global `+` floating action / keyboard shortcut (`Alt+N` / `Ctrl+Shift+N`) bottom sheet supporting Note, Task, Voice Memo, Photo, or Place without switching tabs.
-  - `SavedViewsStrip.tsx` — Single-row horizontally scrollable strip of pinned filter chips on mobile.
+  - `SavedViewsStrip.tsx` — Reflowed/wrapped pinned filter chips (zero horizontal scrolling on mobile or desktop per `AGENTS.md`).
 
 ---
 
@@ -39,10 +39,13 @@ Goal: Make Smruthi the fastest morning briefing and capture surface across deskt
 | `task_template_items.title` | `TEXT NOT NULL` | Checklist item title |
 | `task_template_items.sort_order` | `INTEGER NOT NULL` | Order when spawned |
 
-### Targeted Column Additions
+### Targeted Column & YAML Preference Additions
 - `task_projects.next_action_task_id` (`TEXT NULL`) — Highlights one next-action task per project in Today/All views.
-- `app_settings.saved_views_json` (`TEXT NOT NULL DEFAULT '[]'`) — Array of `{id, label, module, query_params, icon}`.
-- `app_settings.journal_templates_json` (`TEXT NOT NULL DEFAULT '[]'`) — Starter templates (*Morning Intention*, *Evening Gratitude*, *Trip Log*, *Meeting / Idea Dump*, *Weekly Review*).
+- `config/app-settings.defaults.yaml` & `data/user-settings.yaml` (via `app/modules/settings/`):
+  - `default_tab: today` (live in Slice 1A)
+  - `saved_views` (planned Slice 1C) — Array of `{id, label, module, query_params, icon}`.
+  - `journal_templates` (planned Slice 1B) — Starter templates (*Morning Intention*, *Evening Gratitude*, *Trip Log*, *Meeting / Idea Dump*, *Weekly Review*).
+  - `journal_reminder_enabled` / `journal_reminder_time` (planned Slice 1B, default `"21:00"`) — Opt-in daily Journal writing reminder via `app/modules/push/`.
 
 ---
 

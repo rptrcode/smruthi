@@ -336,6 +336,7 @@ export function SettingsView({ settings, onPreviewUiPrefs, onSettingsUpdated, sh
               onChange={(e) => setDraft((d) => ({ ...d, default_tab: e.target.value as DefaultTabType }))}
               className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2.5 text-sm outline-none"
             >
+              <option value="today">{t("nav_today")}</option>
               <option value="journal">{t("nav_journal")}</option>
               <option value="records">{t("nav_records")}</option>
               <option value="books">{t("nav_books")}</option>

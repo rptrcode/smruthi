@@ -24,7 +24,7 @@ from app.core.exceptions import (
     NotFoundError,
     SignInThrottledError,
 )
-from app.modules import auth, backups, books, habits, journal, media, push, records, search, settings, system, tasks
+from app.modules import auth, backups, books, habits, journal, media, overview, push, records, search, settings, system, tasks
 from app.modules.push.service import dispatch_due_reminders
 
 
@@ -99,6 +99,7 @@ app.add_middleware(
 owner_guard = [Depends(auth.require_owner)]
 
 app.include_router(auth.router)
+app.include_router(overview.router, dependencies=owner_guard)
 app.include_router(journal.router, dependencies=owner_guard)
 app.include_router(tasks.router, dependencies=owner_guard)
 app.include_router(habits.router, dependencies=owner_guard)

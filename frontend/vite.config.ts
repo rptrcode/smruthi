@@ -43,27 +43,27 @@ export default defineConfig({
         ],
         shortcuts: [
           {
+            name: "Today Overview",
+            short_name: "Today",
+            url: "/?tab=today",
+            icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+          },
+          {
             name: "New Journal Entry",
             short_name: "New Note",
             url: "/?tab=journal&action=new",
             icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
           },
           {
+            name: "Quick Capture",
+            short_name: "Capture",
+            url: "/?tab=today&action=capture",
+            icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+          },
+          {
             name: "Daily Habits",
             short_name: "Habits",
             url: "/?tab=habits",
-            icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
-          },
-          {
-            name: "Tasks",
-            short_name: "Tasks",
-            url: "/?tab=tasks",
-            icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
-          },
-          {
-            name: "Voice Notes",
-            short_name: "Voice",
-            url: "/?tab=voice",
             icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
           },
         ],

@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
   BookOpen,
   CheckSquare,
   Flame,
+  Mic,
   NotebookPen,
+  Plus,
   Quote,
   Search,
+  Settings,
+  Sun,
+  Terminal,
   X,
 } from "lucide-react";
 import { apiGet } from "../lib/apiClient";
@@ -14,11 +19,31 @@ import { useI18n, type MessageKey } from "../lib/i18n";
 import type { SearchEntityType, SearchHit, SearchResponse } from "../types/api";
 import { utcTimestampLocalLabel } from "../lib/journalTime";
 
+export type CommandActionId =
+  | "open_today"
+  | "quick_capture"
+  | "new_daily_note"
+  | "open_tasks"
+  | "open_habits"
+  | "open_voice"
+  | "open_settings";
+
 interface UniversalSearchModalProps {
   open: boolean;
   onClose: () => void;
   onSelectHit: (hit: SearchHit) => void;
+  onRunCommand?: (commandId: CommandActionId) => void;
 }
+
+const COMMAND_ITEMS: { id: CommandActionId; labelKey: MessageKey; icon: typeof Sun }[] = [
+  { id: "open_today", labelKey: "cmd_open_today", icon: Sun },
+  { id: "quick_capture", labelKey: "cmd_quick_capture", icon: Plus },
+  { id: "new_daily_note", labelKey: "cmd_new_daily_note", icon: NotebookPen },
+  { id: "open_tasks", labelKey: "cmd_open_tasks", icon: CheckSquare },
+  { id: "open_habits", labelKey: "cmd_open_habits", icon: Flame },
+  { id: "open_voice", labelKey: "cmd_open_voice", icon: Mic },
+  { id: "open_settings", labelKey: "cmd_open_settings", icon: Settings },
+];
 
 const ENTITY_META: Record<SearchEntityType, { labelKey: MessageKey; icon: typeof NotebookPen; color: string }> = {
   journal: { labelKey: "search_entity_journal", icon: NotebookPen, color: "text-amber-500 bg-amber-500/15" },
@@ -29,13 +54,25 @@ const ENTITY_META: Record<SearchEntityType, { labelKey: MessageKey; icon: typeof
   habit: { labelKey: "search_entity_habits", icon: Flame, color: "text-rose-500 bg-rose-500/15" },
 };
 
-export function UniversalSearchModal({ open, onClose, onSelectHit }: UniversalSearchModalProps) {
+export function UniversalSearchModal({ open, onClose, onSelectHit, onRunCommand }: UniversalSearchModalProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<SearchResponse | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const trimmed = query.trim();
+  const isCommandMode = !trimmed || trimmed.startsWith(">");
+  const commandFilter = trimmed.startsWith(">") ? trimmed.slice(1).trim().toLowerCase() : "";
+  const filteredCommands = useMemo(() => {
+    if (!onRunCommand) return [];
+    if (!commandFilter) return COMMAND_ITEMS;
+    return COMMAND_ITEMS.filter((cmd) => {
+      const label = t(cmd.labelKey).toLowerCase();
+      return label.includes(commandFilter) || cmd.id.replace(/_/g, " ").includes(commandFilter);
+    });
+  }, [commandFilter, onRunCommand, t]);
 
   const flatHits: SearchHit[] = results
     ? (Object.values(results.groups).flat().filter(Boolean) as SearchHit[])
@@ -51,9 +88,9 @@ export function UniversalSearchModal({ open, onClose, onSelectHit }: UniversalSe
 
   useEffect(() => {
     if (!open) return;
-    const trimmed = query.trim();
-    if (!trimmed) {
+    if (isCommandMode) {
       setResults(null);
+      setActiveIndex(0);
       return;
     }
     const timer = window.setTimeout(async () => {
@@ -71,14 +108,30 @@ export function UniversalSearchModal({ open, onClose, onSelectHit }: UniversalSe
       }
     }, 180);
     return () => window.clearTimeout(timer);
-  }, [query, open]);
+  }, [trimmed, isCommandMode, open]);
 
   if (!open) return null;
 
   function handleKeyDown(ev: React.KeyboardEvent) {
     if (ev.key === "Escape") {
       onClose();
-    } else if (ev.key === "ArrowDown" && flatHits.length > 0) {
+      return;
+    }
+    if (isCommandMode && filteredCommands.length > 0 && onRunCommand) {
+      if (ev.key === "ArrowDown") {
+        ev.preventDefault();
+        setActiveIndex((prev) => (prev + 1) % filteredCommands.length);
+      } else if (ev.key === "ArrowUp") {
+        ev.preventDefault();
+        setActiveIndex((prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length);
+      } else if (ev.key === "Enter" && filteredCommands[activeIndex]) {
+        ev.preventDefault();
+        onRunCommand(filteredCommands[activeIndex].id);
+        onClose();
+      }
+      return;
+    }
+    if (ev.key === "ArrowDown" && flatHits.length > 0) {
       ev.preventDefault();
       setActiveIndex((prev) => (prev + 1) % flatHits.length);
     } else if (ev.key === "ArrowUp" && flatHits.length > 0) {
@@ -123,7 +176,40 @@ export function UniversalSearchModal({ open, onClose, onSelectHit }: UniversalSe
         </div>
 
         <div className="overflow-y-auto p-3">
-          {!query.trim() && (
+          {isCommandMode && onRunCommand && filteredCommands.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 px-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <Terminal className="h-3.5 w-3.5" />
+                <span>{t("cmd_heading")}</span>
+              </div>
+              <div className="space-y-1">
+                {filteredCommands.map((cmd, idx) => {
+                  const Icon = cmd.icon;
+                  const active = idx === activeIndex;
+                  return (
+                    <button
+                      key={cmd.id}
+                      type="button"
+                      onClick={() => {
+                        onRunCommand(cmd.id);
+                        onClose();
+                      }}
+                      className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-medium transition ${
+                        active
+                          ? "bg-[var(--accent-soft)] text-[var(--accent-primary)]"
+                          : "hover:bg-[var(--bg-subtle)]"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{t(cmd.labelKey)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {!trimmed && (!onRunCommand || filteredCommands.length === 0) && (
             <div className="py-10 text-center text-sm text-[var(--text-muted)]">
               {t("search_hint")}
             </div>

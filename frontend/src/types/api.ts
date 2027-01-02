@@ -1,6 +1,6 @@
-export type NavTab = "journal" | "records" | "books" | "tasks" | "habits" | "voice" | "trash" | "settings";
+export type NavTab = "today" | "journal" | "records" | "books" | "tasks" | "habits" | "voice" | "trash" | "settings";
 
-export type DefaultTabType = "journal" | "records" | "books" | "tasks" | "habits";
+export type DefaultTabType = "today" | "journal" | "records" | "books" | "tasks" | "habits";
 export type ThemeType = "system" | "light" | "dark";
 export type ThemeStyleType = "aurora" | "editorial" | "retro" | "midnight" | "vivid" | "minimal";
 export type TextSizeType = "compact" | "standard" | "large" | "extra_large" | "extra_extra_large";
@@ -295,5 +295,72 @@ export interface VoiceNote {
   audio_url: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface TodayTaskItem {
+  id: string;
+  title: string;
+  priority: number;
+  due_date?: string | null;
+  reminder_time?: string | null;
+  project_id?: string | null;
+  is_overdue: boolean;
+}
+
+export interface TodayHabitItem {
+  id: string;
+  name: string;
+  color: string;
+  checked_today: boolean;
+}
+
+export interface TodayBookItem {
+  id: string;
+  title: string;
+  author: string;
+  current_page: number;
+  total_pages?: number | null;
+  progress_percent: number;
+}
+
+export interface TodayRecordItem {
+  id: string;
+  record_type: string;
+  title: string;
+  subtitle: string;
+  expiry_or_next_date?: string | null;
+  status: string;
+}
+
+export interface TodayJournalItem {
+  id: string;
+  title: string;
+  snippet: string;
+  entry_date: string;
+  time_label: string;
+  years_ago: number;
+  photo_id?: string | null;
+}
+
+export interface TodayOverviewCounts {
+  tasks_due_today: number;
+  tasks_overdue: number;
+  habits_total: number;
+  habits_completed_today: number;
+  books_reading: number;
+  records_expiring_soon: number;
+  today_notes_count: number;
+  on_this_day_count: number;
+}
+
+export interface TodayOverview {
+  date: string;
+  counts: TodayOverviewCounts;
+  tasks: TodayTaskItem[];
+  habits: TodayHabitItem[];
+  reading_books: TodayBookItem[];
+  expiring_records: TodayRecordItem[];
+  today_notes: TodayJournalItem[];
+  on_this_day: TodayJournalItem[];
 }
 

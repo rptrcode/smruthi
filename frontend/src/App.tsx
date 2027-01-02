@@ -3,9 +3,11 @@ import { AppShell } from "./components/AppShell";
 import { AuthGate } from "./components/AuthGate";
 import { BackendRestartBanner } from "./components/BackendRestartBanner";
 import { PwaUpdateBanner } from "./components/PwaUpdateBanner";
-import { UniversalSearchModal } from "./components/UniversalSearchModal";
+import { QuickCaptureSheet } from "./components/QuickCaptureSheet";
+import { UniversalSearchModal, type CommandActionId } from "./components/UniversalSearchModal";
 import type { TaskPrefill } from "./features/tasks/TasksView";
 
+const TodayView = lazy(() => import("./features/overview/TodayView").then((module) => ({ default: module.TodayView })));
 const BooksView = lazy(() => import("./features/books/BooksView").then((module) => ({ default: module.BooksView })));
 const HabitsView = lazy(() => import("./features/habits/HabitsView").then((module) => ({ default: module.HabitsView })));
 const JournalView = lazy(() => import("./features/journal/JournalView").then((module) => ({ default: module.JournalView })));
@@ -45,7 +47,7 @@ const DEFAULT_SETTINGS: AppSettings = {
 };
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>("journal");
+  const [activeTab, setActiveTab] = useState<NavTab>("today");
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [previewPrefs, setPreviewPrefs] = useState<{
     language?: LanguageType;
@@ -56,6 +58,8 @@ export function App() {
   const [healthOnline, setHealthOnline] = useState(true);
   const [backendStatus, setBackendStatus] = useState<{ restart_required: boolean; restart_supported: boolean } | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
+  const [todayRefreshTrigger, setTodayRefreshTrigger] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
   const [openJournalEntryId, setOpenJournalEntryId] = useState<string | null>(null);
@@ -105,13 +109,15 @@ export function App() {
       const urlParams = new URLSearchParams(window.location.search);
       const queryTab = urlParams.get("tab") as NavTab | null;
       const action = urlParams.get("action");
-      if (queryTab && ["journal", "records", "books", "tasks", "habits", "voice", "trash", "settings"].includes(queryTab)) {
+      if (queryTab && ["today", "journal", "records", "books", "tasks", "habits", "voice", "trash", "settings"].includes(queryTab)) {
         setActiveTab(queryTab);
         if (queryTab === "journal" && action === "new") {
           setNewJournalTrigger((n) => n + 1);
+        } else if (action === "capture") {
+          setQuickCaptureOpen(true);
         }
       } else {
-        setActiveTab(loaded.default_tab || "journal");
+        setActiveTab(loaded.default_tab || "today");
       }
     } catch {
       // ignore if offline or locked
@@ -163,6 +169,9 @@ export function App() {
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
         ev.preventDefault();
         setSearchOpen(true);
+      } else if (ev.altKey && ev.key.toLowerCase() === "n") {
+        ev.preventDefault();
+        setQuickCaptureOpen(true);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -210,6 +219,25 @@ export function App() {
     }
   }
 
+  function handleRunCommand(commandId: CommandActionId) {
+    if (commandId === "open_today") {
+      setActiveTab("today");
+    } else if (commandId === "quick_capture") {
+      setQuickCaptureOpen(true);
+    } else if (commandId === "new_daily_note") {
+      setActiveTab("journal");
+      setNewJournalTrigger((n) => n + 1);
+    } else if (commandId === "open_tasks") {
+      setActiveTab("tasks");
+    } else if (commandId === "open_habits") {
+      setActiveTab("habits");
+    } else if (commandId === "open_voice") {
+      setActiveTab("voice");
+    } else if (commandId === "open_settings") {
+      setActiveTab("settings");
+    }
+  }
+
   const needsAuth = Boolean(authStatus?.auth_enforced && !authStatus.authenticated);
 
   const effectiveLang = previewPrefs.language ?? settings.language;
@@ -225,6 +253,7 @@ export function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenSearch={() => setSearchOpen(true)}
+        onOpenQuickCapture={() => setQuickCaptureOpen(true)}
         healthOnline={healthOnline && syncStatus.isOnline}
         pendingSyncCount={syncStatus.pendingCount}
         isSyncing={syncStatus.isSyncing}
@@ -237,6 +266,34 @@ export function App() {
         toast={toast}
       >
         <Suspense fallback={<div className="surface-card min-h-40 animate-pulse rounded-2xl p-5" role="status" aria-label="Loading screen" />}>
+        {activeTab === "today" && (
+          <TodayView
+            refreshTrigger={todayRefreshTrigger}
+            onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+            onOpenTab={setActiveTab}
+            onOpenNewJournal={() => {
+              setActiveTab("journal");
+              setNewJournalTrigger((n) => n + 1);
+            }}
+            onOpenJournalEntry={(entryId) => {
+              setOpenJournalEntryId(entryId);
+              setActiveTab("journal");
+            }}
+            onOpenTask={(taskId) => {
+              setOpenTaskId(taskId);
+              setActiveTab("tasks");
+            }}
+            onOpenBook={(bookId) => {
+              setOpenBookId(bookId);
+              setActiveTab("books");
+            }}
+            onOpenRecord={(recordId) => {
+              setOpenRecordId(recordId);
+              setActiveTab("records");
+            }}
+            showToast={showToast}
+          />
+        )}
         {(activeTab === "journal" || activeTab === "trash") && (
           <JournalView
             initialSubView={activeTab === "trash" ? "trash" : "calendar"}
@@ -318,6 +375,17 @@ export function App() {
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         onSelectHit={handleSelectSearchHit}
+        onRunCommand={handleRunCommand}
+      />
+
+      <QuickCaptureSheet
+        open={quickCaptureOpen}
+        defaultJournalBook={settings.default_journal_book}
+        defaultTaskPriority={settings.default_task_priority}
+        onClose={() => setQuickCaptureOpen(false)}
+        onCaptured={() => setTodayRefreshTrigger((n) => n + 1)}
+        onNavigateTab={setActiveTab}
+        showToast={showToast}
       />
 
       <PwaUpdateBanner />

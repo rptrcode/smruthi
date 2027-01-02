@@ -74,7 +74,7 @@ def test_app_settings_get_update_reset_and_validation(
         defaults = client.get("/api/settings")
         assert defaults.status_code == 200
         assert defaults.json() == {
-            "default_tab": "journal",
+            "default_tab": "today",
             "theme": "system",
             "theme_style": "aurora",
             "language": "kn",
@@ -163,7 +163,7 @@ def test_app_settings_get_update_reset_and_validation(
 
         reset = client.post("/api/settings/reset")
         assert reset.status_code == 200
-        assert reset.json()["default_tab"] == "journal"
+        assert reset.json()["default_tab"] == "today"
         assert reset.json()["theme"] == "system"
         assert reset.json()["theme_style"] == "aurora"
         assert reset.json()["language"] == "kn"

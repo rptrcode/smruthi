@@ -8,9 +8,11 @@ import {
   LogOut,
   Mic,
   NotebookPen,
+  Plus,
   RefreshCw,
   Search,
   Settings,
+  Sun,
   Trash2,
   WifiOff,
 } from "lucide-react";
@@ -22,6 +24,7 @@ interface AppShellProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   onOpenSearch: () => void;
+  onOpenQuickCapture: () => void;
   healthOnline: boolean;
   pendingSyncCount: number;
   isSyncing: boolean;
@@ -38,6 +41,7 @@ interface InstallPromptEvent extends Event {
 }
 
 const PRIMARY_NAV_ITEMS: { id: NavTab; labelKey: MessageKey; icon: typeof NotebookPen }[] = [
+  { id: "today", labelKey: "nav_today", icon: Sun },
   { id: "journal", labelKey: "nav_journal", icon: NotebookPen },
   { id: "records", labelKey: "nav_records", icon: Archive },
   { id: "books", labelKey: "nav_books", icon: BookOpen },
@@ -51,6 +55,7 @@ export function AppShell({
   activeTab,
   onSelectTab,
   onOpenSearch,
+  onOpenQuickCapture,
   healthOnline,
   pendingSyncCount,
   isSyncing,
@@ -123,7 +128,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => {
-                  onSelectTab("journal");
+                  onSelectTab("today");
                 }}
                 aria-label={t("brand_title")}
                 title={t("brand_title")}
@@ -162,7 +167,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => {
-                onSelectTab("journal");
+                onSelectTab("today");
               }}
               className="truncate px-1 text-xl font-bold tracking-tight sm:text-2xl"
             >
@@ -188,6 +193,15 @@ export function AppShell({
                   <Download className="h-5 w-5" />
                 </button>
               )}
+              <button
+                type="button"
+                onClick={onOpenQuickCapture}
+                aria-label={t("quick_capture")}
+                title={`${t("quick_capture")} (Alt+N)`}
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)] transition active:scale-95"
+              >
+                <Plus className="h-5 w-5" />
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -231,7 +245,7 @@ export function AppShell({
           {/* Row 2: Main module toolbar */}
           <nav
             aria-label={t("nav_primary")}
-            className="mx-auto grid max-w-5xl grid-cols-7 gap-1 px-2.5 py-1 sm:flex sm:justify-center sm:gap-2 sm:px-5"
+            className="mx-auto grid max-w-5xl grid-cols-4 gap-1 px-2.5 py-1 sm:flex sm:justify-center sm:gap-2 sm:px-5"
           >
             {PRIMARY_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -267,7 +281,7 @@ export function AppShell({
           </nav>
 
           {/* Row 3: Mobile subtopics are selected from a compact dropdown. */}
-          {activeTab !== "settings" && activeTab !== "trash" && (
+          {activeTab !== "today" && activeTab !== "settings" && activeTab !== "trash" && (
             <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70">
               <div ref={setTrayHost} className="mx-auto max-w-5xl" />
             </div>
